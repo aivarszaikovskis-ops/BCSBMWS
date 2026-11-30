@@ -1,6 +1,6 @@
 # Baltic Cooler Service Management System – viena HTML faila versija
 
-**Versija 2.0.0 · Firebase / lokālais režīms · 2026. gada novembris**
+**Versija 2.1.0 · Firebase / lokālais režīms · 2026. gada novembris**
 
 ## 1. Komplekta saturs
 
@@ -256,3 +256,52 @@ Lietotājs ar attiecīgajām tiesībām teorētiski varētu apiet lietotni un ie
 **Firebase režīmā** tika pārbaudīts ar Firebase SDK imitāciju (tie paši funkciju nosaukumi un transakciju noteikumi). Pārbaudīts pirmais starts, demo dati (807 transakcijas, 4 363 ieraksti), KPI, lietotāju izveide un operatora darbs.
 
 **Nav pārbaudīts** pret īstu Firebase serveri. Tāpat nav pārbaudīti drošības noteikumi Firebase Rules Playground vidē, jo šajā darba vidē nebija interneta. Pirmā palaišana testa projektā to apstiprinās.
+
+## 10. Nedēļas cikls: noliktavu pieteikumi → sapulce → fūres → kraušana (v2.1)
+
+Šis cikls aizstāj tiešsaistes Excel failu ar pasūtījumiem un fūru plānu. Diena vienmēr ir **kraušanas diena Ādažos**, kad coolerim jau jābūt gatavam. Saremontētajiem cooleriem Service Center termiņš "jābūt gatavam līdz" ir kraušanas diena mīnus 2 darba dienas. Dienu skaitu var mainīt sadaļā Admin › KPI & cooler types.
+
+### 10.1. Noliktavas pieteikums (ekrāns "Depot requests")
+
+- Noliktava redz tabulu: rindās ir modeļi, kolonnās pirmdiena–piektdiena. Tajā ieraksta daudzumus, izvēlas mērķi (Stock / Tender / Installation / Technical), pievieno komentāru un nospiež **Save requests**.
+- Noliktavas konts (loma **Depot – enters requests only**) redz tikai šo ekrānu un tikai savas noliktavas rindas. To pārbauda arī Firestore noteikumi.
+- Kamēr rinda nav apstiprināta, noliktava to var mainīt. Ja ievada 0 vai atstāj tukšu, pieteikums tiek atsaukts.
+- Ja noliktavām kontus nedod, šo ekrānu var aizpildīt plānotājs, izvēloties noliktavu no saraksta.
+
+### 10.2. Nedēļas sapulce (ekrāns "Weekly meeting")
+
+**Slodzes tabula** rāda, cik saremontētu coolerū jāsagatavo katrai kraušanas dienai. Tā pārvērš šo daudzumu FTE (15 BWC vai 5 BFC = 1 FTE) un salīdzina ar pieejamo FTE. Standarts ir 6 FTE dienā. Ja kādā dienā cilvēku ir mazāk vai notiek remonts, vērtību var mainīt konkrētajai dienai. Starpība sarkanā krāsā nozīmē, ka limits ir pārsniegts.
+
+**Rindu tabula** ir tādā pašā izkārtojumā kā Excel: modelis, zem tā noliktavas, kolonnās dienas. Krāsas:
+
+| Krāsa | Nozīme |
+|---|---|
+| Dzeltena | nav apstiprināts |
+| Zaļa | apstiprināts |
+| Tumši zaļa | viss nosūtīts |
+| Sarkana | nav nosūtīts |
+| Pelēka | atlikts / noraidīts |
+
+"12(10)" nozīmē, ka apstiprināti 12 un nosūtīti 10.
+
+**Klikšķis uz šūnas** atver lēmuma logu. Tajā var:
+- apstiprināt saremontēto un jauno coolerū daudzumu atsevišķi (jaunie neprasa servisa darbu);
+- mainīt dienu vai ielikt rindu konkrētā fūrē;
+- mainīt prioritāti;
+- atlikt vai noraidīt rindu.
+
+Logā redzami arī krājumi: saremontētie, bojātie un jaunie.
+
+### 10.3. Fūres un kraušana (ekrāns "Trucks & loading")
+
+- **Fūres plāno** atbildīgais darbinieks ar tiesību "Trucks and loading lists". Katrai fūrei norāda dienu, laiku (rīts / pusdienas / vakars), maršrutu un pārvadātāju.
+- **Apstiprinātās rindas ieliek fūrē.** Fūres kartīte rāda, cik vēl ir servisā un vai fūre ir gatava kraušanai.
+- **Fūres pārcelšana.** Ja fūri pārceļ uz citu dienu vai laiku, visas tās rindas pārceļas līdzi, un Service Center termiņi pārrēķinās automātiski.
+- **Kraušanas saraksts:** **Load list** (Excel) vai **Print**.
+- **Mark loaded…:** ieraksta, kas tiešām iekrauts. Saremontētie tiek noņemti no Ādažu krājumiem. Iztrūkumu var automātiski atgriezt nākamajā sapulcē kā jaunu pieteikumu.
+
+### 10.4. Iestatījumi un tiesības
+
+- **Noliktavas, mērķi un kraušanas laiki:** sadaļā Admin › Countries, depots & lists. Sākumā ievadītas noliktavas no Excel (Riga Center, Jelgava, Kuldiga, Daugavpils, Distribution-Adazi, Tallinn, Johve, Vilnius, Kaunas, Klaipeda, Saulai). Pārbaudiet, vai valstis ir pareizas.
+- **Jaunas tiesības:** "Weekly meeting – approve and plan" un "Trucks and loading lists".
+- **Firestore noteikumi** ir papildināti (v2.1). Pēc atjaunināšanas tie jāpublicē no jauna.

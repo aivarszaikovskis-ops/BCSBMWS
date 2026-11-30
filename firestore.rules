@@ -1,6 +1,6 @@
 rules_version = '2';
 
-// Baltic Cooler Service Management System – Firestore security rules (v2.0.0)
+// Baltic Cooler Service Management System – Firestore security rules (v2.1.0 – depots, weekly meeting, trucks)
 // Paste into Firebase console › Firestore Database › Rules › Publish.
 // Permissions come from the users/{uid} document that the administrator manages in the app.
 service cloud.firestore {
@@ -23,6 +23,9 @@ service cloud.firestore {
         || (me().role == 'tv' && ps.hasAny(['tv'])));
     }
     function notTv() { return active() && me().role != 'tv'; }
+    // Depot accounts only enter and see the requests of their own depot.
+    function isDepot() { return active() && me().role == 'depot'; }
+    function depotOwn(d) { return isDepot() && d.depot == me().depot; }
     // First start: the very first account creates config/bootstrap in the same transaction.
     function bootPath() { return /databases/$(database)/documents/config/bootstrap; }
     function bootstrapping() {
@@ -70,31 +73,45 @@ service cloud.firestore {
     // ---------------------------------------------------------------- stock positions: never negative
     match /stock/{id} {
       allow read: if active();
-      allow create, update: if canAny(['production', 'inventory', 'transfers'])
+      allow create, update: if canAny(['production', 'inventory', 'transfers', 'trucks'])
         && request.resource.data.qty is int && request.resource.data.qty >= 0;
       allow delete: if false;
     }
 
-    // ---------------------------------------------------------------- demand
+    // ---------------------------------------------------------------- demand / request lines
     match /demand/{id} {
-      allow read: if canAny(['demand', 'production', 'management', 'tv', 'history']);
+      allow read: if canAny(['demand', 'production', 'management', 'tv', 'history', 'planning', 'trucks'])
+        || depotOwn(resource.data);
       allow create: if isAdmin()
-        || (can('demand_edit')
-            && request.resource.data.originalQty is int && request.resource.data.originalQty > 0
-            && request.resource.data.required == request.resource.data.originalQty
-            && request.resource.data.completed == 0);
-      // demand editors change priority / comments / required quantity (never below completed);
-      // production users may only increase "completed", up to the required quantity.
-      allow update: if (can('demand_edit')
+        || (canAny(['demand_edit', 'planning', 'trucks'])
+            && request.resource.data.completed == 0
+            && request.resource.data.required is int && request.resource.data.required >= 0)
+        || (depotOwn(request.resource.data)
+            && request.resource.data.status == 'Requested'
+            && request.resource.data.required == 0 && request.resource.data.approvedNew == 0
+            && request.resource.data.completed == 0 && request.resource.data.open == false);
+      // planners decide quantities (never below what is already refurbished);
+      // production users may only increase "completed", up to the approved refurbished quantity;
+      // depots may only change their own lines while they are not yet approved.
+      allow update: if (canAny(['demand_edit', 'planning', 'trucks'])
             && request.resource.data.completed == resource.data.completed
-            && request.resource.data.originalQty == resource.data.originalQty
             && request.resource.data.required is int
-            && request.resource.data.required >= resource.data.completed
-            && request.resource.data.required > 0)
+            && request.resource.data.required >= resource.data.completed)
         || (can('production')
-            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['completed', 'open', 'updatedAt'])
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['completed', 'open', 'updatedAt', 'week'])
             && request.resource.data.completed > resource.data.completed
-            && request.resource.data.completed <= resource.data.required);
+            && request.resource.data.completed <= resource.data.required)
+        || (depotOwn(resource.data) && depotOwn(request.resource.data)
+            && resource.data.status in ['Requested', 'Withdrawn']
+            && request.resource.data.status in ['Requested', 'Withdrawn']
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['requestedQty', 'status', 'purpose', 'comments', 'updatedAt', 'week']));
+      allow delete: if false;
+    }
+
+    // ---------------------------------------------------------------- trucks (loadings)
+    match /trucks/{id} {
+      allow read: if canAny(['trucks', 'planning', 'production', 'tv', 'demand']);
+      allow create, update: if can('trucks');
       allow delete: if false;
     }
 
@@ -126,7 +143,7 @@ service cloud.firestore {
     match /movements/{id} {
       allow read: if canAny(['inventory', 'history']);
       allow create: if isAdmin()
-        || (canAny(['production', 'inventory', 'transfers'])
+        || (canAny(['production', 'inventory', 'transfers', 'trucks'])
             && request.resource.data.uid == request.auth.uid
             && request.resource.data.qty is int);
       allow update, delete: if false;
@@ -142,22 +159,23 @@ service cloud.firestore {
     // ---------------------------------------------------------------- weekly totals (KPI source)
     match /weekly/{id} {
       allow read: if active();
-      allow create, update: if canAny(['production', 'work_hours', 'demand_edit']);
+      allow create, update: if canAny(['production', 'work_hours', 'demand_edit', 'planning', 'trucks']);
       allow delete: if false;
     }
 
     // ---------------------------------------------------------------- weekly plans
     match /plans/{id} {
-      allow read: if canAny(['weekly_plan', 'management']);
-      allow create, update: if isAdmin();
+      allow read: if canAny(['weekly_plan', 'management', 'planning', 'trucks']);
+      allow create, update: if isAdmin() || can('planning');
       allow delete: if false;
     }
 
-    // ---------------------------------------------------------------- running numbers (DEM-, PRD-, TRF-): +1 only
+    // ---------------------------------------------------------------- running numbers (DEM-, PRD-, TRF-, TRK-): only increase
     match /counters/{id} {
       allow read: if notTv();
-      allow create: if isAdmin() || (notTv() && request.resource.data.n == 1);
-      allow update: if isAdmin() || (notTv() && request.resource.data.n == resource.data.n + 1);
+      allow create: if isAdmin() || (notTv() && request.resource.data.n is int && request.resource.data.n >= 1 && request.resource.data.n <= 200);
+      allow update: if isAdmin() || (notTv() && request.resource.data.n is int
+        && request.resource.data.n > resource.data.n && request.resource.data.n <= resource.data.n + 200);
       allow delete: if false;
     }
 
