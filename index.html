@@ -190,6 +190,25 @@ body.tv { background: #fff; }
 .login form a.small { justify-self: start; }
 input.dirty { border-color: var(--amber); background: var(--amber-bg); }
 .storage-warn { margin: 0; border-radius: 0; text-align: center; }
+/* ---------- planning (weekly meeting / requests / trucks) */
+.b-done { background: #0a6b4f; color: #fff; }
+.grid-x td.cell { text-align: center; font-weight: 600; cursor: pointer; min-width: 64px; }
+.grid-x td.cell:hover { outline: 2px solid var(--azure); outline-offset: -2px; }
+.grid-x td.c-warn { background: #ffe680; color: #5c4400; } .grid-x td.c-ok { background: #a9e5a0; color: #1f4d17; }
+.grid-x td.c-done { background: #2e9e4f; color: #fff; } .grid-x td.c-bad { background: #f04b4b; color: #fff; }
+.grid-x td.c-mute { background: #eef0f4; color: var(--muted); } .grid-x td.c-mix { background: repeating-linear-gradient(135deg,#a9e5a0 0 8px,#ffe680 8px 16px); color:#1f4d17; }
+.grid-x tr.model-row td { background: var(--soft); font-weight: 700; } .grid-x tr.load-row td { font-weight: 700; }
+.grid-x td.over { color: var(--red); } .grid-x td.under { color: var(--green); }
+.grid-x input.qty { width: 64px; text-align: center; padding: 6px; min-height: 34px; }
+.legend-row { display: flex; gap: 10px; flex-wrap: wrap; font-size: 12px; color: var(--muted); align-items: center; }
+.legend-row i { display: inline-block; width: 16px; height: 12px; border-radius: 3px; margin-right: 4px; vertical-align: middle; }
+.truck-grid { display: grid; grid-template-columns: 110px repeat(5, minmax(150px, 1fr)); gap: 8px; }
+.truck-grid .hd { font-weight: 700; font-size: 13px; padding: 6px 4px; }
+.truck-grid .slot { background: var(--soft); border-radius: 10px; padding: 6px; min-height: 70px; display: grid; gap: 6px; align-content: start; }
+.truck-card { background: #fff; border: 1px solid var(--line); border-left: 4px solid var(--azure); border-radius: 8px; padding: 8px; font-size: 12px; cursor: pointer; }
+.truck-card:hover { border-color: var(--azure); } .truck-card b { font-size: 13px; } .truck-card.Loaded { border-left-color: #0a6b4f; opacity: .8; } .truck-card.Cancelled { border-left-color: var(--muted); opacity: .55; text-decoration: line-through; }
+@media print { .side, .topbar, .no-print, .filters, button { display: none !important; } .main { margin: 0 !important; } .card { box-shadow: none; border: 0; } }
+.truck-grid .slot > button.sm { justify-self: start; min-height: 26px; padding: 2px 10px; }
 
 </style>
 </head>
@@ -213,7 +232,7 @@ window.BCS_DEMO = {"models":[["576612","BFC Polaris H/C/A","BFC"],["577102","BWC
 // ------------------------------------------------------------------------------------------
 const FIREBASE_CONFIG = { apiKey: "AIzaSyAZvMdud9u3Z_KfjQy20JeXZhUYwKAzHQQ", authDomain: "bcs-adazi.firebaseapp.com", projectId: "bcs-adazi", storageBucket: "bcs-adazi.firebasestorage.app", messagingSenderId: "439801242168", appId: "1:439801242168:web:9ae4bebd9ae106fb263ccd" };
 const FIREBASE_SDK = '10.12.2';
-const APP_VERSION = '2.0.0';
+const APP_VERSION = '2.1.0';
 const USER_DOMAIN = 'bcs.local'; // usernames without "@" become username@bcs.local in Firebase Auth
 
 // ------------------------------------------------------------------------------------------ constants
@@ -245,14 +264,33 @@ const PERMISSIONS = {
   weekly_plan: 'View weekly plan',
   history: 'View history',
   tv: 'Service Centre TV',
+  request: 'Depot requests – enter',
+  planning: 'Weekly meeting – approve and plan',
+  trucks: 'Trucks and loading lists',
 };
 const DEFAULT_OPERATOR = ['demand', 'production', 'work_hours', 'inventory', 'transfers', 'tv'];
-const ROLE_LABEL = { admin: 'Administrator / Manager', operator: 'Service Centre / Warehouse', tv: 'TV display' };
+const ROLE_LABEL = { admin: 'Administrator / Manager', operator: 'Service Centre / Warehouse', tv: 'TV display', depot: 'Depot (requests only)' };
+// Status of a request line through the weekly cycle. Colours follow the planning Excel:
+// yellow = not approved, green = approved, dark green = all sent, red = not sent.
+const LINE_STATUS = ['Requested', 'Approved', 'Postponed', 'Rejected', 'Withdrawn', 'Loaded'];
+const TRUCK_STATUS = ['Planned', 'Loaded', 'Cancelled'];
 const DEFAULT_SETTINGS = {
   hrsPerFte: 8, kpiTarget: 1, kpiAbove: 1.05, bonusKpi: 1, stdDay: 8, fteActivity: 'Refurbishment',
   types: [{ code: 'BWC', perFte: 15 }, { code: 'BFC', perFte: 5 }],
   countries: [{ name: 'Latvia', active: true }, { name: 'Lithuania', active: true }, { name: 'Estonia', active: true }],
   activities: ['Refurbishment', 'Warehouse / Picking', 'Loading / Distribution', 'Cleaning / Workshop', 'Training', 'Technical / Repairs', 'Administration', 'Other'],
+  // planning & loading
+  prepDays: 2, dayFte: 6, trackNewStock: false,
+  slots: ['Morning', 'Midday', 'Evening'],
+  purposes: ['Stock', 'Tender', 'Installation', 'Technical'],
+  depots: [
+    { name: 'Riga Center', country: 'Latvia', active: true }, { name: 'Jelgava', country: 'Latvia', active: true },
+    { name: 'Kuldiga', country: 'Latvia', active: true }, { name: 'Daugavpils', country: 'Latvia', active: true },
+    { name: 'Distribution-Adazi', country: 'Latvia', active: true },
+    { name: 'Tallinn', country: 'Estonia', active: true }, { name: 'Johve', country: 'Estonia', active: true },
+    { name: 'Vilnius', country: 'Lithuania', active: true }, { name: 'Kaunas', country: 'Lithuania', active: true },
+    { name: 'Klaipeda', country: 'Lithuania', active: true }, { name: 'Saulai', country: 'Lithuania', active: true },
+  ],
 };
 const DEFAULT_MODELS = [
   ['576612', 'BFC Polaris H/C/A', 'BFC'], ['577102', 'BWC CB PREMIUM H/C', 'BWC'], ['576092', 'BWC OASIS ULTRA H/C/CO2', 'BWC'],
@@ -265,7 +303,7 @@ const DEFAULT_EMPLOYEES = [
 ];
 const DEFAULT_BONUS_LEVELS = [[1, 0.20], [2, 0.30], [3, 0.35], [4, 0.40], [5, 0.45], [6, 0.55]];
 const COLLECTIONS = ['config', 'users', 'models', 'employees', 'demand', 'production', 'hours', 'stock', 'movements', 'transfers',
-  'weekly', 'plans', 'counters', 'audit', 'bonus'];
+  'weekly', 'plans', 'counters', 'audit', 'bonus', 'trucks'];
 
 // ------------------------------------------------------------------------------------------ date helpers (local dates YYYY-MM-DD)
 const pad = (n, l = 2) => String(n).padStart(l, '0');
@@ -275,6 +313,9 @@ function parseDate(s) { const [y, m, d] = String(s).slice(0, 10).split('-').map(
 function isValidDate(s) { return /^\d{4}-\d{2}-\d{2}$/.test(String(s || '')) && toDateStr(parseDate(s)) === s; }
 function addDays(s, n) { const d = parseDate(s); d.setDate(d.getDate() + n); return toDateStr(d); }
 const today = () => toDateStr(new Date());
+const isWeekend = (s) => { const g = parseDate(s).getDay(); return g === 0 || g === 6; };
+function workdaysBefore(s, n) { let d = s; let k = 0; while (k < n) { d = addDays(d, -1); if (!isWeekend(d)) k++; } return d; }
+function nextWorkday(s) { let d = addDays(s, 1); while (isWeekend(d)) d = addDays(d, 1); return d; }
 const nowTs = () => toTsStr(new Date());
 function isoWeek(s) {
   const d = parseDate(s); d.setDate(d.getDate() - ((d.getDay() + 6) % 7) + 3);
@@ -666,7 +707,7 @@ function downloadBlob(blob, name) {
 // ------------------------------------------------------------------------------------------ live cache (kept current by listeners)
 const C = {
   settings: null, models: [], employees: [], stock: new Map(), openDemand: [], weekly: new Map(), users: [], bonusCfg: null, bonusAssign: {},
-  transfers: [], bootstrap: null,
+  transfers: [], bootstrap: null, trucks: [],
 };
 const sid = (model, alloc, cat) => `${model}__${alloc}__${cat}`.replace(/\//g, '_');
 const S = {
@@ -681,6 +722,12 @@ const S = {
   activities() { return S.settings().activities; },
   model(code) { return C.models.find(m => m.code === code); },
   models(all = true) { return C.models.filter(m => all || m.active).sort((a, b) => S.typeCodes().indexOf(a.type) - S.typeCodes().indexOf(b.type) || a.name.localeCompare(b.name)); },
+  depots(all = true) { return S.settings().depots.filter(d => all || d.active); },
+  depotNames(all = false) { return S.depots(all).map(d => d.name); },
+  depotCountry(name) { const d = S.settings().depots.find(x => x.name === name); return d ? d.country : ''; },
+  slots() { return S.settings().slots; },
+  purposes() { return S.settings().purposes; },
+  truck(no) { return C.trucks.find(t => t._id === no); },
   employee(code) { return C.employees.find(e => e._id === code); },
   employees(all = true) { return C.employees.filter(e => all || e.active).sort((a, b) => a.fullName.localeCompare(b.fullName)); },
   stockOf(model, alloc, cat) { const s = C.stock.get(sid(model, alloc, cat)); return s ? s.qty : 0; },
@@ -688,14 +735,40 @@ const S = {
 };
 
 // ------------------------------------------------------------------------------------------ helpers used inside transactions
+const LINE_VIEW = { // display status -> badge class (colours of the planning Excel)
+  'Not approved': 'warn', Approved: 'ok', Ready: 'ok', Sent: 'done', 'Partly sent': 'ok', 'Not sent': 'bad', Postponed: 'mute', Rejected: 'mute', Withdrawn: 'mute',
+};
 function enrichDemand(d, ref = today()) {
   const m = S.model(d.modelCode) || {};
-  const r = { ...d, id: d._id, modelName: m.name || d.modelCode, type: m.type || '?' };
-  r.remaining = Math.max(0, r.required - r.completed);
-  r.status = r.remaining === 0 ? 'Completed' : (r.date < weekStartOf(ref) ? 'Carried forward' : 'Open');
+  const st = d.status || 'Approved';
+  const r = { ...d, id: d._id, status: st, modelName: m.name || d.modelCode, type: m.type || '?', depot: d.depot || '', slot: d.slot || '', truckId: d.truckId || '',
+    purpose: d.purpose || '', required: d.required || 0, completed: d.completed || 0, approvedNew: d.approvedNew || 0, sentRef: d.sentRef || 0, sentNew: d.sentNew || 0 };
+  r.requestedQty = d.requestedQty == null ? r.required + r.approvedNew : d.requestedQty;
+  r.remaining = st === 'Approved' ? Math.max(0, r.required - r.completed) : 0;
+  r.approvedTotal = r.required + r.approvedNew; r.sentTotal = r.sentRef + r.sentNew;
+  r.deadline = workdaysBefore(r.date, Number(S.settings().prepDays) || 0);
+  r.late = st === 'Approved' && r.remaining > 0 && r.deadline < ref;
   r.isoWeek = isoLabel(r.date);
+  r.view = st === 'Requested' ? 'Not approved' : st === 'Approved' ? (r.remaining === 0 ? 'Ready' : 'Approved')
+    : st === 'Loaded' ? (r.sentTotal >= r.approvedTotal ? 'Sent' : (r.sentTotal === 0 ? 'Not sent' : 'Partly sent')) : st;
+  r.cell = st === 'Requested' ? String(r.requestedQty) : st === 'Loaded' && r.sentTotal !== r.approvedTotal ? `${r.approvedTotal}(${r.sentTotal})`
+    : ['Postponed', 'Rejected', 'Withdrawn'].includes(st) ? `(${r.requestedQty})` : `${r.approvedTotal}${r.approvedNew ? ` (${r.approvedNew} new)` : ''}`;
   return r;
 }
+// Refurbishment units a line adds to the "demand" of its load week (drives brought-forward in the weekly plan).
+const demContrib = (d) => (!d || !d.status || d.status === 'Approved') ? ((d && d.required) || 0) : (d.status === 'Loaded' ? (d.completed || 0) : 0);
+async function moveContrib(t, before, after) {
+  const a = demContrib(before), b = after ? demContrib(after) : 0;
+  if (before && after && isoLabel(before.date) === isoLabel(after.date)) {
+    if (a !== b) { const [p, w] = await weekDoc(t, after.date); w.dem += b - a; t.set(p, w); }
+    return;
+  }
+  if (before && a) { const [p, w] = await weekDoc(t, before.date); w.dem -= a; t.set(p, w); }
+  if (after && b) { const [p, w] = await weekDoc(t, after.date); w.dem += b; t.set(p, w); }
+}
+// Every demand write goes through putDemand so the ISO-week key used by the planning screens stays correct.
+const putDemand = (t, d) => { d.week = isoLabel(d.date); t.set(`demand/${d.no}`, d); };
+const nInt = (v, lab, min = 0, max = 100000) => { const n = Number(v || 0); if (!Number.isInteger(n) || n < min || n > max) throw bad(`${lab} must be a whole number between ${min} and ${max}.`); return n; };
 async function nextNo(t, kind, prefix, width) {
   const c = (await t.get(`counters/${kind}`)) || { n: 0 }; c.n += 1; t.set(`counters/${kind}`, { n: c.n }); return `${prefix}${pad(c.n, width)}`;
 }
@@ -735,20 +808,24 @@ function createServices(store, session) {
     const ctx = ctxOf(o);
     const m = S.model(b.modelCode);
     if (!isValidDate(b.date)) throw bad('Enter a valid date.');
-    if (!S.countries().includes(b.country)) throw bad('Select a valid country.');
+    const depot = b.depot || '';
+    const country = depot ? S.depotCountry(depot) : b.country;
+    if (depot && !S.depotNames().includes(depot)) throw bad('Select an active depot.');
+    if (!S.countries().includes(country)) throw bad('Select a valid country.');
     if (!m || !m.active) throw bad('Select an active cooler model.');
     const qty = Number(b.originalQty);
-    if (!Number.isInteger(qty) || qty <= 0) throw bad('Required quantity must be a whole number greater than zero.');
+    const nw = b.approvedNew == null ? 0 : nInt(b.approvedNew, 'New coolers');
+    if (!Number.isInteger(qty) || qty < 0 || qty + nw <= 0) throw bad('Quantity must be a whole number greater than zero.');
     if (!PRIORITIES.includes(b.priority)) throw bad('Select a priority.');
     return tx(async t => {
       const no = await nextNo(t, 'demand', 'DEM-', 4);
-      const [wp, w] = await weekDoc(t, b.date);
       const at = ctx.at || nowTs();
-      const d = { no, date: b.date, country: b.country, modelCode: m.code, originalQty: qty, required: qty, completed: 0, open: true, changes: [],
-        priority: b.priority, comments: b.comments || '', createdAt: at, createdBy: ctx.user, uid: ctx.uid, updatedAt: at };
-      t.set(`demand/${no}`, d);
-      w.dem += qty; t.set(wp, w);
-      audit(t, ctx, 'Demand', 'create', no, { date: b.date, country: b.country, model: m.code, qty, priority: b.priority });
+      const d = { no, date: b.date, requestedDate: b.date, country, depot, modelCode: m.code, purpose: b.purpose || '', status: 'Approved',
+        requestedQty: qty + nw, originalQty: qty, required: qty, approvedNew: nw, completed: 0, open: qty > 0, changes: [], truckId: '', slot: '',
+        sentRef: 0, sentNew: 0, priority: b.priority, comments: b.comments || '', createdAt: at, createdBy: ctx.user, uid: ctx.uid, updatedAt: at };
+      putDemand(t, d);
+      await moveContrib(t, null, d);
+      audit(t, ctx, 'Demand', 'create', no, { date: b.date, depot, country, model: m.code, refurb: qty, new: nw, priority: b.priority });
       return { ...d, _id: no };
     });
   }
@@ -759,13 +836,14 @@ function createServices(store, session) {
     if (!String(b.reason || '').trim()) throw bad('A reason is required for every demand change.');
     return tx(async t => {
       const d = await t.get(`demand/${id}`); if (!d) throw bad('Demand not found.', 'NOT_FOUND');
+      if (d.status && d.status !== 'Approved') throw bad('Only approved lines can be changed here – use the weekly meeting screen.');
       if (d.required + ch < d.completed) throw bad(`Required quantity cannot fall below the completed quantity (${d.completed}).`);
       if (d.required + ch <= 0) throw bad('Required quantity must stay above zero.');
       const at = ctx.at || nowTs();
       const old = d.required;
       d.required += ch; d.open = d.required > d.completed; d.updatedAt = at;
       d.changes = [...(d.changes || []), { qty: ch, reason: b.reason.trim(), by: ctx.user, at }];
-      t.set(`demand/${id}`, d);
+      putDemand(t, d);
       const [wp, w] = await weekDoc(t, d.date); w.dem += ch; t.set(wp, w);
       audit(t, ctx, 'Demand', 'quantity change', id, { old_required: old, change: ch, new_required: d.required, reason: b.reason });
     });
@@ -777,10 +855,175 @@ function createServices(store, session) {
       const d = await t.get(`demand/${id}`); if (!d) throw bad('Demand not found.', 'NOT_FOUND');
       const before = { priority: d.priority, comments: d.comments };
       d.priority = b.priority; d.comments = b.comments || ''; d.updatedAt = ctx.at || nowTs();
-      t.set(`demand/${id}`, d);
+      putDemand(t, d);
       audit(t, ctx, 'Demand', 'update', id, { before, after: { priority: d.priority, comments: d.comments } });
     });
   }
+
+  // ---------------------------------------------------------------- depot requests (weekly cycle)
+  // entries: [{ id?, modelCode, date, qty, purpose, comment }] – one line per depot × model × load day.
+  async function saveRequests(depot, entries, o) {
+    const ctx = ctxOf(o);
+    if (!S.depotNames().includes(depot)) throw bad('Select an active depot.');
+    const country = S.depotCountry(depot);
+    const list = entries.filter(e => e.id || Number(e.qty) > 0);
+    if (!list.length) throw bad('Nothing to save – enter at least one quantity.');
+    for (const e of list) {
+      nInt(e.qty, 'Quantity', 0, 999);
+      if (!isValidDate(e.date)) throw bad('Invalid date.');
+      if (!e.id) { const m = S.model(e.modelCode); if (!m || !m.active) throw bad('Select an active cooler model.'); }
+    }
+    return tx(async t => {
+      const at = ctx.at || nowTs(); const saved = [];
+      for (const e of list) {
+        const qty = Number(e.qty);
+        if (e.id) {
+          const d = await t.get(`demand/${e.id}`); if (!d) throw bad('Request not found.', 'NOT_FOUND');
+          if (d.depot !== depot) throw bad('This request belongs to another depot.');
+          if (!['Requested', 'Withdrawn'].includes(d.status)) throw conflict(`${d.no} has already been decided in the weekly meeting – ask the planner to change it.`, 'DECIDED');
+          d.requestedQty = qty; d.status = qty > 0 ? 'Requested' : 'Withdrawn';
+          if (e.purpose != null) d.purpose = e.purpose; if (e.comment != null) d.comments = e.comment;
+          d.updatedAt = at; putDemand(t, d); saved.push(d.no);
+        } else {
+          const no = await nextNo(t, 'demand', 'DEM-', 4);
+          putDemand(t, { no, date: e.date, requestedDate: e.date, country, depot, modelCode: e.modelCode, purpose: e.purpose || S.purposes()[0] || '',
+            status: 'Requested', requestedQty: qty, originalQty: 0, required: 0, approvedNew: 0, completed: 0, open: false, changes: [], truckId: '', slot: '',
+            sentRef: 0, sentNew: 0, priority: 'Normal', comments: e.comment || '', createdAt: at, createdBy: ctx.user, uid: ctx.uid, updatedAt: at });
+          saved.push(no);
+        }
+      }
+      audit(t, ctx, 'Requests', 'save', depot, { lines: saved.length, nos: saved.slice(0, 40) });
+      return saved;
+    });
+  }
+  // Weekly meeting decision for one line: approve (refurb / new split), postpone, reject, move day or truck.
+  async function decideLine(id, b, o) {
+    const ctx = ctxOf(o);
+    const decision = b.decision;
+    if (!['Requested', 'Approved', 'Postponed', 'Rejected'].includes(decision)) throw bad('Select a decision.');
+    const ref = nInt(b.approvedRef, 'Refurbished quantity'), nw = nInt(b.approvedNew, 'New quantity');
+    if (decision === 'Approved' && ref + nw <= 0) throw bad('Approve at least one cooler, or choose Reject / Postpone.');
+    if (b.priority && !PRIORITIES.includes(b.priority)) throw bad('Select a priority.');
+    return tx(async t => {
+      const d = await t.get(`demand/${id}`); if (!d) throw bad('Line not found.', 'NOT_FOUND');
+      const before = clone(d);
+      if (d.status === 'Loaded') throw conflict(`${d.no} is already loaded.`, 'LOADED');
+      const done = d.completed || 0;
+      if (ref < done) throw bad(`${done} unit(s) are already refurbished for ${d.no} – the refurbished quantity cannot go below that.`);
+      let date = b.date || d.date, slot = '', truckId = '';
+      if (b.truckId) {
+        const tr = await t.get(`trucks/${b.truckId}`);
+        if (!tr || tr.status !== 'Planned') throw bad('Select a planned truck.');
+        date = tr.date; slot = tr.slot; truckId = tr.no;
+      }
+      if (!isValidDate(date)) throw bad('Enter a valid load date.');
+      const at = ctx.at || nowTs();
+      if ((before.status || 'Approved') === 'Approved' && decision === 'Approved' && ref !== (d.required || 0))
+        d.changes = [...(d.changes || []), { qty: ref - (d.required || 0), reason: b.reason || 'Weekly meeting', by: ctx.user, at }];
+      d.status = decision; d.required = ref; d.approvedNew = nw; if (!d.originalQty) d.originalQty = ref;
+      d.date = date; d.slot = slot; d.truckId = truckId;
+      if (b.priority) d.priority = b.priority; if (b.purpose != null) d.purpose = b.purpose; if (b.comments != null) d.comments = b.comments;
+      d.open = decision === 'Approved' && ref > done; d.updatedAt = at; d.decidedBy = ctx.user; d.decidedAt = at;
+      putDemand(t, d);
+      await moveContrib(t, before, d);
+      audit(t, ctx, 'Weekly meeting', 'decision', id, { from: { status: before.status, ref: before.required, new: before.approvedNew, date: before.date },
+        to: { status: decision, ref, new: nw, date, truck: truckId } });
+    });
+  }
+  // ---------------------------------------------------------------- trucks
+  async function saveTruck(b, o) {
+    const ctx = ctxOf(o);
+    if (!isValidDate(b.date)) throw bad('Enter the loading date.');
+    if (!S.slots().includes(b.slot)) throw bad('Select a loading time.');
+    const route = String(b.route || '').trim(); if (!route) throw bad('Enter the route / destination (e.g. "LT: Kaunas – Vilnius").');
+    const no = b.no || null;
+    const lines = no ? await APP_lines(no) : [];
+    return tx(async t => {
+      const at = ctx.at || nowTs();
+      let tr;
+      if (no) { tr = await t.get(`trucks/${no}`); if (!tr) throw bad('Truck not found.', 'NOT_FOUND'); if (tr.status !== 'Planned') throw conflict(`${no} is ${tr.status.toLowerCase()} and cannot be changed.`); }
+      else { const n = await nextNo(t, 'truck', 'TRK-', 4); tr = { no: n, status: 'Planned', createdBy: ctx.user, uid: ctx.uid, createdAt: at, log: [] }; }
+      const moved = no && (tr.date !== b.date || tr.slot !== b.slot);
+      tr.log = [...(tr.log || []), { at, by: ctx.user, what: no ? (moved ? `moved ${tr.date} ${tr.slot} → ${b.date} ${b.slot}` : 'edited') : 'created' }];
+      Object.assign(tr, { date: b.date, slot: b.slot, route, carrier: String(b.carrier || '').trim(), note: String(b.note || '').trim(), updatedAt: at });
+      t.set(`trucks/${tr.no}`, tr);
+      if (moved) {
+        for (const l of lines) {
+          const d = await t.get(`demand/${l._id}`); if (!d || d.truckId !== tr.no || d.status === 'Loaded') continue;
+          const before = clone(d); d.date = tr.date; d.slot = tr.slot; d.updatedAt = at; putDemand(t, d); await moveContrib(t, before, d);
+        }
+      }
+      audit(t, ctx, 'Trucks', no ? (moved ? 'move' : 'edit') : 'create', tr.no, { date: tr.date, slot: tr.slot, route, lines: lines.length });
+      return tr;
+    });
+  }
+  async function cancelTruck(no, o) {
+    const ctx = ctxOf(o); const lines = await APP_lines(no);
+    return tx(async t => {
+      const tr = await t.get(`trucks/${no}`); if (!tr || tr.status !== 'Planned') throw bad('Only a planned truck can be cancelled.');
+      const at = ctx.at || nowTs();
+      tr.status = 'Cancelled'; tr.log = [...(tr.log || []), { at, by: ctx.user, what: 'cancelled' }]; t.set(`trucks/${no}`, tr);
+      for (const l of lines) { const d = await t.get(`demand/${l._id}`); if (d && d.truckId === no && d.status !== 'Loaded') { d.truckId = ''; d.slot = ''; d.updatedAt = at; putDemand(t, d); } }
+      audit(t, ctx, 'Trucks', 'cancel', no, { lines: lines.length });
+    });
+  }
+  // Put approved lines on a truck (their load date becomes the truck's date) or take them off (no = '').
+  async function assignLines(ids, no, o) {
+    const ctx = ctxOf(o);
+    return tx(async t => {
+      const at = ctx.at || nowTs(); let tr = null;
+      if (no) { tr = await t.get(`trucks/${no}`); if (!tr || tr.status !== 'Planned') throw bad('Select a planned truck.'); }
+      for (const id of ids) {
+        const d = await t.get(`demand/${id}`); if (!d) continue;
+        if (d.status !== 'Approved') throw conflict(`${d.no} is not approved (${d.status}).`);
+        const before = clone(d);
+        d.truckId = tr ? tr.no : ''; d.slot = tr ? tr.slot : ''; if (tr) d.date = tr.date; d.updatedAt = at;
+        putDemand(t, d); await moveContrib(t, before, d);
+      }
+      audit(t, ctx, 'Trucks', no ? 'assign lines' : 'unassign lines', no || '-', { lines: ids });
+    });
+  }
+  // Loading: record what actually left Ādaži. Refurbished units leave stock; shortfalls can return to the next meeting.
+  async function loadLines(entries, no, followUp, o) {
+    const ctx = ctxOf(o); const s = S.settings();
+    return tx(async t => {
+      const at = ctx.at || nowTs(), date = at.slice(0, 10);
+      let tr = null; if (no) { tr = await t.get(`trucks/${no}`); if (!tr || tr.status !== 'Planned') throw bad('This truck is not open for loading.'); }
+      for (const e of entries) {
+        const d = await t.get(`demand/${e.id}`); if (!d) throw bad('Line not found.', 'NOT_FOUND');
+        if ((d.status || 'Approved') !== 'Approved') throw conflict(`${d.no} is not an approved open line (${d.status}).`);
+        const sr = nInt(e.sentRef, `${d.no} refurbished sent`, 0, d.required || 0), sn = nInt(e.sentNew, `${d.no} new sent`, 0, d.approvedNew || 0);
+        const before = clone(d);
+        const ref = no || d.no;
+        if (sr) await stockMove(t, ctx, { model: d.modelCode, alloc: d.country, cat: 'Refurbished', qty: -sr, movType: 'Dispatch to market', docRef: ref, source: 'loading', date, comment: `${d.no} → ${d.depot || d.country}` });
+        if (sn && s.trackNewStock) await stockMove(t, ctx, { model: d.modelCode, alloc: d.country, cat: 'Available', qty: -sn, movType: 'Dispatch to market', docRef: ref, source: 'loading', date, comment: `${d.no} → ${d.depot || d.country} (new)` });
+        d.status = 'Loaded'; d.sentRef = sr; d.sentNew = sn; d.loadedAt = at; d.loadedBy = ctx.user; d.open = false; d.updatedAt = at;
+        putDemand(t, d); await moveContrib(t, before, d);
+        const short = (d.required + (d.approvedNew || 0)) - (sr + sn);
+        if (followUp && short > 0 && d.depot) {
+          const n2 = await nextNo(t, 'demand', 'DEM-', 4), nd = nextWorkday(d.date);
+          putDemand(t, { no: n2, date: nd, requestedDate: nd, country: d.country, depot: d.depot, modelCode: d.modelCode, purpose: d.purpose || '', status: 'Requested',
+            requestedQty: short, originalQty: 0, required: 0, approvedNew: 0, completed: 0, open: false, changes: [], truckId: '', slot: '', sentRef: 0, sentNew: 0,
+            priority: d.priority || 'Normal', comments: `Remaining ${short} from ${d.no} (not loaded ${d.date})`, createdAt: at, createdBy: ctx.user, uid: ctx.uid, updatedAt: at });
+        }
+      }
+      if (tr) { tr.status = 'Loaded'; tr.loadedAt = at; tr.log = [...(tr.log || []), { at, by: ctx.user, what: 'loaded' }]; t.set(`trucks/${no}`, tr); }
+      audit(t, ctx, 'Trucks', 'load', no || 'without truck', { lines: entries.map(e => `${e.id}:${e.sentRef}+${e.sentNew}`) });
+    });
+  }
+  async function saveDayFte(date, fte, o) {
+    const ctx = ctxOf(o);
+    const v = fte === '' || fte == null ? null : Number(fte);
+    if (v != null && (!Number.isFinite(v) || v < 0 || v > 50)) throw bad('FTE must be between 0 and 50.');
+    const key = isoLabel(date);
+    return tx(async t => {
+      const p = (await t.get(`plans/${key}`)) || { week: key, planned: {}, hours: 0, note: '' };
+      p.dayFte = p.dayFte || {}; if (v == null) delete p.dayFte[date]; else p.dayFte[date] = v;
+      p.updatedBy = ctx.user; p.updatedAt = ctx.at || nowTs(); t.set(`plans/${key}`, p);
+      audit(t, ctx, 'Weekly meeting', 'day capacity', date, { fte: v });
+    });
+  }
+  const APP_lines = (no) => store.query('demand', { where: [['truckId', '==', no]] });
 
   // ---------------------------------------------------------------- production (+1 / +N refurbish)
   async function registerProduction(b, o) {
@@ -796,7 +1039,7 @@ function createServices(store, session) {
       if (!d) throw bad('Unknown demand line.', 'NOT_FOUND');
       const m = S.model(d.modelCode) || { name: d.modelCode, type: '?' };
       const remaining = d.required - d.completed;
-      if (date < d.date) throw bad('Production cannot be registered before the demand date.');
+      if (d.status && d.status !== 'Approved') throw conflict(`${d.no} is not an approved, open line (${d.status}).`, 'NOT_APPROVED');
       if (remaining <= 0) throw conflict(`${d.no} is already completed – no remaining demand.`, 'NO_REMAINING_DEMAND');
       if (qty > remaining) throw conflict(`Only ${remaining} unit(s) remain for ${d.no}.`, 'EXCEEDS_DEMAND');
       const own = await stockRead(t, d.modelCode, d.country, 'Faulty'), pool = await stockRead(t, d.modelCode, UNALLOC, 'Faulty');
@@ -810,7 +1053,7 @@ function createServices(store, session) {
       if (fromPool) await stockMove(t, ctx, { ...base, alloc: UNALLOC, cat: 'Faulty', qty: -fromPool });
       await stockMove(t, ctx, { ...base, alloc: d.country, cat: 'Refurbished', qty });
       d.completed += qty; d.open = d.completed < d.required; d.updatedAt = ts;
-      t.set(`demand/${d.no}`, d);
+      putDemand(t, d);
       const day = dayOf(w, date), k = `${d.country}|${d.modelCode}`; day.u[k] = (day.u[k] || 0) + qty; w.prod += qty; t.set(wp, w);
       const rec = { no, ts, date, week: isoLabel(date), demandId: d.no, modelCode: d.modelCode, type: m.type, country: d.country, qty, faultyFrom,
         technician: b.technician || ctx.user, uid: ctx.uid, user: ctx.user, createdAt: nowTs() };
@@ -969,7 +1212,8 @@ function createServices(store, session) {
     const hours = Number(b.hours || 0); if (!Number.isFinite(hours) || hours < 0) throw bad('Planned hours must be zero or positive.');
     const key = `${year}-W${pad(week)}`;
     return tx(async t => {
-      t.set(`plans/${key}`, { week: key, planned, hours, note: b.note || '', updatedBy: ctx.user, updatedAt: ctx.at || nowTs() });
+      const prev = (await t.get(`plans/${key}`)) || {};
+      t.set(`plans/${key}`, { ...prev, week: key, planned, hours, note: b.note || '', updatedBy: ctx.user, updatedAt: ctx.at || nowTs() });
       audit(t, ctx, 'Weekly Plan', 'save', key, { planned, hours });
     });
   }
@@ -1011,7 +1255,7 @@ function createServices(store, session) {
   }
   async function saveSettings(patch, o) {
     const ctx = ctxOf(o);
-    const lim = { hrsPerFte: [1, 24], kpiTarget: [0.1, 3], kpiAbove: [0.1, 3], bonusKpi: [0.1, 3], stdDay: [1, 16] };
+    const lim = { hrsPerFte: [1, 24], kpiTarget: [0.1, 3], kpiAbove: [0.1, 3], bonusKpi: [0.1, 3], stdDay: [1, 16], prepDays: [0, 10], dayFte: [0, 50] };
     return tx(async t => {
       const old = { ...DEFAULT_SETTINGS, ...((await t.get('config/settings')) || {}) };
       const s = { ...old };
@@ -1036,6 +1280,23 @@ function createServices(store, session) {
           for (const c of old.countries) if (!v.some(x => x.name === c.name)) throw bad(`Country ${c.name} cannot be removed – deactivate it instead.`);
           if (!v.some(c => c.active)) throw bad('At least one country must be active.');
           s.countries = v.map(c => ({ name: String(c.name).trim(), active: !!c.active }));
+        } else if (k === 'depots') {
+          const names = new Set(), cs = s.countries.map(c => c.name);
+          for (const d of v) {
+            const n = String(d.name || '').trim();
+            if (!n || n.length > 40 || /[/|]/.test(n)) throw bad('Depot names: up to 40 characters, without "/" or "|".');
+            if (names.has(n.toLowerCase())) throw bad(`Depot ${n} is listed twice.`); names.add(n.toLowerCase());
+            if (!cs.includes(d.country)) throw bad(`Select a country for depot ${n}.`);
+          }
+          for (const d of old.depots) if (!v.some(x => x.name === d.name)) throw bad(`Depot ${d.name} cannot be removed – deactivate it instead.`);
+          s.depots = v.map(d => ({ name: String(d.name).trim(), country: d.country, active: !!d.active }));
+        } else if (k === 'purposes' || k === 'slots') {
+          const list = v.map(a => String(a).trim()).filter(Boolean);
+          if (!list.length) throw bad('The list cannot be empty.');
+          if (new Set(list.map(a => a.toLowerCase())).size !== list.length) throw bad('Values must be unique.');
+          if (k === 'slots') for (const x of old.slots) if (!list.includes(x)) throw bad(`Loading time "${x}" cannot be removed – trucks may use it.`);
+          s[k] = list;
+        } else if (k === 'trackNewStock') { s.trackNewStock = !!v;
         } else if (k === 'activities') {
           const list = v.map(a => String(a).trim()).filter(Boolean);
           if (!list.includes(old.fteActivity)) throw bad(`The activity "${old.fteActivity}" counts towards FTE and cannot be removed.`);
@@ -1055,14 +1316,15 @@ function createServices(store, session) {
   // ---------------------------------------------------------------- users (profiles; accounts live in Firebase Auth or local store)
   async function saveUser(uid, b, isNew, secret, o) {
     const ctx = ctxOf(o);
-    if (!['admin', 'operator', 'tv'].includes(b.role)) throw bad('Select a role.');
+    if (!['admin', 'operator', 'tv', 'depot'].includes(b.role)) throw bad('Select a role.');
+    if (b.role === 'depot' && !S.depotNames(true).includes(b.depot)) throw bad('Select the depot for this account.');
     if (!String(b.displayName || '').trim()) throw bad('Display name is required.');
     return tx(async t => {
       const old = await t.get(`users/${uid}`);
       if (!isNew && !old) throw bad('User not found.', 'NOT_FOUND');
       if (!isNew && old.role === 'admin' && (b.role !== 'admin' || b.active === false) && uid === ctx.uid) throw bad('You cannot remove your own administrator access.');
       const u = { ...(old || {}), email: b.email || old.email, username: loginName(b.email || old.email), displayName: String(b.displayName).trim(), role: b.role,
-        permissions: b.role === 'operator' ? (b.permissions || []).filter(p => p in PERMISSIONS) : [], employeeId: b.employeeId || '',
+        permissions: b.role === 'operator' ? (b.permissions || []).filter(p => p in PERMISSIONS) : [], employeeId: b.employeeId || '', depot: b.role === 'depot' ? b.depot : '',
         active: b.active == null ? true : !!b.active, mustChangePassword: isNew ? true : (secret && secret.pw ? true : !!old.mustChangePassword),
         createdAt: old ? old.createdAt : nowTs(), ...(secret || {}) };
       t.set(`users/${uid}`, u);
@@ -1133,7 +1395,7 @@ function createServices(store, session) {
     });
   }
 
-  return { createDemand, changeDemandQty, updateDemand, registerProduction, createHours, updateHours, createMovement, createTransfer, setTransferStatus,
+  return { saveRequests, decideLine, saveTruck, cancelTruck, assignLines, loadLines, saveDayFte, createDemand, changeDemandQty, updateDemand, registerProduction, createHours, updateHours, createMovement, createTransfer, setTransferStatus,
     savePlan, saveEmployee, saveModel, saveSettings, saveUser, setOwnFlags, setLevelRate, addLevel, setEmployeeLevel, setBonusApproval, bootstrapDatabase };
 }
 
@@ -1177,14 +1439,30 @@ function trend(to, opts, n = 8) {
 }
 function openDemandRows(ref = today()) { return C.openDemand.map(d => enrichDemand(d, ref)).filter(r => r.remaining > 0); }
 function serviceQueue(ref = today()) {
-  const ci = Object.fromEntries(S.allCountries().map((c, i) => [c, i]));
-  const rows = openDemandRows(ref).map(r => ({ ...r, faultyAvailable: S.faultyAvailable(r.modelCode, r.country) }));
-  rows.sort((x, y) => PRIO_RANK[x.priority] - PRIO_RANK[y.priority] || x.date.localeCompare(y.date) || ((ci[x.country] ?? 99) - (ci[y.country] ?? 99)) || x.no.localeCompare(y.no));
+  const slotIx = (sl) => { const k = S.slots().indexOf(sl); return k < 0 ? 9 : k; };
+  const rows = openDemandRows(ref).map(r => ({ ...r, faultyAvailable: S.faultyAvailable(r.modelCode, r.country), truck: r.truckId ? S.truck(r.truckId) : null }));
+  // most urgent first: ready-by date, load date and time, priority, depot
+  rows.sort((x, y) => x.deadline.localeCompare(y.deadline) || x.date.localeCompare(y.date) || slotIx(x.slot) - slotIx(y.slot)
+    || PRIO_RANK[x.priority] - PRIO_RANK[y.priority] || String(x.depot || x.country).localeCompare(String(y.depot || y.country)) || x.no.localeCompare(y.no));
   rows.forEach(r => { r.readiness = r.faultyAvailable > 0 ? 'READY TO REFURBISH' : 'WAITING FOR FAULTY'; });
   const w = C.weekly.get(isoLabel(ref)); const day = w && w.days && w.days[ref];
   const producedToday = day ? Object.values(day.u || {}).reduce((a, b) => a + b, 0) : 0;
   return { lines: rows, totals: { outstanding: rows.reduce((s, r) => s + r.remaining, 0), lines: rows.length,
-    ready: rows.filter(r => r.faultyAvailable > 0).length, waiting: rows.filter(r => r.faultyAvailable <= 0).length, producedToday } };
+    ready: rows.filter(r => r.faultyAvailable > 0).length, waiting: rows.filter(r => r.faultyAvailable <= 0).length, late: rows.filter(r => r.late).length, producedToday } };
+}
+// Capacity of one load day: refurbishment that must be ready for that day's loadings vs planned refurbishment FTE.
+function dayLoad(date, lines, plans) {
+  const plan = plans && plans.get(isoLabel(date));
+  const avail = plan && plan.dayFte && plan.dayFte[date] != null ? Number(plan.dayFte[date]) : Number(S.settings().dayFte);
+  let ref = 0, nw = 0, fte = 0, requested = 0;
+  for (const r of lines) {
+    if (r.date !== date) continue;
+    if (r.status === 'Requested') { requested += r.requestedQty; continue; }
+    if (!['Approved', 'Loaded'].includes(r.status)) continue;
+    ref += r.required; nw += r.approvedNew; fte += r.required / S.perFte(r.type);
+  }
+  const first = S.types()[0];
+  return { date, ref, nw, requested, fte, avail, diff: avail - fte, diffUnits: (avail - fte) * (first ? first.perFte : 0), overridden: !!(plan && plan.dayFte && plan.dayFte[date] != null) };
 }
 function inventoryMatrix() {
   const out = [];
@@ -1309,7 +1587,8 @@ function toast(text, kind = 'ok', ms = 3500) { if ([...document.querySelectorAll
 const prioBadge = (p) => h('span', { class: `b b-${String(p).toLowerCase()}` }, p);
 const statusBadge = (s) => {
   const m = { 'ABOVE TARGET': 'ok', 'ON TARGET': 'info', 'BELOW TARGET': 'bad', Completed: 'ok', Open: 'info', 'Carried forward': 'warn', 'In progress': 'info', Future: 'mute',
-    'READY TO REFURBISH': 'ok', 'WAITING FOR FAULTY': 'warn', Planned: 'mute', 'In Transfer': 'warn', Cancelled: 'mute', 'NO HOURS REGISTERED': 'mute', ELIGIBLE: 'ok' };
+    'READY TO REFURBISH': 'ok', 'WAITING FOR FAULTY': 'warn', Planned: 'info', 'In Transfer': 'warn', Cancelled: 'mute', 'NO HOURS REGISTERED': 'mute', ELIGIBLE: 'ok',
+    ...LINE_VIEW, Loaded: 'done', LATE: 'bad' };
   return h('span', { class: `b b-${m[s] || (String(s).startsWith('NOT') ? 'bad' : 'mute')}` }, s);
 };
 const sel = (name, options, value, attrs = {}) => h('select', { name, ...attrs }, options.map(o => {
@@ -1480,7 +1759,8 @@ async function signedIn() {
   if (!currentRoute()) go(defaultRoute()); else route();
 }
 function setMe(prof) {
-  const perms = prof.role === 'admin' ? [...Object.keys(PERMISSIONS), 'admin', 'bonus'] : (prof.role === 'tv' ? ['tv'] : (prof.permissions || []).filter(p => p in PERMISSIONS));
+  const perms = prof.role === 'admin' ? [...Object.keys(PERMISSIONS), 'admin', 'bonus'] : prof.role === 'tv' ? ['tv'] : prof.role === 'depot' ? ['request']
+    : (prof.permissions || []).filter(p => p in PERMISSIONS);
   APP.me = { ...prof, uid: APP.user.uid, perms };
 }
 
@@ -1516,7 +1796,8 @@ function startLive() {
       setMe(v); if (changed && APP.ready) route();
     }),
   ];
-  if (['demand', 'production', 'tv', 'management'].some(can)) P.push(L({ coll: 'demand', q: { where: [['open', '==', true]] } }, v => { C.openDemand = v; }));
+  if (['demand', 'production', 'tv', 'management', 'planning', 'trucks'].some(can)) P.push(L({ coll: 'demand', q: { where: [['open', '==', true]] } }, v => { C.openDemand = v; }));
+  if (['demand', 'production', 'tv', 'planning', 'trucks'].some(can)) P.push(L({ coll: 'trucks', q: { where: [['date', '>=', addDays(today(), -21)]] } }, v => { C.trucks = v; }));
   if (can('admin')) {
     P.push(L({ coll: 'users' }, v => { C.users = v; }));
     P.push(L({ doc: 'bonus/config' }, v => { C.bonusCfg = v; }));
@@ -1537,6 +1818,9 @@ function viewListen(target, cb) {
 const ROUTES = [
   { id: 'management', label: 'Management', perm: 'management', view: () => viewManagement },
   { id: 'demand', label: 'Demand', perm: 'demand', view: () => viewDemand },
+  { id: 'requests', label: 'Depot requests', perm: 'request', view: () => viewRequests },
+  { id: 'planning', label: 'Weekly meeting', perm: 'planning', view: () => viewPlanning },
+  { id: 'loading', label: 'Trucks & loading', perm: 'trucks', view: () => viewLoading },
   { id: 'service-center', label: 'Service Center', perm: 'production', view: () => viewServiceCenter },
   { id: 'work-hours', label: 'Work Hours', perm: 'work_hours', view: () => viewHours },
   { id: 'inventory', label: 'Inventory', perm: 'inventory', view: () => viewInventory },
@@ -1623,11 +1907,13 @@ const REPORTS = {
         { header: 'Available FTE', key: 'availFte', fmt: '0.00' }, { header: 'FTE used', key: 'fteUsed', fmt: '0.00' }, { header: 'Utilisation', key: 'util', fmt: '0.0%' }, { header: 'Status', key: 'status', width: 20 }], rows: d.trend }]);
   },
   demand(rows) {
-    return exportReport('demand', [{ name: 'Demand', title: 'Demand register', subtitle: `Exported ${nowTs()}`, rows,
-      columns: [{ header: 'Demand ID', key: 'no' }, { header: 'Date', key: 'date', date: true }, { header: 'Country', key: 'country' }, { header: 'Model code', key: 'modelCode' },
-        { header: 'Cooler model', key: 'modelName', width: 28 }, { header: 'Type', key: 'type' }, { header: 'Original qty', key: 'originalQty' }, { header: 'Required qty', key: 'required' },
-        { header: 'Priority', key: 'priority' }, { header: 'Completed', key: 'completed' }, { header: 'Remaining', key: 'remaining' }, { header: 'Status', key: 'status', width: 16 },
-        { header: 'ISO week', key: 'isoWeek' }, { header: 'Comments', key: 'comments', width: 36 },
+    return exportReport('demand', [{ name: 'Demand', title: 'Demand / request lines', subtitle: `Exported ${nowTs()}`, rows,
+      columns: [{ header: 'Line', key: 'no' }, { header: 'Load date', key: 'date', date: true }, { header: 'Time', key: 'slot' }, { header: 'Truck', key: 'truckId' },
+        { header: 'Ready by', key: 'deadline', date: true }, { header: 'Country', key: 'country' }, { header: 'Depot', key: 'depot', width: 18 },
+        { header: 'Model code', key: 'modelCode' }, { header: 'Cooler model', key: 'modelName', width: 28 }, { header: 'Type', key: 'type' }, { header: 'Purpose', key: 'purpose' },
+        { header: 'Requested', key: 'requestedQty' }, { header: 'Approved refurb.', key: 'required' }, { header: 'Approved new', key: 'approvedNew' },
+        { header: 'Refurbished', key: 'completed' }, { header: 'Still to refurbish', key: 'remaining' }, { header: 'Sent refurb.', key: 'sentRef' }, { header: 'Sent new', key: 'sentNew' },
+        { header: 'Status', key: 'view', width: 14 }, { header: 'Priority', key: 'priority' }, { header: 'Comments', key: 'comments', width: 36 },
         { header: 'Quantity changes', key: (r) => (r.changes || []).map(c => `${c.qty > 0 ? '+' : ''}${c.qty} (${c.reason}, ${c.by}, ${dmyt(c.at)})`).join('; '), width: 50 }] }]);
   },
   production(rows, label) {
@@ -1684,6 +1970,294 @@ const REPORTS = {
         { header: 'Attributable units', key: 'attributable', fmt: '0.0' }, { header: 'Indicative €', key: 'indicative', fmt: '0.00' }, { header: 'Payable €', key: 'payable', fmt: '0.00' }] }]);
   },
 };
+
+/* ==========================================================================================
+   Part 3b: weekly cycle – depot requests, weekly meeting (approval grid), trucks & loading.
+   ========================================================================================== */
+const weekDays = (ws) => [0, 1, 2, 3, 4].map(i => addDays(ws, i));
+const DOW = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'];
+const dm = (s) => `${s.slice(8, 10)}.${s.slice(5, 7)}`;
+const cellClass = (lines) => {
+  const v = [...new Set(lines.map(r => LINE_VIEW[r.view] || 'mute'))];
+  return v.length === 1 ? `c-${v[0]}` : 'c-mix';
+};
+function weekPicker(st, onChange) {
+  const iw = isoWeek(st.ws);
+  return h('div', { class: 'rowflex nowrap' },
+    h('button', { class: 'sm ghost', 'aria-label': 'Previous week', onclick: () => { st.ws = addDays(st.ws, -7); onChange(); } }, '◀'),
+    h('b', { style: 'min-width:190px;text-align:center' }, `${iw.year}-W${pad(iw.week)} · ${dm(st.ws)}–${dm(addDays(st.ws, 4))}`),
+    h('button', { class: 'sm ghost', 'aria-label': 'Next week', onclick: () => { st.ws = addDays(st.ws, 7); onChange(); } }, '▶'));
+}
+const legend = () => h('div', { class: 'legend-row' },
+  h('span', {}, h('i', { style: 'background:#ffe680' }), 'Not approved'), h('span', {}, h('i', { style: 'background:#a9e5a0' }), 'Approved'),
+  h('span', {}, h('i', { style: 'background:#2e9e4f' }), 'All sent'), h('span', {}, h('i', { style: 'background:#f04b4b' }), 'Not sent'),
+  h('span', {}, h('i', { style: 'background:#eef0f4' }), 'Postponed / rejected'), h('span', {}, '12(10) = 12 approved, 10 sent'));
+
+// ================================================================ DEPOT REQUESTS
+async function viewRequests(root) {
+  const fixed = APP.me.role === 'depot' ? APP.me.depot : '';
+  const st = { ws: addDays(weekStartOf(today()), 7), depot: fixed || S.depotNames()[0] || '', key: '' };
+  let lines = [];
+  const body = h('div'), head = h('div', { class: 'card filters' });
+  const drawHead = () => fill(head, weekPicker(st, load),
+    fixed ? h('div', {}, 'Depot: ', h('b', {}, fixed)) : field('Depot', sel('depot', S.depotNames(), st.depot, { onchange: e => { st.depot = e.target.value; load(); } })),
+    h('span', { class: 'spacer' }), legend());
+  async function sub() {
+    const key = `${st.depot}|${isoLabel(st.ws)}`; if (key === st.key) return; st.key = key; stopView();
+    await viewListen({ coll: 'demand', q: { where: [['depot', '==', st.depot], ['week', '==', isoLabel(st.ws)]] } }, v => { lines = v.map(d => enrichDemand(d)); });
+  }
+  async function load() {
+    drawHead(); if (!st.depot) { fill(body, h('div', { class: 'empty' }, 'No depots are set up yet (Admin › Countries & depots).')); return; }
+    await sub();
+    const days = weekDays(st.ws);
+    const models = S.models(false);
+    const inputs = [];
+    const rows = models.map(m => {
+      const purpose = sel('purpose', S.purposes(), (lines.find(l => l.modelCode === m.code) || {}).purpose || S.purposes()[0]);
+      const comment = h('input', { placeholder: 'comment', style: 'min-width:140px' });
+      const cells = days.map(d => {
+        const here = lines.filter(l => l.modelCode === m.code && l.date === d && l.status !== 'Withdrawn');
+        const open = here.find(l => l.status === 'Requested');
+        const decided = here.filter(l => l.status !== 'Requested');
+        const inp = isWeekend(d) ? null : h('input', { class: 'qty', type: 'number', min: 0, max: 999, step: 1, value: open ? open.requestedQty : '', placeholder: '–', 'aria-label': `${m.name} ${d}` });
+        if (inp) inputs.push({ inp, model: m.code, date: d, id: open ? open._id : null, orig: open ? open.requestedQty : 0, purpose, comment });
+        return h('td', { class: decided.length && !open ? `cell ${cellClass(decided)}` : '' }, decided.length ? h('div', { class: 'small', title: decided.map(x => `${x.no}: ${x.view}`).join('\n') }, decided.map(x => x.cell).join('+')) : null, inp);
+      });
+      return h('tr', {}, h('td', {}, h('b', {}, m.name), h('div', { class: 'small muted' }, `${m.code} · ${m.type}`)), ...cells, h('td', {}, purpose), h('td', {}, comment));
+    });
+    const err = errBox();
+    const save = h('button', { onclick: async (e) => {
+      const entries = inputs.map(x => ({ x, q: x.inp.value === '' ? 0 : Number(x.inp.value) })).filter(({ x, q }) => (x.id ? q !== x.orig : q > 0))
+        .map(({ x, q }) => ({ id: x.id, modelCode: x.model, date: x.date, qty: q, purpose: x.purpose.value, comment: x.comment.value || undefined }));
+      if (!entries.length) return toast('Nothing changed.', 'warn');
+      try { const r = await run(e.currentTarget, () => APP.svc.saveRequests(st.depot, entries)); toast(`${r.length} request line(s) saved.`); err.classList.add('hidden'); }
+      catch (x) { showErr(err, x); }
+    } }, 'Save requests');
+    fill(body,
+      h('div', { class: 'card' }, h('div', { class: 'small muted', style: 'margin-bottom:10px' },
+        `Enter how many coolers ${st.depot} needs on each loading day. The day is the loading day in Ādaži – refurbished coolers are prepared ${S.settings().prepDays} working days before. Coloured cells are already decided in the weekly meeting.`),
+      h('div', { class: 'tbl-wrap grid-x' }, h('table', {},
+        h('thead', {}, h('tr', {}, h('th', {}, 'Cooler model'), ...days.map((d, i) => h('th', { class: 'num' }, `${DOW[i]} ${dm(d)}`)), h('th', {}, 'Purpose'), h('th', {}, 'Comment'))),
+        h('tbody', {}, rows))), err, h('div', { class: 'rowflex', style: 'margin-top:12px' }, save, h('span', { class: 'small muted' }, 'Empty or 0 withdraws a request that is not yet approved.'))),
+      h('div', { class: 'card' }, h('h2', {}, `This week's lines – ${st.depot}`), table([{ label: 'Line', key: 'no' }, { label: 'Load day', render: r => dmy(r.date) },
+        { label: 'Model', key: 'modelName' }, { label: 'Purpose', key: 'purpose' }, { label: 'Requested', key: 'requestedQty', num: 1 },
+        { label: 'Approved', render: r => (['Approved', 'Loaded'].includes(r.status) ? `${r.approvedTotal}${r.approvedNew ? ` (${r.approvedNew} new)` : ''}` : '–'), num: 1 },
+        { label: 'Sent', render: r => (r.status === 'Loaded' ? r.sentTotal : '–'), num: 1 }, { label: 'Status', render: r => statusBadge(r.view) },
+        { label: 'Comment', cls: 'wrap', render: r => h('span', { class: 'small' }, r.comments || '') }],
+      lines.filter(l => l.status !== 'Withdrawn').sort((a, b) => a.date.localeCompare(b.date) || a.modelName.localeCompare(b.modelName)), { empty: 'No requests for this week yet.' })));
+  }
+  fill(root, page('Depot requests', fixed ? `Requests of ${fixed}` : 'Enter or check requests on behalf of a depot'), head, body);
+  APP.refresh = load; await load();
+}
+
+// ================================================================ WEEKLY MEETING
+async function viewPlanning(root) {
+  const st = { ws: weekStartOf(addDays(today(), 3)), country: 'All', depot: 'All', show: 'all', key: '' };
+  let lines = [], plans = new Map();
+  const head = h('div', { class: 'card filters' }), body = h('div');
+  const drawHead = () => fill(head, weekPicker(st, load),
+    field('Country', sel('c', ['All', ...S.countries()], st.country, { onchange: e => { st.country = e.target.value; st.depot = 'All'; drawHead(); load(); } })),
+    field('Depot', sel('d', ['All', ...S.depots().filter(d => st.country === 'All' || d.country === st.country).map(d => d.name)], st.depot, { onchange: e => { st.depot = e.target.value; load(); } })),
+    field('Show', sel('s', [['all', 'All lines'], ['open', 'Only not approved']], st.show, { onchange: e => { st.show = e.target.value; load(); } })),
+    h('span', { class: 'spacer' }), h('button', { class: 'ghost', onclick: () => addLine() }, '+ Line'), exportBtn(() => REPORTS.demand(lines)));
+  async function sub() {
+    const key = isoLabel(st.ws); if (key === st.key) return; st.key = key; stopView();
+    await Promise.all([
+      viewListen({ coll: 'demand', q: { where: [['week', '==', key]] } }, v => { lines = v.map(d => enrichDemand(d)).filter(r => r.status !== 'Withdrawn'); }),
+      viewListen({ coll: 'plans', q: { where: [['week', '==', key]] } }, v => { plans = new Map(v.map(p => [p._id, p])); }),
+    ]);
+  }
+  async function load() {
+    drawHead(); await sub();
+    if (dialogOpen()) return;
+    const days = weekDays(st.ws);
+    const vis = lines.filter(r => (st.country === 'All' || r.country === st.country) && (st.depot === 'All' || r.depot === st.depot) && (st.show === 'all' || r.status === 'Requested'));
+    // capacity (always whole centre, not filtered)
+    const cap = days.map(d => dayLoad(d, lines, plans));
+    const fteInp = (c) => (can('planning') ? h('input', { class: 'qty', type: 'number', step: 0.5, min: 0, value: c.avail, title: 'Refurbishment FTE available on this day',
+      onchange: async (e) => { try { await APP.svc.saveDayFte(c.date, e.target.value); toast(`Capacity ${dmy(c.date)}: ${e.target.value} FTE`); } catch (x) { toast(friendly(x), 'err'); } } }) : n1(c.avail));
+    const sum = (k) => cap.reduce((a, c) => a + c[k], 0);
+    const capTable = h('div', { class: 'tbl-wrap grid-x' }, h('table', {},
+      h('thead', {}, h('tr', {}, h('th', {}, 'Refurbishment load (by loading day)'), ...days.map((d, i) => h('th', { class: 'num' }, `${DOW[i]} ${dm(d)}`)), h('th', { class: 'num' }, 'Week'))),
+      h('tbody', {},
+        h('tr', {}, h('td', {}, 'Not yet approved (requested units)'), ...cap.map(c => h('td', { class: 'num' }, c.requested || '')), h('td', { class: 'num' }, sum('requested'))),
+        h('tr', { class: 'load-row' }, h('td', {}, 'Approved – to refurbish (units)'), ...cap.map(c => h('td', { class: 'num' }, c.ref)), h('td', { class: 'num' }, sum('ref'))),
+        h('tr', {}, h('td', {}, 'Approved – new coolers (no refurbishment)'), ...cap.map(c => h('td', { class: 'num' }, c.nw)), h('td', { class: 'num' }, sum('nw'))),
+        h('tr', {}, h('td', {}, `FTE needed (${S.types().map(t => `${t.perFte} ${t.code}`).join(' / ')} = 1 FTE)`), ...cap.map(c => h('td', { class: 'num' }, n2(c.fte))), h('td', { class: 'num' }, n2(sum('fte')))),
+        h('tr', {}, h('td', {}, 'FTE available (refurbishment)'), ...cap.map(c => h('td', { class: 'num' }, fteInp(c))), h('td', { class: 'num' }, n1(sum('avail')))),
+        h('tr', { class: 'load-row' }, h('td', {}, `Difference (FTE · ≈ ${S.types()[0] ? S.types()[0].code : ''} units)`),
+          ...cap.map(c => h('td', { class: `num ${c.diff < 0 ? 'over' : 'under'}` }, `${n2(c.diff)} · ${n0(c.diffUnits)}`)), h('td', { class: `num ${sum('diff') < 0 ? 'over' : 'under'}` }, n2(sum('diff')))))));
+    // Excel-like grid: model rows with depot sub-rows
+    const byModel = new Map();
+    for (const r of vis) { if (!byModel.has(r.modelCode)) byModel.set(r.modelCode, []); byModel.get(r.modelCode).push(r); }
+    const order = S.models().map(m => m.code).filter(c => byModel.has(c)).concat([...byModel.keys()].filter(c => !S.model(c)));
+    const val = (r) => (['Approved', 'Loaded'].includes(r.status) ? r.approvedTotal : r.status === 'Requested' ? r.requestedQty : 0);
+    const trs = [];
+    for (const code of order) {
+      const ls = byModel.get(code), m = S.model(code) || { name: code, type: '?' };
+      const ctry = st.country === 'All' ? null : st.country;
+      const stock = `Refurb. ${S.stockAllocations().filter(a => !ctry || a === ctry).reduce((x, a) => x + S.stockOf(code, a, 'Refurbished'), 0)} · faulty ${S.stockAllocations().reduce((x, a) => x + S.stockOf(code, a, 'Faulty'), 0)} · new ${S.stockAllocations().reduce((x, a) => x + S.stockOf(code, a, 'Available'), 0)}`;
+      trs.push(h('tr', { class: 'model-row' }, h('td', {}, `${code} ${m.name}`), h('td', {}, m.type), ...days.map(d => h('td', { class: 'num' }, ls.filter(r => r.date === d).reduce((a, r) => a + val(r), 0) || '')),
+        h('td', { class: 'num' }, ls.reduce((a, r) => a + val(r), 0)), h('td', { class: 'small' }, stock)));
+      const depots = [...new Set(ls.map(r => r.depot || r.country))].sort((a, b) => S.depotNames(true).indexOf(a) - S.depotNames(true).indexOf(b));
+      for (const dp of depots) {
+        const dl = ls.filter(r => (r.depot || r.country) === dp);
+        trs.push(h('tr', {}, h('td', { style: 'padding-left:22px' }, dp), h('td', { class: 'small muted' }, S.depotCountry(dp) || dl[0].country),
+          ...days.map(d => { const c = dl.filter(r => r.date === d); return c.length ? h('td', { class: `cell ${cellClass(c)}`, title: c.map(r => `${r.no} · ${r.view}${r.truckId ? ` · ${r.truckId}` : ''}${r.purpose ? ` · ${r.purpose}` : ''}`).join('\n'), onclick: () => decide(c) }, c.map(r => r.cell).join('+')) : h('td', {}); }),
+          h('td', { class: 'num' }, dl.reduce((a, r) => a + val(r), 0)), h('td', { class: 'small muted' }, [...new Set(dl.map(r => r.purpose).filter(Boolean))].join(', '))));
+      }
+    }
+    const notApproved = lines.filter(r => r.status === 'Requested').length;
+    fill(body, h('div', { class: 'card' }, h('h2', {}, 'Capacity'), capTable,
+      h('div', { class: 'small muted', style: 'margin-top:8px' }, `Default ${S.settings().dayFte} FTE per day (Admin › KPI settings); change a day above when people are absent or the workshop is reduced. Refurbished coolers must be ready ${S.settings().prepDays} working days before loading.`)),
+    h('div', { class: 'card' }, h('div', { class: 'rowflex', style: 'margin-bottom:8px' }, h('h2', { style: 'margin:0' }, `Lines ${isoLabel(st.ws)}`), notApproved ? h('span', { class: 'b b-warn' }, `${notApproved} not approved`) : null, h('span', { class: 'spacer' }), legend()),
+      trs.length ? h('div', { class: 'tbl-wrap grid-x' }, h('table', {}, h('thead', {}, h('tr', {}, h('th', {}, 'Material / depot'), h('th', {}, 'Type / country'), ...days.map((d, i) => h('th', { class: 'num' }, `${DOW[i]} ${dm(d)}`)), h('th', { class: 'num' }, 'Total'), h('th', {}, 'Stock now / purpose'))),
+        h('tbody', {}, trs))) : h('div', { class: 'empty' }, 'No lines for this week and filter.'),
+      h('div', { class: 'small muted', style: 'margin-top:8px' }, 'Click a cell to approve, split refurbished / new, move to another day or truck, postpone or reject.')));
+  }
+  function decide(cellLines) {
+    const forms = cellLines.map(r => {
+      const err = errBox();
+      const f = h('form', { class: 'form' },
+        h('div', { class: 'wide' }, h('b', {}, `${r.no} · ${r.depot || r.country} · ${r.modelName}`), ' ', statusBadge(r.view),
+          h('div', { class: 'small muted' }, `Requested ${r.requestedQty} for ${dmy(r.requestedDate || r.date)}${r.purpose ? ` · ${r.purpose}` : ''}${r.comments ? ` · “${r.comments}”` : ''} · by ${r.createdBy || ''}`),
+          h('div', { class: 'small muted' }, `Stock ${r.country}: refurbished ${S.stockOf(r.modelCode, r.country, 'Refurbished')}, faulty ${S.faultyAvailable(r.modelCode, r.country)} (incl. unallocated), new ${S.stockOf(r.modelCode, r.country, 'Available') + S.stockOf(r.modelCode, UNALLOC, 'Available')}. Already refurbished for this line: ${r.completed}.`)),
+        field('Approve – refurbished', h('input', { type: 'number', name: 'approvedRef', min: r.completed, step: 1, value: r.status === 'Requested' ? r.requestedQty : r.required })),
+        field('Approve – new', h('input', { type: 'number', name: 'approvedNew', min: 0, step: 1, value: r.status === 'Requested' ? 0 : r.approvedNew })),
+        field('Loading day', h('input', { type: 'date', name: 'date', value: r.date, onchange: (e) => fillTrucks(e.target.value) })),
+        field('Truck', h('select', { name: 'truckId' })),
+        field('Priority', sel('priority', PRIORITIES, r.priority || 'Normal')), field('Purpose', sel('purpose', ['', ...S.purposes()], r.purpose || '')),
+        field('Comment', h('input', { name: 'comments', value: r.comments || '' }), 'wide'), err,
+        h('div', { class: 'wide rowflex' }, r.status === 'Loaded' ? h('span', { class: 'small muted' }, `Loaded ${dmyt(r.loadedAt)} by ${r.loadedBy || ''}: ${r.sentRef} refurbished + ${r.sentNew} new.`) : [
+          ...[['Approved', 'Approve'], ['Postponed', 'Postpone', 'ghost'], ['Rejected', 'Reject', 'ghost'], ['Requested', 'Back to not approved', 'ghost']].map(([dec, lab, cls]) =>
+            h('button', { type: 'button', class: `sm ${cls || ''}`, onclick: async (e) => {
+              try { await run(e.currentTarget, () => APP.svc.decideLine(r._id, { ...formData(f), decision: dec })); toast(`${r.no}: ${dec}`); f.closest('dialog') && f.closest('dialog').close(); }
+              catch (x) { showErr(err, x); }
+            } }, lab))]));
+      const tsel = f.querySelector('select[name=truckId]');
+      function fillTrucks(date) {
+        const opts = C.trucks.filter(t => t.date === date && t.status === 'Planned').sort((a, b) => S.slots().indexOf(a.slot) - S.slots().indexOf(b.slot));
+        fill(tsel, h('option', { value: '' }, '— no truck yet —'), opts.map(t => h('option', { value: t._id, selected: t._id === r.truckId ? 'selected' : null }, `${t._id} · ${t.slot} · ${t.route}`)));
+      }
+      fillTrucks(r.date);
+      if (r.status === 'Loaded') f.querySelectorAll('input,select').forEach(x => { x.disabled = true; });
+      return h('div', { style: 'border-bottom:1px solid var(--line);padding-bottom:12px;margin-bottom:12px' }, f);
+    });
+    dialog(cellLines.length > 1 ? `${cellLines.length} lines` : `Decide ${cellLines[0].no}`, h('div', {}, forms), (close) => [h('button', { onclick: close }, 'Close')]);
+  }
+  function addLine() {
+    const err = errBox();
+    const f = h('form', { class: 'form' },
+      field('Depot', sel('depot', S.depotNames(), st.depot !== 'All' ? st.depot : S.depotNames()[0])), field('Loading day', h('input', { type: 'date', name: 'date', value: st.ws })),
+      field('Cooler model', sel('modelCode', S.models(false).map(m => [m.code, `${m.name} (${m.code})`]), ''), 'wide'),
+      field('Refurbished', h('input', { type: 'number', name: 'originalQty', min: 0, step: 1, value: 0 })), field('New', h('input', { type: 'number', name: 'approvedNew', min: 0, step: 1, value: 0 })),
+      field('Priority', sel('priority', PRIORITIES, 'Normal')), field('Purpose', sel('purpose', S.purposes(), S.purposes()[0])), field('Comment', h('input', { name: 'comments' }), 'wide'), err);
+    dialog('Add approved line', f, (close) => [h('button', { class: 'ghost', onclick: close }, 'Cancel'), h('button', { onclick: async (e) => {
+      try { const r = await run(e.currentTarget, () => APP.svc.createDemand(formData(f))); toast(`${r.no} added.`); close(); } catch (x) { showErr(err, x); }
+    } }, 'Add')]);
+  }
+  fill(root, page('Weekly meeting', 'Approve depot requests per loading day, split refurbished / new, and keep the daily refurbishment load within the available FTE.'), head, body);
+  APP.refresh = load; await load();
+}
+
+// ================================================================ TRUCKS & LOADING
+async function viewLoading(root) {
+  const st = { ws: weekStartOf(today()), key: '' };
+  let trucks = [], lines = [];
+  const head = h('div', { class: 'card filters' }), body = h('div');
+  async function sub() {
+    const key = isoLabel(st.ws); if (key === st.key) return; st.key = key; stopView();
+    await Promise.all([
+      viewListen({ coll: 'trucks', q: { where: [['date', '>=', st.ws], ['date', '<=', addDays(st.ws, 6)]] } }, v => { trucks = v; }),
+      viewListen({ coll: 'demand', q: { where: [['week', '==', key]] } }, v => { lines = v.map(d => enrichDemand(d)).filter(r => ['Approved', 'Loaded'].includes(r.status)); }),
+    ]);
+  }
+  const linesOf = (no) => lines.filter(l => l.truckId === no);
+  async function load() {
+    fill(head, weekPicker(st, load), h('span', { class: 'spacer' }), can('trucks') ? h('button', { onclick: () => truckDlg({ date: st.ws, slot: S.slots()[0] }) }, '+ Truck') : null);
+    await sub(); if (dialogOpen()) return;
+    const days = weekDays(st.ws);
+    const card = (t) => {
+      const ls = linesOf(t._id), ref = ls.reduce((a, l) => a + l.required, 0), done = ls.reduce((a, l) => a + Math.min(l.completed, l.required), 0), nw = ls.reduce((a, l) => a + l.approvedNew, 0);
+      return h('div', { class: `truck-card ${t.status}`, onclick: () => truckDlg(t) }, h('b', {}, t.route), h('div', { class: 'muted' }, `${t._id}${t.carrier ? ` · ${t.carrier}` : ''}`),
+        h('div', {}, `${ls.length} lines · ${ref} refurb. (${done} ready) · ${nw} new`), t.status !== 'Planned' ? statusBadge(t.status) : (ref > done ? h('span', { class: 'b b-warn' }, `${ref - done} still in service`) : h('span', { class: 'b b-ok' }, 'Ready to load')));
+    };
+    const grid = h('div', { class: 'truck-grid' }, h('div'), ...days.map((d, i) => h('div', { class: 'hd' }, `${DOW[i]} ${dm(d)}`)),
+      ...S.slots().flatMap(sl => [h('div', { class: 'hd' }, sl), ...days.map(d => h('div', { class: 'slot' },
+        trucks.filter(t => t.date === d && t.slot === sl).map(card),
+        can('trucks') ? h('button', { class: 'sm ghost', onclick: () => truckDlg({ date: d, slot: sl }) }, '+') : null))]));
+    const free = lines.filter(l => l.status === 'Approved' && !l.truckId).sort((a, b) => a.date.localeCompare(b.date) || String(a.depot).localeCompare(String(b.depot)));
+    const checks = new Map();
+    const freeTbl = table([can('trucks') ? { label: '', render: r => { const c = h('input', { type: 'checkbox', style: 'min-height:auto' }); checks.set(r._id, c); return c; } } : null,
+      { label: 'Load day', render: r => dmy(r.date) }, { label: 'Depot', render: r => r.depot || r.country }, { label: 'Model', key: 'modelName' },
+      { label: 'Refurb.', render: r => `${r.completed}/${r.required}`, num: 1 }, { label: 'New', key: 'approvedNew', num: 1 }, { label: 'Line', key: 'no' }], free, { empty: 'All approved lines of this week are on a truck.' });
+    const tSel = h('select', {}, trucks.filter(t => t.status === 'Planned').map(t => h('option', { value: t._id }, `${dmy(t.date)} ${t.slot} · ${t.route} (${t._id})`)));
+    fill(body, h('div', { class: 'card' }, h('h2', {}, 'Trucks'), grid,
+      h('div', { class: 'small muted', style: 'margin-top:8px' }, 'Moving a truck to another day or time moves all its lines with it – their ready-by dates for the Service Center change automatically.')),
+    h('div', { class: 'card' }, h('h2', {}, `Approved lines without a truck (${free.length})`), freeTbl,
+      can('trucks') && free.length && trucks.some(t => t.status === 'Planned') ? h('div', { class: 'rowflex', style: 'margin-top:10px' }, 'Put selected on', tSel, h('button', { class: 'sm', onclick: async (e) => {
+        const ids = [...checks].filter(([, c]) => c.checked).map(([id]) => id); if (!ids.length) return toast('Select lines first.', 'warn');
+        try { await run(e.currentTarget, () => APP.svc.assignLines(ids, tSel.value)); toast(`${ids.length} line(s) assigned.`); } catch (x) { toast(friendly(x), 'err', 6000); }
+      } }, 'Assign')) : null));
+  }
+  function truckDlg(t) {
+    const isNew = !t._id, err = errBox();
+    const f = h('form', { class: 'form' },
+      field('Loading day', h('input', { type: 'date', name: 'date', value: t.date })), field('Time', sel('slot', S.slots(), t.slot)),
+      field('Route / destination', h('input', { name: 'route', value: t.route || '', placeholder: 'e.g. LT: Kaunas – Vilnius' }), 'wide'),
+      field('Carrier / truck no.', h('input', { name: 'carrier', value: t.carrier || '' })), field('Note', h('input', { name: 'note', value: t.note || '' })), err);
+    if (!isNew && t.status !== 'Planned') f.querySelectorAll('input,select').forEach(x => { x.disabled = true; });
+    const ls = isNew ? [] : linesOf(t._id);
+    const content = isNew ? null : h('div', {}, h('h2', { style: 'margin-top:14px' }, `Load list (${ls.length})`), table([
+      { label: 'Depot', render: r => r.depot || r.country }, { label: 'Model', render: r => h('div', {}, r.modelName, h('div', { class: 'small muted' }, r.modelCode)) },
+      { label: 'Refurb.', render: r => h('span', { class: r.completed < r.required ? 'b b-warn' : '' }, `${r.required}${r.completed < r.required ? ` (${r.completed} ready)` : ''}`), num: 1 },
+      { label: 'New', key: 'approvedNew', num: 1 }, { label: 'Status', render: r => statusBadge(r.view) },
+      t.status === 'Planned' && can('trucks') ? { label: '', render: r => h('button', { type: 'button', class: 'sm ghost', onclick: async (e) => { try { await run(e.currentTarget, () => APP.svc.assignLines([r._id], '')); toast(`${r.no} taken off the truck.`); e.target.closest('tr').remove(); } catch (x) { showErr(err, x); } } }, 'Remove') } : null],
+    ls.sort((a, b) => String(a.depot).localeCompare(String(b.depot))), { empty: 'No lines yet – assign approved lines on the Trucks & loading screen or in the weekly meeting.' }));
+    dialog(isNew ? 'New truck' : `${t._id} · ${t.route}`, h('div', {}, f, content), (close) => [
+      !isNew ? h('button', { class: 'ghost', onclick: () => exportLoadList(t, ls) }, '⬇ Load list') : null,
+      !isNew ? h('button', { class: 'ghost', onclick: () => { close(); printLoadList(t, ls); } }, '🖨 Print') : null,
+      !isNew && t.status === 'Planned' && can('trucks') ? h('button', { class: 'ghost', onclick: async (e) => { if (!await confirmBox('Cancel truck', `Cancel ${t._id}? Its lines stay approved for the same day without a truck.`, 'Cancel truck', true)) return; try { await APP.svc.cancelTruck(t._id); toast(`${t._id} cancelled.`); close(); } catch (x) { showErr(err, x); } } }, 'Cancel truck') : null,
+      !isNew && t.status === 'Planned' && can('trucks') && ls.length ? h('button', { class: 'dark', onclick: () => { close(); loadDlg(t, ls); } }, 'Mark loaded…') : null,
+      h('button', { class: 'ghost', onclick: close }, 'Close'),
+      (isNew || t.status === 'Planned') && can('trucks') ? h('button', { onclick: async (e) => {
+        try { const r = await run(e.currentTarget, () => APP.svc.saveTruck({ ...formData(f), no: isNew ? null : t._id })); toast(isNew ? `${r.no} created.` : `${r.no} saved.`); close(); } catch (x) { showErr(err, x); }
+      } }, 'Save') : null]);
+  }
+  function loadDlg(t, ls) {
+    const err = errBox(); const ins = [];
+    const tbl = table([{ label: 'Depot', render: r => r.depot || r.country }, { label: 'Model', key: 'modelName' },
+      { label: 'Refurb. approved', key: 'required', num: 1 }, { label: 'In stock', render: r => S.stockOf(r.modelCode, r.country, 'Refurbished'), num: 1 },
+      { label: 'Refurb. sent', render: r => { const i = h('input', { class: 'qty', type: 'number', min: 0, max: r.required, value: Math.min(r.required, S.stockOf(r.modelCode, r.country, 'Refurbished')) }); ins.push([r, 'sentRef', i]); return i; } },
+      { label: 'New approved', key: 'approvedNew', num: 1 },
+      { label: 'New sent', render: r => { const i = h('input', { class: 'qty', type: 'number', min: 0, max: r.approvedNew, value: r.approvedNew }); ins.push([r, 'sentNew', i]); return i; } }], ls);
+    const fu = h('input', { type: 'checkbox', checked: true, style: 'min-height:auto' });
+    dialog(`Load ${t._id} · ${t.route}`, h('div', {}, h('div', { class: 'small muted', style: 'margin-bottom:8px' }, 'Enter what actually went on the truck. Refurbished units leave Ādaži stock. Lines not fully sent are shown red / “12(10)” in the plan.'), tbl,
+      h('label', { class: 'small', style: 'display:flex;gap:6px;align-items:center;margin-top:10px' }, fu, 'Return the shortfall to the next weekly meeting as a new request (next working day).'), err),
+    (close) => [h('button', { class: 'ghost', onclick: close }, 'Cancel'), h('button', { onclick: async (e) => {
+      const by = new Map(); for (const [r, k, i] of ins) { if (!by.has(r._id)) by.set(r._id, { id: r._id, sentRef: 0, sentNew: 0 }); by.get(r._id)[k] = Number(i.value || 0); }
+      try { await run(e.currentTarget, () => APP.svc.loadLines([...by.values()], t._id, fu.checked)); toast(`${t._id} loaded.`); close(); } catch (x) { showErr(err, x); }
+    } }, 'Confirm loading')]);
+  }
+  function exportLoadList(t, ls) {
+    return exportReport(`load-list_${t._id}`, [{ name: 'Load list', title: `Load list ${t._id} – ${t.route}`, subtitle: `${dmy(t.date)} ${t.slot}${t.carrier ? ` · ${t.carrier}` : ''}`,
+      rows: ls, columns: [{ header: 'Depot', key: 'depot', width: 18 }, { header: 'Country', key: 'country' }, { header: 'Model code', key: 'modelCode' }, { header: 'Cooler model', key: 'modelName', width: 28 },
+        { header: 'Refurbished', key: 'required' }, { header: 'New', key: 'approvedNew' }, { header: 'Total', key: (r) => r.required + r.approvedNew }, { header: 'Line', key: 'no' },
+        { header: 'Purpose', key: 'purpose' }, { header: 'Comment', key: 'comments', width: 30 }, { header: 'Loaded ✓', key: () => '' }] }]);
+  }
+  function printLoadList(t, ls) {
+    const view = document.getElementById('view');
+    const back = () => route();
+    fill(view, h('div', {}, h('div', { class: 'rowflex no-print', style: 'margin-bottom:12px' }, h('button', { class: 'ghost', onclick: back }, '← Back'), h('button', { onclick: () => window.print() }, '🖨 Print')),
+      h('h1', {}, `Load list ${t._id} – ${t.route}`), h('div', { class: 'muted', style: 'margin-bottom:12px' }, `${dmy(t.date)} · ${t.slot}${t.carrier ? ` · ${t.carrier}` : ''}`),
+      table([{ label: 'Depot', render: r => r.depot || r.country }, { label: 'Model', render: r => `${r.modelName} (${r.modelCode})` }, { label: 'Refurbished', key: 'required', num: 1 },
+        { label: 'New', key: 'approvedNew', num: 1 }, { label: 'Total', render: r => r.required + r.approvedNew, num: 1 }, { label: 'Loaded ✓', render: () => '☐' }],
+      ls.sort((a, b) => String(a.depot).localeCompare(String(b.depot))), { foot: { Depot: 'Total', required: ls.reduce((a, r) => a + r.required, 0), approvedNew: ls.reduce((a, r) => a + r.approvedNew, 0) } })));
+    APP.refresh = null;
+  }
+  fill(root, page('Trucks & loading', 'Plan trucks per day and loading time, put approved lines on them, print load lists and record what was loaded.'), head, body);
+  APP.refresh = load; await load();
+}
 
 /* ==========================================================================================
    Part 4: the 11 modules.
@@ -1783,45 +2357,46 @@ function trendChart(rows) {
 
 // ================================================================ 2 DEMAND
 async function viewDemand(root) {
-  const st = { status: 'open', country: 'All', from: addDays(today(), -90) };
+  const st = { status: 'open', country: 'All', from: addDays(today(), -30) };
   const list = h('div'), ctl = h('div', { class: 'card filters' });
   let queried = [], qKey = '', lastRows = [];
   const draw = () => fill(ctl,
-    field('Show', sel('status', [['open', 'Outstanding (open + carried forward)'], ['Carried forward', 'Carried forward only'], ['Completed', 'Completed'], ['all', 'All demand']], st.status, { onchange: e => { st.status = e.target.value; draw(); load(); } })),
-    ['Completed', 'all'].includes(st.status) ? field('Dated from', h('input', { type: 'date', value: st.from, onchange: e => { st.from = e.target.value; load(); } })) : null,
+    field('Show', sel('status', [['open', 'Still to refurbish (approved)'], ['all', 'All lines (from date)']], st.status, { onchange: e => { st.status = e.target.value; draw(); load(); } })),
+    st.status === 'all' ? field('Loading day from', h('input', { type: 'date', value: st.from, onchange: e => { st.from = e.target.value; load(); } })) : null,
     field('Country', sel('country', ['All', ...S.allCountries()], st.country, { onchange: e => { st.country = e.target.value; load(); } })),
-    h('span', { class: 'spacer' }), can('demand_edit') ? h('button', { onclick: newDemand }, '+ New demand') : null, exportBtn(() => REPORTS.demand(lastRows)));
+    h('span', { class: 'spacer' }), can('demand_edit') ? h('button', { onclick: newDemand }, '+ New line') : null, exportBtn(() => REPORTS.demand(lastRows)));
   async function load() {
     let rows;
-    if (['Completed', 'all'].includes(st.status)) {
+    if (st.status === 'all') {
       const key = `q:${st.from}`;
       if (key !== qKey) { stopView(); qKey = key; await viewListen({ coll: 'demand', q: { where: [['date', '>=', st.from]], orderBy: ['date', 'desc'], limit: 1000 } }, v => { queried = v; }); }
-      rows = queried.map(d => enrichDemand(d)).filter(r => st.status === 'all' || r.status === 'Completed');
+      rows = queried.map(d => enrichDemand(d)).filter(r => r.status !== 'Withdrawn');
     } else {
       if (qKey) { stopView(); qKey = ''; }
-      rows = openDemandRows().filter(r => st.status === 'open' || r.status === st.status);
+      rows = openDemandRows();
     }
-    rows = rows.filter(r => st.country === 'All' || r.country === st.country).sort((a, b) => b.date.localeCompare(a.date) || b.no.localeCompare(a.no));
+    rows = rows.filter(r => st.country === 'All' || r.country === st.country).sort((a, b) => a.date.localeCompare(b.date) || a.no.localeCompare(b.no));
     lastRows = rows;
     const tot = rows.reduce((a, r) => ({ required: a.required + r.required, completed: a.completed + r.completed, remaining: a.remaining + r.remaining }), { required: 0, completed: 0, remaining: 0 });
     fill(list, h('div', { class: 'card' }, table([
-      { label: 'Demand ID', render: r => h('b', {}, r.no) }, { label: 'Date', render: r => dmy(r.date) }, { label: 'Week', key: 'isoWeek' }, { label: 'Country', key: 'country' },
-      { label: 'Cooler model', render: r => h('div', {}, h('b', {}, r.modelName), h('div', { class: 'small muted' }, r.modelCode)) }, { label: 'Type', key: 'type' },
-      { label: 'Priority', render: r => prioBadge(r.priority) }, { label: 'Original', key: 'originalQty', num: 1 }, { label: 'Required', key: 'required', num: 1 },
-      { label: 'Completed', key: 'completed', num: 1 }, { label: 'Remaining', key: 'remaining', render: r => h('b', {}, r.remaining), num: 1 }, { label: 'Status', render: r => statusBadge(r.status) },
-      { label: 'Comments', cls: 'wrap', render: r => h('span', { class: 'small' }, r.comments || '') },
+      { label: 'Line', render: r => h('b', {}, r.no) }, { label: 'Loading', render: r => `${dmy(r.date)}${r.slot ? ` ${r.slot}` : ''}` }, { label: 'Ready by', render: r => h('span', { style: r.late ? 'color:var(--red);font-weight:700' : '' }, dmy(r.deadline)) },
+      { label: 'Depot', render: r => h('div', {}, r.depot || '–', h('div', { class: 'small muted' }, r.country)) },
+      { label: 'Cooler model', render: r => h('div', {}, h('b', {}, r.modelName), h('div', { class: 'small muted' }, `${r.modelCode} · ${r.type}`)) },
+      { label: 'Priority', render: r => prioBadge(r.priority) }, { label: 'Requested', key: 'requestedQty', num: 1 }, { label: 'Refurb.', key: 'required', num: 1 }, { label: 'New', key: 'approvedNew', num: 1 },
+      { label: 'Refurbished', key: 'completed', num: 1 }, { label: 'To do', key: 'remaining', render: r => h('b', {}, r.remaining), num: 1 }, { label: 'Status', render: r => statusBadge(r.view) },
       { label: '', render: r => h('div', { class: 'rowflex nowrap' }, h('button', { class: 'sm ghost', onclick: () => demandDetail(r) }, 'Details'),
-        can('demand_edit') ? h('button', { class: 'sm ghost', onclick: () => editDemand(r) }, 'Change') : null) },
-    ], rows, { empty: 'No demand lines for this filter.', foot: { Country: 'Total', required: tot.required, completed: tot.completed, remaining: h('b', {}, tot.remaining) } })));
+        can('demand_edit') && r.status === 'Approved' ? h('button', { class: 'sm ghost', onclick: () => editDemand(r) }, 'Change') : null) },
+    ], rows, { empty: 'No lines for this filter.', foot: { Depot: 'Total', required: tot.required, completed: tot.completed, remaining: h('b', {}, tot.remaining) } })));
   }
   function newDemand() {
     const err = errBox();
     const f = h('form', { class: 'form' },
-      field('Date', h('input', { type: 'date', name: 'date', value: today(), required: true })), field('Country', sel('country', S.countries(), S.countries()[0])),
+      field('Loading day', h('input', { type: 'date', name: 'date', value: today(), required: true })), field('Depot', sel('depot', S.depotNames(), S.depotNames()[0])),
       field('Cooler model', sel('modelCode', S.models(false).map(m => [m.code, `${m.name} (${m.code}) · ${m.type}`]), ''), 'wide'),
-      field('Required quantity', h('input', { type: 'number', name: 'originalQty', min: 1, step: 1, required: true })), field('Priority', sel('priority', PRIORITIES, 'Normal')),
+      field('Refurbished quantity', h('input', { type: 'number', name: 'originalQty', min: 0, step: 1, value: 0 })), field('New coolers', h('input', { type: 'number', name: 'approvedNew', min: 0, step: 1, value: 0 })),
+      field('Priority', sel('priority', PRIORITIES, 'Normal')), field('Purpose', sel('purpose', S.purposes(), S.purposes()[0])),
       field('Comments', h('textarea', { name: 'comments' }), 'wide'), err);
-    dialog('New demand', f, (close) => [h('button', { class: 'ghost', onclick: close }, 'Cancel'), h('button', { onclick: async (e) => {
+    dialog('New approved line', f, (close) => [h('button', { class: 'ghost', onclick: close }, 'Cancel'), h('button', { onclick: async (e) => {
       try { const r = await run(e.currentTarget, () => APP.svc.createDemand(formData(f))); toast(`${r.no} created.`); close(); } catch (x) { showErr(err, x); }
     } }, 'Create')]);
   }
@@ -1843,14 +2418,16 @@ async function viewDemand(root) {
     } }, 'Save')]);
   }
   function demandDetail(r) {
-    dialog(`${r.no} – history`, h('div', {}, h('div', { class: 'kpi-list' }, [['Date', dmy(r.date)], ['Country', r.country], ['Model', `${r.modelName} (${r.modelCode})`],
-      ['Original quantity', r.originalQty], ['Required quantity', r.required], ['Completed', r.completed], ['Remaining', r.remaining], ['Status', r.status], ['Created', `${dmyt(r.createdAt)} · ${r.createdBy || ''}`]]
+    dialog(`${r.no} – history`, h('div', {}, h('div', { class: 'kpi-list' }, [['Loading day', `${dmy(r.date)} ${r.slot || ''}`], ['Ready by', dmy(r.deadline)], ['Truck', r.truckId || '–'],
+      ['Depot / country', `${r.depot || '–'} / ${r.country}`], ['Model', `${r.modelName} (${r.modelCode})`], ['Purpose', r.purpose || '–'], ['Requested', r.requestedQty],
+      ['Approved refurbished / new', `${r.required} / ${r.approvedNew}`], ['Refurbished so far', r.completed], ['Sent refurbished / new', r.status === 'Loaded' ? `${r.sentRef} / ${r.sentNew}` : '–'],
+      ['Status', r.view], ['Created', `${dmyt(r.createdAt)} · ${r.createdBy || ''}`], ['Decided', r.decidedAt ? `${dmyt(r.decidedAt)} · ${r.decidedBy}` : '–']]
       .map(([a, b]) => [h('div', {}, a), h('div', {}, b)])),
     h('h2', { style: 'margin-top:16px' }, 'Quantity changes'), table([{ label: 'When', render: c => dmyt(c.at) }, { label: 'Change', render: c => (c.qty > 0 ? '+' : '') + c.qty, num: 1 },
       { label: 'Reason', key: 'reason' }, { label: 'By', key: 'by' }], r.changes || [], { empty: 'No changes – original quantity applies.' })),
     (close) => [h('button', { onclick: close }, 'Close')]);
   }
-  fill(root, page('Demand', 'Required refurbished coolers per country. Outstanding quantities carry forward automatically until completed.'), ctl, list);
+  fill(root, page('Demand', 'All request lines: loading day, depot, approved refurbished / new and refurbishment progress.'), ctl, list);
   draw(); APP.refresh = load; await load();
 }
 
@@ -1867,11 +2444,14 @@ async function viewServiceCenter(root) {
     const d = serviceQueue(), t = d.totals;
     fill(body,
       h('div', { class: 'tiles' }, tile('Outstanding units', n0(t.outstanding)), tile('Open demand lines', n0(t.lines)), tile('Ready to refurbish', n0(t.ready), 'lines with faulty stock'),
-        tile('Waiting for faulty', n0(t.waiting), 'lines without faulty stock', t.waiting ? 'alert' : ''), tile('Produced today', n0(t.producedToday), dmy(today()), 'dark')),
+        tile('Waiting for faulty', n0(t.waiting), 'lines without faulty stock', t.waiting ? 'alert' : ''), tile('Late', n0(t.late), 'ready-by date passed', t.late ? 'alert' : ''),
+        tile('Produced today', n0(t.producedToday), dmy(today()), 'dark')),
       h('div', { class: 'card' }, h('div', { class: 'rowflex', style: 'margin-bottom:12px' }, h('h2', { style: 'margin:0' }, 'Refurbishment queue'), h('span', { class: 'spacer' }),
         can('production') ? field('Technician', techSel) : null),
       table([
-        { label: 'Priority', render: r => prioBadge(r.priority) }, { label: 'Country', render: r => h('b', {}, r.country), hide: 'sm' },
+        { label: 'Ready by', render: r => h('div', {}, h('b', { style: r.late ? 'color:var(--red)' : '' }, dmy(r.deadline)), r.late ? h('div', {}, statusBadge('LATE')) : null) },
+        { label: 'Loading', hide: 'sm', render: r => h('div', { class: 'small' }, `${dmy(r.date)}${r.slot ? ` ${r.slot}` : ''}`, h('div', { class: 'muted' }, r.truck ? `${r.truck.route}` : (r.truckId || 'no truck yet'))) },
+        { label: 'Priority', render: r => prioBadge(r.priority), hide: 'md' }, { label: 'Depot', render: r => h('div', {}, h('b', {}, r.depot || r.country), r.depot ? h('div', { class: 'small muted' }, r.country) : null), hide: 'sm' },
         { label: 'Cooler model', cls: 'wrap', render: r => h('div', {}, h('div', { class: 'sc-model' }, r.modelName), h('div', { class: 'small muted' }, h('b', { class: 'show-sm' }, `${r.country} · `), `${r.modelCode} · ${r.no} · ${dmy(r.date)}`)) },
         { label: 'Required', key: 'required', num: 1, hide: 'md' }, { label: 'Faulty stock', render: r => r.faultyAvailable, num: 1, hide: 'sm' },
         { label: 'Produced today', render: r => todayRows.filter(p => p.demandId === r.no).reduce((a, p) => a + p.qty, 0), num: 1, hide: 'md' },
@@ -1905,7 +2485,7 @@ async function viewServiceCenter(root) {
       catch (x) { showErr(err, x); }
     } }, 'Register')]);
   }
-  fill(root, page('Service Center', 'What to refurbish next – sorted by priority, date and country. Press +1 for each refurbished cooler (+N for several).'), body);
+  fill(root, page('Service Center', `What to refurbish next – sorted by ready-by date (loading day − ${S.settings().prepDays} working days), loading time and priority. Press +1 for each refurbished cooler (+N for several).`), body);
   await sub(); APP.refresh = load; await load();
 }
 
@@ -2127,7 +2707,7 @@ async function viewHistory(root) {
 async function viewAdmin(root) {
   let tab = SS.get('bcs_admin_tab') || 'employees';
   const body = h('div'), tabs = h('div', { class: 'tabs' });
-  const T = [['employees', 'Employees'], ['models', 'Cooler master'], ['settings', 'KPI & cooler types'], ['lists', 'Countries & activities'], ['users', 'Users & roles'], ['data', 'Data & backup']];
+  const T = [['employees', 'Employees'], ['models', 'Cooler master'], ['settings', 'KPI & cooler types'], ['lists', 'Countries, depots & lists'], ['users', 'Users & roles'], ['data', 'Data & backup']];
   const drawTabs = () => fill(tabs, ...T.map(([k, l]) => h('button', { class: tab === k ? 'on' : '', onclick: () => { tab = k; SS.set('bcs_admin_tab', k); load(); } }, l)));
   const active = (a, since) => (a ? h('span', { class: 'b b-ok' }, 'Active') : h('span', { class: 'b b-mute' }, since ? `Inactive since ${dmy(since)}` : 'Inactive'));
   async function load() {
@@ -2157,7 +2737,12 @@ async function viewAdmin(root) {
         field('KPI target – on target from (%)', h('input', { type: 'number', name: 'kpiTarget', value: Math.round(s.kpiTarget * 100), step: 1 })),
         field('Above target from (%)', h('input', { type: 'number', name: 'kpiAbove', value: Math.round(s.kpiAbove * 100), step: 1 })),
         field('Bonus eligibility – minimum weekly KPI (%)', h('input', { type: 'number', name: 'bonusKpi', value: Math.round(s.bonusKpi * 100), step: 1 })),
-        field('Standard working day (h)', h('input', { type: 'number', name: 'stdDay', value: s.stdDay, step: 0.5 })), h('div', { class: 'wide' }, err), h('div', {}, h('button', {}, 'Save settings')));
+        field('Standard working day (h)', h('input', { type: 'number', name: 'stdDay', value: s.stdDay, step: 0.5 })),
+        field('Preparation time before loading (working days)', h('input', { type: 'number', name: 'prepDays', value: s.prepDays, step: 1, min: 0 })),
+        field('Refurbishment FTE per working day (standard)', h('input', { type: 'number', name: 'dayFte', value: s.dayFte, step: 0.5, min: 0 })),
+        h('label', { class: 'f wide', style: 'flex-direction:row;gap:8px;align-items:center' }, h('input', { type: 'checkbox', name: 'trackNewStock', checked: !!s.trackNewStock, style: 'min-height:auto' }),
+          'Book new coolers out of "Available" stock when a truck is loaded (only if new-cooler stock is kept in this system)'),
+        h('div', { class: 'wide' }, err), h('div', {}, h('button', {}, 'Save settings')));
       const tErr = errBox(); const tRows = h('div');
       let types = clone(s.types);
       const drawTypes = () => fill(tRows, table([{ label: 'Type code', render: r => h('b', {}, r.code) }, { label: 'Units per FTE (productivity standard)', render: (r) => h('input', { type: 'number', min: 0.5, step: 0.5, value: r.perFte, style: 'width:110px', oninput: (e) => { r.perFte = Number(e.target.value); } }) },
@@ -2181,6 +2766,21 @@ async function viewAdmin(root) {
       const drawA = () => fill(aBox, table([{ label: 'Activity', render: (r) => h('b', {}, r.name) }, { label: 'Counts for FTE', render: r => (r.name === s.fteActivity ? h('span', { class: 'b b-info' }, 'Yes') : 'No') },
         { label: '', render: r => (r.name === s.fteActivity ? '' : h('button', { class: 'sm ghost', onclick: () => { acts = acts.filter(x => x !== r.name); drawA(); } }, 'Remove')) }], acts.map(a => ({ name: a }))));
       drawC(); drawA();
+      let depots = clone(s.depots); const dBox = h('div'), dErr = errBox();
+      const drawD = () => fill(dBox, table([{ label: 'Depot', render: r => h('b', {}, r.name) },
+        { label: 'Country', render: r => sel('c', S.allCountries(), r.country, { onchange: e => { r.country = e.target.value; } }) }, { label: 'Status', render: r => active(r.active) },
+        { label: '', render: r => h('button', { class: 'sm ghost', onclick: () => { r.active = !r.active; drawD(); } }, r.active ? 'Deactivate' : 'Reactivate') }], depots));
+      drawD();
+      const dIn = h('input', { placeholder: 'e.g. Liepaja' }), dC = sel('dc', S.countries(), S.countries()[0]);
+      const listEditor = (key, title, hint) => {
+        let vals = clone(s[key]); const box = h('div'), e2 = errBox(), inp = h('input', { placeholder: 'add…' });
+        const draw = () => fill(box, h('div', { class: 'rowflex' }, vals.map(v => h('span', { class: 'b b-info', style: 'font-size:12px;padding:6px 10px' }, v,
+          key === 'slots' ? null : h('a', { href: '#', style: 'margin-left:6px', onclick: (ev) => { ev.preventDefault(); vals = vals.filter(x => x !== v); draw(); } }, '×')))));
+        draw();
+        return h('div', { class: 'card' }, h('h2', {}, title), h('div', { class: 'small muted', style: 'margin:-6px 0 10px' }, hint), box,
+          h('div', { class: 'rowflex', style: 'margin-top:10px' }, inp, h('button', { class: 'ghost', onclick: () => { const n = inp.value.trim(); if (n) { vals.push(n); inp.value = ''; draw(); } } }, '+ Add'),
+            h('span', { class: 'spacer' }), h('button', { onclick: async (ev) => { try { await run(ev.currentTarget, () => APP.svc.saveSettings({ [key]: vals })); toast(`${title} saved.`); } catch (x) { showErr(e2, x); } } }, 'Save')), e2);
+      };
       const cIn = h('input', { placeholder: 'e.g. Finland' }), aIn = h('input', { placeholder: 'e.g. Quality check' });
       fill(body, h('div', { class: 'grid g2' },
         h('div', { class: 'card' }, h('h2', {}, 'Countries'), h('div', { class: 'small muted', style: 'margin:-6px 0 10px' }, 'Countries are demand markets and stock allocations. "Unallocated" always exists. Deactivated countries keep their history and stock.'),
@@ -2188,12 +2788,17 @@ async function viewAdmin(root) {
             h('span', { class: 'spacer' }), h('button', { onclick: async (e) => { try { await run(e.currentTarget, () => APP.svc.saveSettings({ countries })); toast('Countries saved.'); } catch (x) { showErr(cErr, x); } } }, 'Save countries')), cErr),
         h('div', { class: 'card' }, h('h2', {}, 'Work-hour activities'), h('div', { class: 'small muted', style: 'margin:-6px 0 10px' }, `Only "${s.fteActivity}" counts towards FTE. Removing an activity does not change existing entries.`),
           aBox, h('div', { class: 'rowflex', style: 'margin-top:10px' }, aIn, h('button', { class: 'ghost', onclick: () => { const n = aIn.value.trim(); if (n) { acts.push(n); aIn.value = ''; drawA(); } } }, '+ Add'),
-            h('span', { class: 'spacer' }), h('button', { onclick: async (e) => { try { await run(e.currentTarget, () => APP.svc.saveSettings({ activities: acts })); toast('Activities saved.'); } catch (x) { showErr(aErr, x); } } }, 'Save activities')), aErr)));
+            h('span', { class: 'spacer' }), h('button', { onclick: async (e) => { try { await run(e.currentTarget, () => APP.svc.saveSettings({ activities: acts })); toast('Activities saved.'); } catch (x) { showErr(aErr, x); } } }, 'Save activities')), aErr)),
+        h('div', { class: 'card' }, h('h2', {}, 'Depots (distribution warehouses)'), h('div', { class: 'small muted', style: 'margin:-6px 0 10px' }, 'Depots enter requests and receive trucks. Each belongs to a country – its stock allocation. Depots cannot be deleted, only deactivated.'),
+          dBox, h('div', { class: 'rowflex', style: 'margin-top:10px' }, dIn, dC, h('button', { class: 'ghost', onclick: () => { const n = dIn.value.trim(); if (n) { depots.push({ name: n, country: dC.value, active: true }); dIn.value = ''; drawD(); } } }, '+ Add'),
+            h('span', { class: 'spacer' }), h('button', { onclick: async (e) => { try { await run(e.currentTarget, () => APP.svc.saveSettings({ depots })); toast('Depots saved.'); } catch (x) { showErr(dErr, x); } } }, 'Save depots')), dErr),
+        h('div', { class: 'grid g2' }, listEditor('purposes', 'Request purposes', 'Why a depot needs the coolers – tender, installation, technical, stock …'),
+          listEditor('slots', 'Loading times', 'Times of day a truck can be loaded. Existing times cannot be removed because trucks use them.')));
     } else if (tab === 'users') {
       const rows = [...C.users].sort((a, b) => (a.active === b.active ? a.username.localeCompare(b.username) : (a.active ? -1 : 1)));
       fill(body, h('div', { class: 'card' }, h('div', { class: 'rowflex', style: 'margin-bottom:10px' }, h('h2', { style: 'margin:0' }, 'User accounts'), h('span', { class: 'spacer' }), h('button', { onclick: () => userDlg() }, '+ Add user')),
         table([{ label: 'Login', render: r => h('b', {}, r.username) }, { label: 'Name', key: 'displayName' }, { label: 'Role', render: r => ROLE_LABEL[r.role] || r.role },
-          { label: 'Permissions', cls: 'wrap', render: r => h('span', { class: 'small' }, r.role === 'admin' ? 'All modules' : (r.role === 'tv' ? 'TV only' : (r.permissions || []).map(p => PERMISSIONS[p] || p).join(' · '))) },
+          { label: 'Permissions', cls: 'wrap', render: r => h('span', { class: 'small' }, r.role === 'admin' ? 'All modules' : r.role === 'depot' ? `Requests of ${r.depot}` : (r.role === 'tv' ? 'TV only' : (r.permissions || []).map(p => PERMISSIONS[p] || p).join(' · '))) },
           { label: 'Employee', render: r => (S.employee(r.employeeId) || {}).fullName || '' }, { label: 'Status', render: r => active(r.active) },
           { label: '', render: r => h('button', { class: 'sm ghost', onclick: () => userDlg(r) }, 'Edit') }], rows),
         h('div', { class: 'small muted', style: 'margin-top:8px' }, APP.store.kind === 'firebase'
@@ -2223,24 +2828,26 @@ async function viewAdmin(root) {
     const err = errBox();
     const permBox = h('div', { class: 'wide', style: 'display:grid;grid-template-columns:1fr 1fr;gap:6px' }, Object.entries(PERMISSIONS).map(([k, l]) => h('label', { class: 'small', style: 'display:flex;gap:6px;align-items:center' },
       h('input', { type: 'checkbox', name: `perm_${k}`, checked: r ? (r.permissions || []).includes(k) : DEFAULT_OPERATOR.includes(k), style: 'min-height:auto' }), l)));
-    const roleSel = sel('role', [['operator', 'Service Centre / Warehouse user'], ['admin', 'Administrator / Manager'], ['tv', 'TV display (read-only)']], r ? r.role : 'operator', { onchange: () => permBox.classList.toggle('hidden', roleSel.value !== 'operator') });
+    const depotF = field('Depot', sel('depot', S.depotNames(true), r && r.depot ? r.depot : S.depotNames()[0]));
+    const syncRole = () => { permBox.classList.toggle('hidden', roleSel.value !== 'operator'); depotF.classList.toggle('hidden', roleSel.value !== 'depot'); };
+    const roleSel = sel('role', [['operator', 'Service Centre / Warehouse user'], ['depot', 'Depot – enters requests only'], ['admin', 'Administrator / Manager'], ['tv', 'TV display (read-only)']], r ? r.role : 'operator', { onchange: () => syncRole() });
     const local = APP.store.kind === 'local';
     const canReset = r && local, isMail = r && !String(r.email).endsWith(`@${USER_DOMAIN}`);
     const f = h('form', { class: 'form' },
       field('Username or e-mail', h('input', { name: 'login', value: r ? r.username : '', disabled: r ? 'disabled' : null, autocomplete: 'off' })), field('Display name', h('input', { name: 'displayName', value: r ? r.displayName : '' })),
-      field('Role', roleSel), field('Linked employee', sel('employeeId', [['', '—'], ...S.employees().map(e => [e._id, e.fullName])], r ? r.employeeId || '' : '')),
+      field('Role', roleSel), depotF, field('Linked employee', sel('employeeId', [['', '—'], ...S.employees().map(e => [e._id, e.fullName])], r ? r.employeeId || '' : '')),
       !r ? field('Initial password (min. 10)', h('input', { type: 'password', name: 'password', autocomplete: 'new-password' })) : null,
       canReset ? field('New password (leave empty to keep)', h('input', { type: 'password', name: 'password', autocomplete: 'new-password' })) : null,
       r ? field('Status', sel('active', [['1', 'Active'], ['0', 'Inactive']], r.active ? '1' : '0')) : null,
       h('div', { class: 'wide small muted' }, 'Operator permissions:'), permBox,
       r && !local ? h('div', { class: 'wide small muted' }, isMail ? 'Password: the user can change it on the Account page, or use "Send reset e-mail".' : 'Password: the user changes it on the Account page. If it is forgotten, deactivate this account and create a new one (or reset it in Firebase console › Authentication).') : null,
       err);
-    permBox.classList.toggle('hidden', roleSel.value !== 'operator');
+    syncRole();
     dialog(r ? `Edit user ${r.username}` : 'Add user', f, (close) => [
       r && !local && isMail ? h('button', { class: 'ghost', onclick: async () => { try { await APP.auth.resetEmail(r.email); toast('Reset e-mail sent.'); } catch (x) { showErr(err, x); } } }, 'Send reset e-mail') : null,
       h('button', { class: 'ghost', onclick: close }, 'Cancel'), h('button', { onclick: async (e) => {
         const b = formData(f);
-        const body2 = { displayName: b.displayName, role: b.role, employeeId: b.employeeId || '', permissions: Object.keys(PERMISSIONS).filter(k => b[`perm_${k}`]) };
+        const body2 = { displayName: b.displayName, role: b.role, employeeId: b.employeeId || '', depot: b.depot || '', permissions: Object.keys(PERMISSIONS).filter(k => b[`perm_${k}`]) };
         try {
           await run(e.currentTarget, async () => {
             if (r) {
@@ -2379,11 +2986,11 @@ async function viewTV() {
       h('div', { class: 'tv-head' }, logoImg(), h('h1', {}, 'Service Centre · Refurbishment queue'),
         h('div', { class: 'tv-stats' }, h('span', {}, 'Open lines', h('b', {}, t.lines)), h('span', {}, 'Units to refurbish', h('b', {}, t.outstanding)),
           h('span', {}, 'Ready', h('b', {}, t.ready)), h('span', {}, 'Waiting', h('b', {}, t.waiting)), h('span', {}, 'Done today', h('b', {}, t.producedToday)))),
-      h('div', { class: 'tv-cols' }, h('div', { class: 'center' }, 'PRIORITY'), h('div', {}, 'COUNTRY'), h('div', {}, 'COOLER MODEL / MODEL CODE'), h('div', { class: 'center' }, 'QTY'),
+      h('div', { class: 'tv-cols' }, h('div', { class: 'center' }, 'PRIORITY'), h('div', {}, 'DEPOT'), h('div', {}, 'COOLER MODEL · READY BY'), h('div', { class: 'center' }, 'QTY'),
         h('div', { class: 'center' }, 'FAULTY IN STOCK'), h('div', { class: 'center' }, 'STATUS')),
       h('div', {}, d.lines.length ? d.lines.map(r => h('div', { class: 'tv-row' },
-        h('div', { class: `tv-prio ${r.priority}` }, r.priority.toUpperCase()), h('div', { class: 'tv-country' }, r.country),
-        h('div', {}, h('div', { class: 'tv-model' }, r.modelName), h('div', { class: 'tv-code' }, `Model code ${r.modelCode}  ·  demand ${dmy(r.date)}${r.status === 'Carried forward' ? '  ·  carried forward' : ''}`)),
+        h('div', { class: `tv-prio ${r.priority}` }, r.priority.toUpperCase()), h('div', { class: 'tv-country' }, r.depot || r.country),
+        h('div', {}, h('div', { class: 'tv-model' }, r.modelName), h('div', { class: 'tv-code' }, `${r.modelCode}  ·  ready by ${dmy(r.deadline)}${r.late ? ' – LATE' : ''}  ·  loading ${dmy(r.date)} ${r.slot || ''}`)),
         h('div', { class: 'tv-qty' }, r.remaining), h('div', { class: 'tv-faulty' }, r.faultyAvailable),
         h('div', { class: `tv-status ${r.readiness.startsWith('READY') ? 'READY' : 'WAITING'}` }, r.readiness))) : h('div', { class: 'empty', style: 'font-size:28px' }, 'All demand completed.')),
       h('div', { class: 'tv-foot' }, h('span', {}, `Updated ${dmyt(nowTs())} · updates instantly on every change`),
