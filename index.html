@@ -785,6 +785,7 @@ const S = {
   models(all = true) { return C.models.filter(m => all || m.active).sort((a, b) => S.typeCodes().indexOf(a.type) - S.typeCodes().indexOf(b.type) || a.name.localeCompare(b.name)); },
   depots(all = true) { return S.settings().depots.filter(d => all || d.active); },
   depotNames(all = false) { return S.depots(all).map(d => d.name); },
+  material(code) { const m = S.model(code); return (m && m.base) || code; },
   myDepots() { const me = (typeof APP !== 'undefined' && APP.me) || {}; return me.role === 'depot' ? (me.depots && me.depots.length ? me.depots : (me.depot ? [me.depot] : [])) : S.depotNames(); },
   depotCountry(name) { const d = S.settings().depots.find(x => x.name === name); return d ? d.country : ''; },
   slots() { return S.settings().slots; },
@@ -793,7 +794,8 @@ const S = {
   employee(code) { return C.employees.find(e => e._id === code); },
   employees(all = true) { return C.employees.filter(e => all || e.active).sort((a, b) => a.fullName.localeCompare(b.fullName)); },
   stockOf(model, alloc, cat) { const s = C.stock.get(sid(model, alloc, cat)); return s ? s.qty : 0; },
-  faultyAvailable(model, country) { return S.stockOf(model, country, 'Faulty') + S.stockOf(model, UNALLOC, 'Faulty'); },
+  // Faulty coolers of a universal model are one physical material: they are kept under the material code and can be refurbished into any version.
+  faultyAvailable(model, country) { const fm = S.material(model); return S.stockOf(fm, country, 'Faulty') + S.stockOf(fm, UNALLOC, 'Faulty'); },
 };
 
 // ------------------------------------------------------------------------------------------ helpers used inside transactions
@@ -1044,8 +1046,9 @@ function createServices(store, session) {
         const at = ctx.at || nowTs();
         for (const m of chunk) {
           const old = await t.get(`models/${m.code}`);
-          if (old && old.name === m.name && old.type === m.type && old.active) continue;
-          t.set(`models/${m.code}`, { code: m.code, name: m.name, type: m.type, active: true, createdAt: old ? old.createdAt : at });
+          const base = m.base || '';
+          if (old && old.name === m.name && old.type === m.type && old.active && (old.base || '') === base) continue;
+          t.set(`models/${m.code}`, { code: m.code, name: m.name, type: m.type, active: true, base, createdAt: old ? old.createdAt : at });
           old ? updated++ : created++;
         }
         audit(t, ctx, 'Admin', 'import models', `${chunk.length} models`, { codes: chunk.map(m => m.code) });
@@ -1166,15 +1169,16 @@ function createServices(store, session) {
       if (d.status && d.status !== 'Approved') throw conflict(`${d.no} is not an approved, open line (${d.status}).`, 'NOT_APPROVED');
       if (remaining <= 0) throw conflict(`${d.no} is already completed – no remaining demand.`, 'NO_REMAINING_DEMAND');
       if (qty > remaining) throw conflict(`Only ${remaining} unit(s) remain for ${d.no}.`, 'EXCEEDS_DEMAND');
-      const own = await stockRead(t, d.modelCode, d.country, 'Faulty'), pool = await stockRead(t, d.modelCode, UNALLOC, 'Faulty');
+      const fm = S.material(d.modelCode);
+      const own = await stockRead(t, fm, d.country, 'Faulty'), pool = await stockRead(t, fm, UNALLOC, 'Faulty');
       if (own + pool < qty) throw conflict(`No faulty ${m.name} available for ${d.country} (country ${own}, unallocated ${pool}).`, 'NO_FAULTY_STOCK');
       const fromOwn = Math.min(own, qty), fromPool = qty - fromOwn;
       const no = await nextNo(t, 'production', 'PRD-', 6);
       const faultyFrom = fromPool === 0 ? d.country : (fromOwn === 0 ? UNALLOC : `${d.country} ${fromOwn} + ${UNALLOC} ${fromPool}`);
       const [wp, w] = await weekDoc(t, date);
       const base = { model: d.modelCode, movType: 'Refurbishment', docRef: no, source: 'production', date };
-      if (fromOwn) await stockMove(t, ctx, { ...base, alloc: d.country, cat: 'Faulty', qty: -fromOwn });
-      if (fromPool) await stockMove(t, ctx, { ...base, alloc: UNALLOC, cat: 'Faulty', qty: -fromPool });
+      if (fromOwn) await stockMove(t, ctx, { ...base, model: fm, alloc: d.country, cat: 'Faulty', qty: -fromOwn, comment: fm !== d.modelCode ? `refurbished as ${d.modelCode}` : undefined });
+      if (fromPool) await stockMove(t, ctx, { ...base, model: fm, alloc: UNALLOC, cat: 'Faulty', qty: -fromPool, comment: fm !== d.modelCode ? `refurbished as ${d.modelCode}` : undefined });
       await stockMove(t, ctx, { ...base, alloc: d.country, cat: 'Refurbished', qty });
       d.completed += qty; d.open = d.completed < d.required; d.updatedAt = ts;
       putDemand(t, d);
@@ -1373,7 +1377,9 @@ function createServices(store, session) {
       if (isNew && old) throw conflict(`Model code ${code} already exists.`, 'DUPLICATE');
       if (!isNew && !old) throw bad('Model not found.', 'NOT_FOUND');
       const active = b.active == null ? true : !!b.active;
-      t.set(`models/${code}`, { code, name, type: b.type, active, createdAt: old ? old.createdAt : (ctx.at || nowTs()) });
+      const base = String(b.base != null ? b.base : (old && old.base) || '').trim();
+      if (base && (base === code || !/^[0-9A-Za-z-]{3,20}$/.test(base))) throw bad('Material code of a version must be another valid code.');
+      t.set(`models/${code}`, { code, name, type: b.type, active, base, createdAt: old ? old.createdAt : (ctx.at || nowTs()) });
       audit(t, ctx, 'Admin', isNew ? 'create model' : 'update model', code, { before: old ? { name: old.name, type: old.type, active: old.active } : null, after: { name, type: b.type, active } });
     });
   }
@@ -1392,7 +1398,7 @@ function createServices(store, session) {
             if (codes.has(ty.code)) throw bad(`Type ${ty.code} is listed twice.`); codes.add(ty.code);
             const n = Number(ty.perFte); if (!Number.isFinite(n) || n <= 0 || n > 500) throw bad(`Units per FTE for ${ty.code} must be between 0 and 500.`);
           }
-          for (const ty of old.types) if (!codes.has(ty.code)) throw bad(`Type ${ty.code} cannot be removed – it is used by history.`);
+          for (const ty of old.types) if (!codes.has(ty.code) && C.models.some(m => m.type === ty.code)) throw bad(`Type ${ty.code} cannot be removed – cooler models use it. Move those models to another type first.`);
           s.types = v.map(ty => ({ code: ty.code, perFte: Number(ty.perFte) }));
         } else if (k === 'countries') {
           const names = new Set();
@@ -2128,7 +2134,8 @@ function snapIndex(snap) {
     byMC.set(`${m}|${r.c}`, (byMC.get(`${m}|${r.c}`) || 0) + r.q);
     byML.set(`${m}|${l}`, (byML.get(`${m}|${l}`) || 0) + r.q);
   }
-  return { snap, country: (m, c) => byMC.get(`${m}|${c}`) || 0, loc: (m, l) => byML.get(`${m}|${String(l).toLowerCase()}`) };
+  const mat = (m) => String(S.material(m));
+  return { snap, country: (m, c) => byMC.get(`${mat(m)}|${c}`) || 0, loc: (m, l) => byML.get(`${mat(m)}|${String(l).toLowerCase()}`) };
 }
 function guessCountry(loc) {
   const s = String(loc || '').trim(), l = s.toLowerCase(); if (!s) return '';
@@ -2158,7 +2165,7 @@ function stockUploadDlg() {
     const opt = () => [['', '—'], ...head.map((x, i) => [String(i), x])];
     const sm = sel('m', opt(), guess(keys.model)), sl = sel('l', opt(), guess(keys.loc)), sq = sel('q', opt(), guess(keys.qty)), sc = sel('c', opt(), guess(keys.country));
     const locBox = h('div'), sum = h('div', { class: 'small muted' });
-    const codes = new Set(C.models.map(m => String(m.code)));
+    const codes = new Set(C.models.map(m => String(m.base || m.code)));
     const data = () => rows.slice(hr + 1).filter(r => r.some(x => x !== ''));
     const locMap = new Map();
     const locOf = (r) => (sl.value === '' ? '' : String(r[Number(sl.value)] || '').trim());
@@ -2321,7 +2328,7 @@ async function viewPlanning(root) {
       onclick: (e) => e.stopPropagation(), onchange: (e) => { sel_.forEach(r => (e.target.checked ? picked.add(r._id) : picked.delete(r._id))); load(); } }) : null; };
     for (const code of order) {
       const ls = byModel.get(code), m = S.model(code) || { name: code, type: '?' };
-      const adazi = `Ādaži: refurb. ${S.stockAllocations().reduce((x, a) => x + S.stockOf(code, a, 'Refurbished'), 0)} · faulty ${S.stockAllocations().reduce((x, a) => x + S.stockOf(code, a, 'Faulty'), 0)}`;
+      const adazi = `Ādaži: refurb. ${S.stockAllocations().reduce((x, a) => x + S.stockOf(code, a, 'Refurbished'), 0)} · faulty ${S.stockAllocations().reduce((x, a) => x + S.stockOf(S.material(code), a, 'Faulty'), 0)}`;
       const ctryStock = snap ? ctrys.map(c => `${cc(c)} ${SI.country(code, c)}`).join(' · ') : '–';
       trs.push(h('tr', { class: 'model-row' }, h('td', {}, tick(ls)), h('td', {}, `${code} ${m.name}`), h('td', {}, m.type), ...days.map(d => h('td', { class: 'num' }, ls.filter(r => r.date === d).reduce((a, r) => a + valOf(r), 0) || '')),
         h('td', { class: 'num' }, ls.reduce((a, r) => a + valOf(r), 0)), h('td', { class: 'small', title: 'Stock in the countries from the latest stock upload' }, ctryStock), h('td', { class: 'small' }, adazi)));
@@ -2352,11 +2359,11 @@ async function viewPlanning(root) {
     // stock per country summary for the models in the grid
     const stockCard = snap ? h('div', { class: 'card' }, h('div', { class: 'rowflex', style: 'margin-bottom:8px' }, h('h2', { style: 'margin:0' }, 'Stock in the countries'),
       h('span', { class: 'small muted' }, `uploaded ${dmyt(snap.uploadedAt)} by ${snap.uploadedBy}${snap.source ? ` · ${snap.source}` : ''}`)),
-    table([{ label: 'Cooler model', render: r => h('div', {}, r.name, h('div', { class: 'small muted' }, r.code)) }, { label: 'Type', key: 'type' },
+    table([{ label: 'Cooler model', render: r => h('div', {}, r.name, h('div', { class: 'small muted' }, r.code)) }, { label: 'Version', key: 'type' },
       ...S.countries().map(c => ({ label: c, key: c, num: 1 })), { label: 'Total', key: 'total', num: 1 }, { label: 'Requested / approved this week', key: 'week', num: 1 }],
     (() => {
       const codes = new Set([...snap.rows.map(r => String(r.m)), ...vis.map(r => r.modelCode)]);
-      return S.models().filter(m => codes.has(m.code)).map(m => {
+      return S.models().filter(m => codes.has(m.code) || codes.has(String(m.base || ''))).map(m => {
         const o = { code: m.code, name: m.name, type: m.type, total: 0, week: vis.filter(r => r.modelCode === m.code).reduce((a, r) => a + valOf(r), 0) };
         for (const c of S.countries()) { o[c] = SI.country(m.code, c); o.total += o[c]; }
         return o;
@@ -2965,7 +2972,7 @@ async function viewAdmin(root) {
         S.employees()), h('div', { class: 'small muted', style: 'margin-top:8px' }, 'Deactivated employees remain in all historical records but cannot be selected for new entries. Duplicate names and IDs are rejected.')));
     } else if (tab === 'models') {
       fill(body, h('div', { class: 'card' }, h('div', { class: 'rowflex', style: 'margin-bottom:10px' }, h('h2', { style: 'margin:0' }, 'Cooler master data'), h('span', { class: 'spacer' }), h('button', { class: 'ghost', onclick: () => importModelsDlg() }, '⬆ Import list'), h('button', { onclick: () => modelDlg() }, '+ Add model')),
-        table([{ label: 'Model code', render: r => h('b', {}, r.code) }, { label: 'Cooler model', key: 'name' }, { label: 'Type', key: 'type' }, { label: 'Status', render: r => active(r.active) },
+        table([{ label: 'Model code', render: r => h('b', {}, r.code) }, { label: 'Material code', render: r => (r.base ? h('span', { title: 'Universal cooler – this is one version of the material' }, `${r.base} (version)`) : r.code) }, { label: 'Cooler model', key: 'name' }, { label: 'Type', key: 'type' }, { label: 'Status', render: r => active(r.active) },
           { label: 'Faulty in stock', render: r => S.stockAllocations().reduce((a, x) => a + S.stockOf(r.code, x, 'Faulty'), 0), num: 1 },
           { label: '', render: r => h('div', { class: 'rowflex nowrap' }, h('button', { class: 'sm ghost', onclick: () => modelDlg(r) }, 'Edit'),
             h('button', { class: 'sm ghost', onclick: async (e) => { try { await run(e.currentTarget, () => APP.svc.saveModel({ ...r, active: !r.active }, false)); toast('Model updated.'); } catch (x) { toast(friendly(x), 'err'); } } }, r.active ? 'Deactivate' : 'Reactivate')) }],
@@ -3066,7 +3073,14 @@ async function viewAdmin(root) {
       const m = line.match(/^([0-9A-Za-z-]{3,20})\s+(.+)$/);
       if (!m || !/\d/.test(m[1])) { const w = line.toUpperCase(); cur = types.find(t => w.split(/[^A-Z0-9]+/).includes(t)) || w.split(/\s+/)[0]; continue; }
       const code = m[1], name = m[2].trim();
-      if (seen.has(code)) { notes.push(`${code} appears twice – first occurrence (${seen.get(code).type}) kept.`); continue; }
+      if (seen.has(code)) {
+        const first = seen.get(code);
+        if (first.type === cur || seen.has(`${code}-${cur}`)) { notes.push(`${code} is listed twice in ${cur} – once kept.`); continue; }
+        // the same material in another group = universal cooler: one version per type (e.g. 577121 = BWC, 577121-BFC = BFC)
+        if (!first.universal) { first.universal = true; first.name = `${first.name.replace(/ · (BWC|BFC|[A-Z0-9]{2,8})$/, '')} · ${first.type}`; }
+        const vc = `${code}-${cur}`, it = { code: vc, base: code, name: `${name.replace(/ · (BWC|BFC|[A-Z0-9]{2,8})$/, '')} · ${cur}`, type: cur, universal: true, exists: S.model(vc) };
+        seen.set(vc, it); out.push(it); notes.push(`${code} is in ${first.type} and ${cur} – universal cooler: versions ${code} (${first.type}) and ${vc} (${cur}).`); continue;
+      }
       const it = { code, name, type: cur, exists: S.model(code) }; seen.set(code, it); out.push(it);
     }
     return { list: out, notes };
@@ -3082,19 +3096,20 @@ async function viewAdmin(root) {
         unknown.length ? h('div', { class: 'err' }, `Unknown cooler type(s): ${unknown.join(', ')}. Add them in Admin › Cooler types (units per FTE) first, then import.`) : null,
         parsed.notes.length ? h('div', { class: 'small muted' }, parsed.notes.join(' ')) : null,
         table([{ label: 'Code', key: 'code' }, { label: 'Name', key: 'name' }, { label: 'Type', key: 'type' },
-          { label: '', render: r => (!r.exists ? h('span', { class: 'b b-ok' }, 'new') : (r.exists.name !== r.name || r.exists.type !== r.type || !r.exists.active ? h('span', { class: 'b b-warn' }, `update (was ${r.exists.type} ${r.exists.name}${r.exists.active ? '' : ', inactive'})`) : h('span', { class: 'b b-mute' }, 'same'))) }], parsed.list)) : null);
+          { label: '', render: r => (!r.exists ? h('span', { class: 'b b-ok' }, 'new') : (r.exists.name !== r.name || r.exists.type !== r.type || !r.exists.active || (r.exists.base || '') !== (r.base || '') ? h('span', { class: 'b b-warn' }, `update (was ${r.exists.type} ${r.exists.name}${r.exists.active ? '' : ', inactive'})`) : h('span', { class: 'b b-mute' }, 'same'))) }], parsed.list)) : null);
     };
     ta.addEventListener('input', show);
     dialog('Import cooler models', h('div', {}, h('div', { class: 'small muted', style: 'margin-bottom:8px' }, 'Paste the list: a group line (BWC COOLERS, BFC COOLERS, PUREZZA …) followed by lines "code  name". The group decides the cooler type. Existing codes are updated, new ones created; nothing is deleted.'), ta, prev, err),
       (close) => [h('button', { class: 'ghost', onclick: close }, 'Cancel'), h('button', { onclick: async (e) => {
-        try { const r = await run(e.currentTarget, () => APP.svc.importModels(parsed.list.map(({ code, name, type }) => ({ code, name, type })))); toast(`Models imported: ${r.created} new, ${r.updated} updated.`); close(); }
+        try { const r = await run(e.currentTarget, () => APP.svc.importModels(parsed.list.map(({ code, name, type, base }) => ({ code, name, type, base: base || '' })))); toast(`Models imported: ${r.created} new, ${r.updated} updated.`); close(); }
         catch (x) { showErr(err, x); }
       } }, 'Import')]);
   }
   function modelDlg(r) {
     const err = errBox();
     const f = h('form', { class: 'form' }, field('Model code', h('input', { name: 'code', value: r ? r.code : '', disabled: r ? 'disabled' : null })), field('Type', sel('type', S.typeCodes(), r ? r.type : S.typeCodes()[0])),
-      field('Cooler model name', h('input', { name: 'name', value: r ? r.name : '' }), 'wide'), err);
+      field('Cooler model name', h('input', { name: 'name', value: r ? r.name : '' }), 'wide'),
+      field('Material code (only for a second version of a universal cooler, e.g. 577121 for 577121-BFC)', h('input', { name: 'base', value: r ? r.base || '' : '' }), 'wide'), err);
     dialog(r ? 'Edit cooler model' : 'Add cooler model', f, (close) => [h('button', { class: 'ghost', onclick: close }, 'Cancel'), h('button', { onclick: async (e) => {
       try { const b = formData(f); await run(e.currentTarget, () => APP.svc.saveModel(r ? { ...b, code: r.code, active: r.active } : b, !r)); toast('Model saved.'); close(); load(); } catch (x) { showErr(err, x); }
     } }, 'Save')]);

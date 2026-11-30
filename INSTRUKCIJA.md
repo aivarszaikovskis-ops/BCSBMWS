@@ -308,7 +308,7 @@ Noliktavas vadītājam (tiesība **Dispatch – mark what was sent**):
 
 ### 10.5. Modeļu saraksts
 
-Admin › Cooler master › **⬆ Import list**: ielīmējiet sarakstu – grupas rinda (BWC COOLERS, BFC COOLERS, PUREZZA …), zem tās rindas "kods nosaukums". Grupa nosaka tipu (un FTE normu). Esošie kodi tiek atjaunināti, jauni izveidoti, nekas netiek dzēsts. Ja kods sarakstā ir divreiz, tiek ņemts pirmais. Jaunu tipu (piem., PUREZZA) vispirms pievieno Admin › KPI & cooler types ar normu "vienības uz 1 FTE".
+Admin › Cooler master › **⬆ Import list**: ielīmējiet sarakstu – grupas rinda (BWC COOLERS, BFC COOLERS, PUREZZA …), zem tās rindas "kods nosaukums". Grupa nosaka tipu (un FTE normu). Esošie kodi tiek atjaunināti, jauni izveidoti, nekas netiek dzēsts. Ja viens kods ir divās grupās (piem., MIRAGE 2 un DANU – BWC un BFC), tas ir **universāls cooleris**: tiek izveidotas divas versijas, piem., 577121 (BWC) un 577121-BFC (BFC). Noliktava pieteikumā izvēlas vajadzīgo versiju; slodze rēķinās pēc versijas (15 BWC vai 5 BFC = 1 FTE). Bojātie cooleri un augšupielādētais krājums ir kopīgi pēc materiāla koda, saremontētie – pa versijām. Jaunu tipu (piem., PUREZZA) vispirms pievieno Admin › KPI & cooler types ar normu "vienības uz 1 FTE".
 
 ### 10.6. Iestatījumi un tiesības
 
