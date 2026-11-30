@@ -1,0 +1,179 @@
+rules_version = '2';
+
+// Baltic Cooler Service Management System – Firestore security rules (v2.0.0)
+// Paste into Firebase console › Firestore Database › Rules › Publish.
+// Permissions come from the users/{uid} document that the administrator manages in the app.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ---------------------------------------------------------------- helpers
+    function signedIn() { return request.auth != null; }
+    function userPath() { return /databases/$(database)/documents/users/$(request.auth.uid); }
+    function me() { return get(userPath()).data; }
+    function active() { return signedIn() && exists(userPath()) && me().active == true; }
+    function isAdmin() { return active() && me().role == 'admin'; }
+    function can(p) {
+      return active() && (me().role == 'admin'
+        || (me().role == 'operator' && p in me().permissions)
+        || (me().role == 'tv' && p == 'tv'));
+    }
+    function canAny(ps) {
+      return active() && (me().role == 'admin'
+        || (me().role == 'operator' && me().permissions.hasAny(ps))
+        || (me().role == 'tv' && ps.hasAny(['tv'])));
+    }
+    function notTv() { return active() && me().role != 'tv'; }
+    // First start: the very first account creates config/bootstrap in the same transaction.
+    function bootPath() { return /databases/$(database)/documents/config/bootstrap; }
+    function bootstrapping() {
+      return signedIn() && !exists(bootPath()) && getAfter(bootPath()).data.adminUid == request.auth.uid;
+    }
+    function settings() { return get(/databases/$(database)/documents/config/settings).data; }
+
+    // ---------------------------------------------------------------- configuration
+    match /config/bootstrap {
+      allow read: if true;
+      allow create: if signedIn() && request.resource.data.adminUid == request.auth.uid;
+      allow update, delete: if false;
+    }
+    match /config/settings {
+      allow read: if active();
+      allow create, update: if isAdmin() || bootstrapping();
+      allow delete: if false;
+    }
+
+    // ---------------------------------------------------------------- user profiles (accounts are Firebase Auth users)
+    match /users/{uid} {
+      allow get: if signedIn() && (request.auth.uid == uid || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isAdmin()
+        || (request.auth.uid == uid && bootstrapping() && request.resource.data.role == 'admin');
+      allow update: if isAdmin()
+        || (request.auth.uid == uid && resource.data.active == true
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['mustChangePassword'])
+            && request.resource.data.mustChangePassword == false);
+      allow delete: if false;
+    }
+
+    // ---------------------------------------------------------------- master data
+    match /models/{id} {
+      allow read: if active();
+      allow create, update: if isAdmin() || bootstrapping();
+      allow delete: if false;
+    }
+    match /employees/{id} {
+      allow read: if active();
+      allow create, update: if isAdmin() || bootstrapping();
+      allow delete: if false;
+    }
+
+    // ---------------------------------------------------------------- stock positions: never negative
+    match /stock/{id} {
+      allow read: if active();
+      allow create, update: if canAny(['production', 'inventory', 'transfers'])
+        && request.resource.data.qty is int && request.resource.data.qty >= 0;
+      allow delete: if false;
+    }
+
+    // ---------------------------------------------------------------- demand
+    match /demand/{id} {
+      allow read: if canAny(['demand', 'production', 'management', 'tv', 'history']);
+      allow create: if isAdmin()
+        || (can('demand_edit')
+            && request.resource.data.originalQty is int && request.resource.data.originalQty > 0
+            && request.resource.data.required == request.resource.data.originalQty
+            && request.resource.data.completed == 0);
+      // demand editors change priority / comments / required quantity (never below completed);
+      // production users may only increase "completed", up to the required quantity.
+      allow update: if (can('demand_edit')
+            && request.resource.data.completed == resource.data.completed
+            && request.resource.data.originalQty == resource.data.originalQty
+            && request.resource.data.required is int
+            && request.resource.data.required >= resource.data.completed
+            && request.resource.data.required > 0)
+        || (can('production')
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['completed', 'open', 'updatedAt'])
+            && request.resource.data.completed > resource.data.completed
+            && request.resource.data.completed <= resource.data.required);
+      allow delete: if false;
+    }
+
+    // ---------------------------------------------------------------- production: append-only, must match the demand update
+    match /production/{id} {
+      allow read: if canAny(['production', 'history', 'management', 'demand']);
+      allow create: if isAdmin()
+        || (can('production')
+            && request.resource.data.qty is int
+            && request.resource.data.qty >= 1 && request.resource.data.qty <= 50
+            && request.resource.data.uid == request.auth.uid
+            && getAfter(/databases/$(database)/documents/demand/$(request.resource.data.demandId)).data.completed
+               == get(/databases/$(database)/documents/demand/$(request.resource.data.demandId)).data.completed + request.resource.data.qty);
+      allow update, delete: if false;
+    }
+
+    // ---------------------------------------------------------------- work hours: 0–16 h, comment required when not the standard day
+    match /hours/{id} {
+      allow read: if canAny(['work_hours', 'history', 'management']);
+      allow create, update: if isAdmin()
+        || (can('work_hours')
+            && request.resource.data.hours is number
+            && request.resource.data.hours > 0 && request.resource.data.hours <= 16
+            && (request.resource.data.hours == settings().stdDay || request.resource.data.comment.size() > 0));
+      allow delete: if can('work_hours');
+    }
+
+    // ---------------------------------------------------------------- inventory movements: append-only
+    match /movements/{id} {
+      allow read: if canAny(['inventory', 'history']);
+      allow create: if isAdmin()
+        || (canAny(['production', 'inventory', 'transfers'])
+            && request.resource.data.uid == request.auth.uid
+            && request.resource.data.qty is int);
+      allow update, delete: if false;
+    }
+
+    // ---------------------------------------------------------------- transfers
+    match /transfers/{id} {
+      allow read: if canAny(['transfers', 'history', 'inventory']);
+      allow create, update: if can('transfers');
+      allow delete: if false;
+    }
+
+    // ---------------------------------------------------------------- weekly totals (KPI source)
+    match /weekly/{id} {
+      allow read: if active();
+      allow create, update: if canAny(['production', 'work_hours', 'demand_edit']);
+      allow delete: if false;
+    }
+
+    // ---------------------------------------------------------------- weekly plans
+    match /plans/{id} {
+      allow read: if canAny(['weekly_plan', 'management']);
+      allow create, update: if isAdmin();
+      allow delete: if false;
+    }
+
+    // ---------------------------------------------------------------- running numbers (DEM-, PRD-, TRF-): +1 only
+    match /counters/{id} {
+      allow read: if notTv();
+      allow create: if isAdmin() || (notTv() && request.resource.data.n == 1);
+      allow update: if isAdmin() || (notTv() && request.resource.data.n == resource.data.n + 1);
+      allow delete: if false;
+    }
+
+    // ---------------------------------------------------------------- audit log: append-only
+    match /audit/{id} {
+      allow read: if can('history');
+      allow create: if isAdmin() || bootstrapping()
+        || (active() && request.resource.data.uid == request.auth.uid);
+      allow update, delete: if false;
+    }
+
+    // ---------------------------------------------------------------- bonus: management only
+    match /bonus/{id} {
+      allow read: if isAdmin();
+      allow create, update: if isAdmin() || bootstrapping();
+      allow delete: if false;
+    }
+  }
+}

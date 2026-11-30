@@ -1,0 +1,258 @@
+# Baltic Cooler Service Management System – viena HTML faila versija
+
+**Versija 2.0.0 · Firebase / lokālais režīms · 2026. gada novembris**
+
+## 1. Komplekta saturs
+
+| Fails | Kam tas vajadzīgs |
+|---|---|
+| `baltic-cooler-service-management.html` | Visa lietotne vienā failā: 11 moduļi, Excel eksports, demo dati, logotips un fonti. Instalācija nav vajadzīga. |
+| `firestore.rules` | Datubāzes drošības noteikumi. Tos vienu reizi ielīmē Firebase konsolē. |
+| `INSTRUKCIJA.md` | Šī instrukcija. |
+
+Lietotnei ir divi darba režīmi:
+
+- **Firebase režīms** ir domāts reālam darbam. Dati glabājas Google Cloud Firestore datubāzē, un visi datori, kas izmanto vienu un to pašu Firebase projektu, redz izmaiņas reāllaikā (parasti 1 sekundes laikā).
+- **Lokālais demo režīms** ir domāts izmēģināšanai un apmācībai. Dati glabājas tikai šī datora pārlūkā.
+
+## 2. Ātra izmēģināšana (2 minūtes, bez Firebase)
+
+1. Atveriet `baltic-cooler-service-management.html` ar Chrome vai Edge (dubultklikšķis).
+2. Izvēlieties **Use local demo mode**.
+3. Izveidojiet administratora kontu. Parolei jābūt vismaz 10 rakstzīmes garai.
+4. Atveriet **Admin › Data & backup › Load demo data**. Tiek ielādēti 2026. gada 41.–45. nedēļas dati un demo lietotāji, piemēram, `manager`, `lead.tech` un `tv.adazi` ar paroli `Culligan2026!`.
+5. Ja atverat to pašu failu otrā cilnē, abas cilnes sinhronizējas reāllaikā. Uz cita datora lokālie dati nav redzami.
+
+## 3. Firebase iestatīšana (vienu reizi, ~15 minūtes)
+
+### 3.1. Izveidojiet projektu
+
+1. Atveriet <https://console.firebase.google.com> un piesakieties ar Google kontu. Ieteicams izmantot uzņēmuma kontu, nevis personīgo.
+2. Nospiediet **Create a project** un ievadiet nosaukumu, piemēram, `bcs-adazi`. Google Analytics nav vajadzīgs.
+3. Projekts sākas ar bezmaksas **Spark** plānu. Maksājumu karti nepievienojiet. Tad pārsniegt bezmaksas limitu nav iespējams, un rēķins nekad neatnāks.
+
+### 3.2. Ieslēdziet pieteikšanos
+
+1. Kreisajā izvēlnē atveriet **Build › Authentication › Get started**.
+2. Cilnē **Sign-in method** izvēlieties **Email/Password**, ieslēdziet **Enable** un nospiediet **Save**. Opciju "Email link" ieslēgt nevajag.
+
+### 3.3. Izveidojiet datubāzi
+
+1. Atveriet **Build › Firestore Database › Create database**.
+2. Kā atrašanās vietu izvēlieties Eiropu, piemēram, `eur3 (europe)` vai `europe-north1`. Vēlāk to mainīt nevar.
+3. Izvēlieties **Start in production mode**.
+4. Atveriet cilni **Rules**, izdzēsiet esošo tekstu, ielīmējiet visu `firestore.rules` saturu un nospiediet **Publish**.
+
+> Ja pēc savienošanās lietotne rāda "Database rules missing", noteikumi nav publicēti. Pārbaudiet šo soli.
+
+### 3.4. Paņemiet savienojuma iestatījumus
+
+1. Nospiediet zobratu (**Project settings**) un atveriet cilni **General**.
+2. Sadaļā **Your apps** nospiediet `</>` (Web), ievadiet nosaukumu, piemēram, `bcs-web`, un nospiediet **Register app**. Hosting atzīmēt nevajag.
+3. Nokopējiet parādīto `firebaseConfig` bloku, kas sākas ar `const firebaseConfig = { apiKey: "...", ... }`.
+
+`apiKey` nav slepena parole, jo Firebase to paredz publiskām lapām. Datus aizsargā pieteikšanās un drošības noteikumi.
+
+### 3.5. Pirmais starts
+
+1. Atveriet HTML failu, ielīmējiet `firebaseConfig` laukā **Firebase** un nospiediet **Connect to Firebase**.
+2. Parādās ekrāns **First start**. Izveidojiet administratoru, piemēram, ar lietotājvārdu `admin` vai savu e-pastu.
+3. Sistēma automātiski izveido 5 dzesētāju modeļus, 6 darbiniekus, 3 valstis, KPI standartus un bonusa līmeņus.
+
+### 3.6. Otrs dators un TV
+
+Ir divi veidi, kā pievienot citus datorus:
+
+- **A. Ielīmēt konfigurāciju katrā datorā.** Nokopējiet HTML failu uz otru datoru, atveriet to, ielīmējiet to pašu `firebaseConfig` un piesakieties ar savu kontu.
+- **B. Iestrādāt konfigurāciju failā (ieteicams).** Atveriet HTML failu ar Notepad un atrodiet rindu `const FIREBASE_CONFIG = null;`. Aizstājiet `null` ar ielīmēto objektu, piemēram:
+  ```
+  const FIREBASE_CONFIG = { apiKey: "AIza...", authDomain: "bcs-adazi.firebaseapp.com", projectId: "bcs-adazi", storageBucket: "...", messagingSenderId: "...", appId: "..." };
+  ```
+  Saglabājiet failu. Tagad šis fails vienmēr savienojas ar jūsu projektu, un iestatīšanas ekrāns vairs neparādās.
+
+TV ekrānam izveidojiet lietotāju ar lomu **TV display**. Uz TV datora piesakieties ar to, un tiks atvērts tikai rindas ekrāns.
+
+### 3.7. Ja fails, atvērts no diska, nesavienojas ar Firebase
+
+Šajā darba vidē tīkls bija izslēgts, tāpēc Firebase režīmu nevarēju pārbaudīt ar īstu Firebase. Tas tika pārbaudīts ar Firebase SDK imitāciju (sk. 9. nodaļu). Dažas pārlūku versijas ierobežo savienojumus no lapām, kas atvērtas tieši no diska (`file://`). Ja savienojums vai pieteikšanās neizdodas, ievietojiet failu tīmekļa adresē:
+
+1. Pārdēvējiet failu par `index.html` un ielieciet to atsevišķā mapē.
+2. Atveriet <https://app.netlify.com/drop>, ievelciet mapi un izveidojiet bezmaksas kontu, lai lapa saglabātos.
+3. Saņemsiet adresi, piemēram, `https://bcs-adazi.netlify.app`. To atver visos datoros un TV.
+
+Jebkura cita statiska mitināšana arī der, piemēram, GitHub Pages, uzņēmuma iekšējais web serveris vai Firebase Hosting (pēdējam vajag Firebase CLI).
+
+## 4. Lietotāji un tiesības
+
+Lietotājus pārvalda **Admin › Users & roles**:
+
+- **Lietotājvārds vai e-pasts.** Ja ievadāt lietotājvārdu bez `@`, piemēram, `lead.tech`, Firebase to saglabā kā `lead.tech@bcs.local`, bet pieteikties var ar īso vārdu.
+- **Lomas:**
+  - Administrator / Manager: visi moduļi.
+  - Service Centre / Warehouse: tikai atzīmētie moduļi.
+  - TV display: tikai rindas ekrāns.
+- **Jaunam lietotājam** pirmajā pieteikšanās reizē jānomaina parole.
+- **Deaktivizēšana.** Ja kontu deaktivizē, lietotājs tiek izrakstīts uzreiz, arī tad, ja viņš tobrīd strādā citā datorā.
+- **Aizmirsta parole:**
+  - Ja kontam ir īsts e-pasts, izmantojiet **Forgot password?** pieteikšanās ekrānā vai **Send reset e-mail** administratora logā.
+  - Ja kontam ir tikai lietotājvārds, atveriet Firebase konsolē **Authentication › Users**, izdzēsiet kontu un izveidojiet to no jauna lietotnē. Var arī deaktivizēt veco kontu un izveidot jaunu.
+
+## 5. Kas ir jauns salīdzinājumā ar Node versiju
+
+| Iespēja | Kur |
+|---|---|
+| **Jauni modeļi**: pievienot, rediģēt, deaktivizēt | Admin › Cooler master |
+| **Jauni dzesētāju tipi** (piem., POU) ar savu "vienības uz FTE" standartu. KPI, grafiki, plāns un Excel automātiski iegūst jaunu kolonnu | Admin › KPI & cooler types |
+| **Jaunas valstis / sadalījumi** (piem., Somija). Var arī deaktivizēt | Admin › Countries & activities |
+| **Jaunas darba stundu aktivitātes**. FTE tiek skaitīts tikai no "Refurbishment" | Admin › Countries & activities |
+| **+N poga**: vairāku vienību reģistrācija ar vienu darbību (līdz 50) | Service Center |
+| **Jauni bonusa līmeņi** | Bonus |
+| **Pilns JSON backup / atjaunošana** un demo dati | Admin › Data & backup |
+| **Lokālais demo režīms** bez interneta | Sākuma ekrāns |
+
+Visi biznesa noteikumi ir saglabāti un pārbaudīti ar tiem pašiem demo datiem kā oriģinālā:
+
+- Ražošana bez bojātas vienības tiek atteikta.
+- Ražošana virs atlikušā pieprasījuma tiek atteikta.
+- Krājumi nekad nekļūst negatīvi.
+- Ja stundas atšķiras no 8, ir obligāts komentārs.
+- FTE tiek skaitīts tikai no Refurbishment stundām.
+- Pārvietojumi netiek skaitīti divreiz.
+- Vēsture un audita žurnāls netiek dzēsti.
+
+## 6. Ko šīs papildu iespējas maina Firestore vidē
+
+### 6.1. Datu struktūra
+
+| Kolekcija | Saturs | Augšana |
+|---|---|---|
+| `config/settings` | KPI standarti, tipi, valstis, aktivitātes | 1 dokuments |
+| `models/{kods}`, `employees/{ID}` | Pamatdati | Daži dokumenti |
+| `demand/{DEM-0001}` | Pieprasījums. Daudzuma izmaiņas glabājas tajā pašā dokumentā sarakstā `changes` | ~15 nedēļā |
+| `production/{pieprasījuma-id}` | Katrs +1 / +N | ~60–80 nedēļā |
+| `hours/{darbinieks_datums_aktivitāte}` | Darba stundas. Dokumenta ID pats novērš dublikātus | ~30 nedēļā |
+| `stock/{modelis__valsts__kategorija}` | Pašreizējais atlikums katrai kombinācijai | ~modeļi × valstis × 5 |
+| `movements/{auto}` | Katra krājumu kustība (žurnāls) | ~150–200 nedēļā |
+| `transfers/{TRF-0001}` | Pārvietojumi | Maz |
+| `weekly/{2026-W44}` | **Nedēļas kopsummas**: vienības pa dienām × valsts × modelis, Refurbishment stundas pa dienām un darbiniekiem, nedēļas pieprasījums un ražošana | 1 nedēļā |
+| `plans/{2026-W44}` | Nedēļas plāns | 1 nedēļā |
+| `counters/*` | Secīgi numuri DEM- / PRD- / TRF- | 3 dokumenti |
+| `audit/{auto}` | Audita žurnāls | ~1 katrai darbībai |
+| `bonus/config`, `bonus/assignments` | Bonusa likmes, apstiprinājums, līmeņi | 2 dokumenti |
+
+Svarīgākais ir tas, ka KPI, informācijas panelis, plāns un bonuss tiek rēķināti no **nedēļas kopsummu dokumentiem**, nevis no visas vēstures. Tāpēc atvērt paneli maksā ~50 lasījumus gadā sakrātiem datiem, nevis tūkstošus. Kopsummas tiek atjaunotas tajā pašā transakcijā kā pats ieraksts, tāpēc tās vienmēr sakrīt ar detaļām.
+
+> **Nekad nelabojiet datus tieši Firebase konsolē.** Konsole neatjauno kopsummas, krājumus un audita žurnālu. Kļūdas labojiet lietotnē ar korekcijām, piemēram, ar krājumu korekciju vai pieprasījuma daudzuma izmaiņu ar iemeslu.
+
+### 6.2. Ko maina katra papildu iespēja
+
+**Jauns modelis.** Tas ir viens dokuments `models/{kods}`. Krājumu dokumenti tiek izveidoti automātiski pirmajā kustībā. Ierobežojumu nav. Modeli dzēst nevar, var tikai deaktivizēt, jo vēsture uz to atsaucas.
+
+> **Uzmanību:** Ja maināt esoša modeļa tipu (BWC → BFC), mainās arī **vēsturiskie** KPI, jo kopsummas glabā modeli, nevis tipu. Ja modelis tiešām ir cita tipa, labāk izveidojiet jaunu modeļa kodu un veco deaktivizējiet.
+
+**Jauns dzesētāju tips.** Tas ir ieraksts sarakstā `config/settings.types` ar savu "units per FTE" standartu. Lietotne KPI aprēķinu, tabulas, grafiku un Excel kolonnas veido dinamiski. Tipu nevar izdzēst, jo vēsture to izmanto. "Units per FTE" var mainīt, un tad visi KPI, arī vēsturiskie, tiek pārrēķināti ar jauno standartu, tāpat kā oriģinālā.
+
+**Jauna valsts.** Tas ir ieraksts sarakstā `config/settings.countries`. Valsts nosaukums ir daļa no krājumu dokumentu ID, tāpēc **valsti nevar pārdēvēt**, var tikai pievienot vai deaktivizēt. Deaktivizēta valsts saglabā vēsturi un krājumus, un tās krājumus joprojām var pārvietot.
+
+**Daudzumi (+N, pieprasījuma izmaiņas).** +N tiek ierakstīts kā viena transakcija. Drošības noteikumi serverī pārbauda, ka pieprasījuma `completed` palielinās tieši par ražošanas daudzumu un nepārsniedz `required`. Pieprasījuma daudzuma izmaiņas nekad nepārraksta sākotnējo daudzumu: tās tiek pievienotas sarakstam `changes` ar iemeslu, lietotāju un laiku.
+
+**Jaunas aktivitātes.** Tās tiek glabātas `config/settings.activities`. FTE tiek skaitīts tikai no "Refurbishment".
+
+**Jauni bonusa līmeņi.** Tie tiek glabāti `bonus/config`. Bonusa datus var lasīt tikai administratori, un to nodrošina drošības noteikumi.
+
+### 6.3. Bezmaksas limiti (Spark plāns)
+
+Limiti ir 50 000 lasījumu, 20 000 ierakstu un 20 000 dzēšanu dienā, kā arī 1 GiB datu. Ja limitu pārsniedz, Firestore līdz nākamajai dienai pārstāj darboties, bet rēķins netiek izrakstīts.
+
+| Darbība | Ieraksti | Piezīmes |
+|---|---|---|
+| +1 / +N | ~9–11 | Ražošana, pieprasījums, 2–3 krājumi, 2–3 kustības, nedēļas kopsumma, numurs, audits |
+| Darba stundas | 3–4 | |
+| Jauns pieprasījums | 4 | |
+| Pārvietojums | 6–8 | |
+
+**Tipiska diena** (20 × +1, 7 stundu ieraksti, 2 pieprasījumi, 1 pārvietojums) ir ~300 ierakstu (1,5 % no limita) un ~3 000–6 000 lasījumu (6–12 %), ieskaitot 2 datorus un TV visu dienu. Atvērts ekrāns lasa tikai izmaiņas, nevis visu no jauna.
+
+**Lielākie lasījumu patērētāji:**
+
+| Darbība | Lasījumi |
+|---|---|
+| Inventory ekrāna atvēršana | 150 pēdējās kustības |
+| History ar "Refresh" | Visi ieraksti izvēlētajā periodā |
+| **Pilns backup** | Katrs ieraksts vienreiz: pēc gada ~20 000, pēc diviem ~40 000 |
+
+Pilnu backup izpildiet dienas beigās. Kad dati pieaug, apsveriet Blaze plānu, kurā pieejams automātisks Firestore eksports. Pie tik maza apjoma tas maksā centus mēnesī, taču tad vajag maksājumu karti.
+
+**Datu apjoms:** gadā mazāk nekā 50 MB no pieejamā 1 GiB.
+
+### 6.4. Drošība: kas tiek pārbaudīts serverī un kas lietotnē
+
+**Firestore noteikumi serverī** pārbauda:
+
+- pieteikšanos un aktīvu kontu;
+- moduļu tiesības katram lasījumam un ierakstam;
+- ka krājums nav negatīvs un ir vesels skaitlis;
+- ražošanas daudzumu 1–50, kuram jāsakrīt ar pieprasījuma pieaugumu;
+- ka `completed` nepārsniedz `required` un `required` nav mazāks par `completed`;
+- darba stundas 0–16 un komentāru, ja stundas nav standarta dienas garumā;
+- ka secīgie numuri aug tikai par 1;
+- ka ražošanu, kustības un auditu nevar labot vai dzēst;
+- ka bonusu redz tikai administratori.
+
+**Lietotnē** (pārlūkā, transakcijas iekšienē) tiek pārbaudīts:
+
+- no kura sadalījuma ņemt bojāto vienību (valsts → Unallocated);
+- pārvietojumu statusu secība;
+- dublikātu pārbaude pēc darbinieka vārda;
+- KPI aprēķini.
+
+Lietotājs ar attiecīgajām tiesībām teorētiski varētu apiet lietotni un ierakstīt nekonsekventus datus tieši caur Firebase API. Krājumi tomēr nekad nekļūtu negatīvi, un katrs ieraksts paliktu audita žurnālā ar lietotāja ID. Iekšējai darbnīcas sistēmai tas parasti ir pieņemami. Pilnīgai servera pusei vajag Cloud Functions, kas pieejamas Blaze plānā.
+
+### 6.5. Citi praktiski aspekti
+
+- **Bez interneta izmaiņas netiek saglabātas.** Transakcijām vajag savienojumu ar serveri. Lietotne parāda skaidru kļūdu, un datus nekas nesabojā. Rādījums "Live" / "Offline" ir redzams katra ekrāna augšā.
+- **Datumi un nedēļas** tiek ņemti no datora laika joslas, tāpēc visiem datoriem jābūt iestatītiem uz Latvijas laiku.
+- **Vienlaicīgi lietotāji.** Ja divi cilvēki spiež +1 uz pēdējās bojātās vienības, Firestore transakcija pieņem tikai vienu, bet otrs saņem paziņojumu "No faulty stock". Lokālajā režīmā tas tika pārbaudīts divās cilnēs: 4 vienlaicīgi +1 ar 3 vienībām krājumā deva 3 pieņemtus un 1 atteiktu.
+- **Lietotāju pievienošana neprasa administratora izrakstīšanos.** Lietotne kontu izveido caur otru Firebase savienojumu.
+
+## 7. Atšķirības no Node.js versijas
+
+| Node versija | Šī versija |
+|---|---|
+| Visa validācija serverī | Validācija lietotnes transakcijās + Firestore drošības noteikumi (sk. 6.4.) |
+| Automātisks backup katru dienu (30 kopijas) | Firestore glabā datus Google mākonī. Pašu kopiju lejupielādē ar pogu **Download full backup (JSON)**, ieteicams katru nedēļu |
+| Konta bloķēšana pēc 5 kļūdainām parolēm | Firebase pats ierobežo minēšanu ("Too many failed attempts") |
+| Lietotājvārds + parole serverī | Firebase Authentication. Bez `@` → `lietotājs@bcs.local` |
+| Excel ar ExcelJS serverī | Excel tiek ģenerēts pārlūkā, ar tādu pašu formatējumu, filtriem un iesaldētām galvenēm |
+| Paroles maiņa administratoram | Lietotājs pats (Account) vai e-pasta atjaunošana. Sk. 4. nodaļu |
+
+## 8. Pārbaudes saraksts pirms ieviešanas
+
+- [ ] Firebase projekts ir izveidots, Email/Password ieslēgts, Firestore datubāze izveidota Eiropā, noteikumi publicēti.
+- [ ] Pirmais starts ir izdarīts, administratora parole droši saglabāta.
+- [ ] Ieslēgts **testa projekts** ar demo datiem, kurā darbinieki apmācīti. Reālajā projektā demo datus neielādējiet.
+- [ ] Ir izveidoti īstie lietotāji ar vajadzīgajām tiesībām un TV konts.
+- [ ] Pārbaudīts, ka otrs dators redz +1 reāllaikā.
+- [ ] Ievadīti sākuma atlikumi (**Inventory › Opening balance**) katram modelim un sadalījumam.
+- [ ] Izmēģināts **Download full backup** un noteikta atbildīgā persona un biežums.
+- [ ] Vadībai jāapstiprina bonusa formula, līdz tam izmaksājamā summa ir €0.
+
+## 9. Kā šī versija tika pārbaudīta
+
+**Lokālajā režīmā (Chrome)** tika pārbaudīts:
+
+- pirmais starts un demo datu ielāde;
+- KPI sakrīt ar oriģinālās versijas testa rezultātiem: W44 238 BWC / 14 BFC / 147 h / 101,6 %, W43 105,1 %, W42 91,9 %, W41 103,0 %, W45 brought forward 127, W44 bonusa fonds €93,34;
+- +1 un +N;
+- 4 vienlaicīgi +1 divās cilnēs;
+- dublikātu, pārsnieguma un negatīvu krājumu atteikumi;
+- 8 stundu noteikums;
+- pārvietojumi;
+- jauns tips, valsts un modelis;
+- operatora tiesības, obligātā paroles maiņa un deaktivizēšana tiešsaistē;
+- Excel faili (atvērti ar openpyxl), backup;
+- visi ekrāni bez JavaScript kļūdām.
+
+**Firebase režīmā** tika pārbaudīts ar Firebase SDK imitāciju (tie paši funkciju nosaukumi un transakciju noteikumi). Pārbaudīts pirmais starts, demo dati (807 transakcijas, 4 363 ieraksti), KPI, lietotāju izveide un operatora darbs.
+
+**Nav pārbaudīts** pret īstu Firebase serveri. Tāpat nav pārbaudīti drošības noteikumi Firebase Rules Playground vidē, jo šajā darba vidē nebija interneta. Pirmā palaišana testa projektā to apstiprinās.
