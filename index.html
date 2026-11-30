@@ -232,7 +232,7 @@ window.BCS_DEMO = {"models":[["576612","BFC Polaris H/C/A","BFC"],["577102","BWC
 // ------------------------------------------------------------------------------------------
 const FIREBASE_CONFIG = { apiKey: "AIzaSyAZvMdud9u3Z_KfjQy20JeXZhUYwKAzHQQ", authDomain: "bcs-adazi.firebaseapp.com", projectId: "bcs-adazi", storageBucket: "bcs-adazi.firebasestorage.app", messagingSenderId: "439801242168", appId: "1:439801242168:web:9ae4bebd9ae106fb263ccd" };
 const FIREBASE_SDK = '10.12.2';
-const APP_VERSION = '2.1.0';
+const APP_VERSION = '2.2.0';
 const USER_DOMAIN = 'bcs.local'; // usernames without "@" become username@bcs.local in Firebase Auth
 
 // ------------------------------------------------------------------------------------------ constants
@@ -266,7 +266,7 @@ const PERMISSIONS = {
   tv: 'Service Centre TV',
   request: 'Depot requests – enter',
   planning: 'Weekly meeting – approve and plan',
-  trucks: 'Trucks and loading lists',
+  dispatch: 'Dispatch – mark what was sent',
 };
 const DEFAULT_OPERATOR = ['demand', 'production', 'work_hours', 'inventory', 'transfers', 'tv'];
 const ROLE_LABEL = { admin: 'Administrator / Manager', operator: 'Service Centre / Warehouse', tv: 'TV display', depot: 'Depot (requests only)' };
@@ -303,7 +303,7 @@ const DEFAULT_EMPLOYEES = [
 ];
 const DEFAULT_BONUS_LEVELS = [[1, 0.20], [2, 0.30], [3, 0.35], [4, 0.40], [5, 0.45], [6, 0.55]];
 const COLLECTIONS = ['config', 'users', 'models', 'employees', 'demand', 'production', 'hours', 'stock', 'movements', 'transfers',
-  'weekly', 'plans', 'counters', 'audit', 'bonus', 'trucks'];
+  'weekly', 'plans', 'counters', 'audit', 'bonus', 'trucks', 'stocksnaps'];
 
 // ------------------------------------------------------------------------------------------ date helpers (local dates YYYY-MM-DD)
 const pad = (n, l = 2) => String(n).padStart(l, '0');
@@ -699,6 +699,67 @@ function downloadBlob(blob, name) {
   setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 2000);
 }
 
+// ------------------------------------------------------------------------------------------ table import (xlsx / csv / pasted text)
+async function inflateRaw(bytes) {
+  const ds = new DecompressionStream('deflate-raw');
+  const buf = await new Response(new Blob([bytes]).stream().pipeThrough(ds)).arrayBuffer();
+  return new Uint8Array(buf);
+}
+async function unzip(buf) {
+  const u8 = new Uint8Array(buf), dv = new DataView(buf); let e = u8.length - 22;
+  while (e >= 0 && dv.getUint32(e, true) !== 0x06054b50) e--;
+  if (e < 0) throw bad('Not a valid .xlsx file.');
+  const n = dv.getUint16(e + 10, true); let p = dv.getUint32(e + 16, true); const files = {};
+  for (let i = 0; i < n; i++) {
+    const method = dv.getUint16(p + 10, true), csize = dv.getUint32(p + 20, true), nl = dv.getUint16(p + 28, true), xl = dv.getUint16(p + 30, true), cl = dv.getUint16(p + 32, true), off = dv.getUint32(p + 42, true);
+    const name = new TextDecoder().decode(u8.slice(p + 46, p + 46 + nl));
+    files[name] = { method, csize, off }; p += 46 + nl + xl + cl;
+  }
+  return async (name) => {
+    const f = files[name]; if (!f) return null;
+    const lo = f.off + 30 + dv.getUint16(f.off + 26, true) + dv.getUint16(f.off + 28, true);
+    const data = u8.slice(lo, lo + f.csize);
+    return new TextDecoder().decode(f.method === 0 ? data : await inflateRaw(data));
+  };
+}
+async function readXlsx(buf) {
+  const get = await unzip(buf); const dp = new DOMParser();
+  const ss = await get('xl/sharedStrings.xml');
+  const strings = ss ? [...dp.parseFromString(ss, 'application/xml').getElementsByTagName('si')].map(si => [...si.getElementsByTagName('t')].map(t => t.textContent).join('')) : [];
+  let sheet = 'xl/worksheets/sheet1.xml';
+  const wb = await get('xl/workbook.xml'), rels = await get('xl/_rels/workbook.xml.rels');
+  if (wb && rels) {
+    const first = dp.parseFromString(wb, 'application/xml').getElementsByTagName('sheet')[0];
+    const rid = first && (first.getAttribute('r:id') || first.getAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships', 'id'));
+    const rel = [...dp.parseFromString(rels, 'application/xml').getElementsByTagName('Relationship')].find(r => r.getAttribute('Id') === rid);
+    if (rel) { const tg = rel.getAttribute('Target'); sheet = tg.startsWith('/') ? tg.slice(1) : `xl/${tg}`; }
+  }
+  const xml = await get(sheet); if (!xml) throw bad('Could not find the first worksheet.');
+  const colIx = (ref) => { let c = 0; for (const ch of ref.replace(/[0-9]/g, '')) c = c * 26 + (ch.charCodeAt(0) - 64); return c - 1; };
+  const rows = [];
+  for (const r of dp.parseFromString(xml, 'application/xml').getElementsByTagName('row')) {
+    const row = [];
+    for (const c of r.getElementsByTagName('c')) {
+      const t = c.getAttribute('t'), v = c.getElementsByTagName('v')[0], is = c.getElementsByTagName('is')[0];
+      let val = v ? v.textContent : (is ? [...is.getElementsByTagName('t')].map(x => x.textContent).join('') : '');
+      if (t === 's') val = strings[Number(val)] || ''; else if ((!t || t === 'n') && val !== '' && !Number.isNaN(Number(val))) val = Number(val);
+      row[colIx(c.getAttribute('r') || '')] = val;
+    }
+    rows.push(Array.from(row, x => (x == null ? '' : x)));
+  }
+  return rows;
+}
+function readDelimited(text) {
+  const lines = String(text).replace(/\r/g, '').split('\n').filter(l => l.trim() !== '');
+  const first = lines[0] || '';
+  const delim = first.includes('\t') ? '\t' : (first.split(';').length > first.split(',').length ? ';' : ',');
+  return lines.map(l => l.split(delim).map(x => { const s = x.trim().replace(/^"|"$/g, ''); const n = Number(s.replace(/\s/g, '').replace(',', '.')); return s !== '' && !Number.isNaN(n) && /^[-\d\s.,]+$/.test(s) && !/^0\d/.test(s) ? n : s; }));
+}
+async function readTableFile(file) {
+  if (/\.xlsx$/i.test(file.name)) return readXlsx(await file.arrayBuffer());
+  return readDelimited(await file.text());
+}
+
 /* ==========================================================================================
    Part 2: live cache + business rules. Every write runs in one transaction (Firestore or local),
    so stock, demand and weekly totals change together or not at all.
@@ -724,6 +785,7 @@ const S = {
   models(all = true) { return C.models.filter(m => all || m.active).sort((a, b) => S.typeCodes().indexOf(a.type) - S.typeCodes().indexOf(b.type) || a.name.localeCompare(b.name)); },
   depots(all = true) { return S.settings().depots.filter(d => all || d.active); },
   depotNames(all = false) { return S.depots(all).map(d => d.name); },
+  myDepots() { const me = (typeof APP !== 'undefined' && APP.me) || {}; return me.role === 'depot' ? (me.depots && me.depots.length ? me.depots : (me.depot ? [me.depot] : [])) : S.depotNames(); },
   depotCountry(name) { const d = S.settings().depots.find(x => x.name === name); return d ? d.country : ''; },
   slots() { return S.settings().slots; },
   purposes() { return S.settings().purposes; },
@@ -865,6 +927,7 @@ function createServices(store, session) {
   async function saveRequests(depot, entries, o) {
     const ctx = ctxOf(o);
     if (!S.depotNames().includes(depot)) throw bad('Select an active depot.');
+    if (!S.myDepots().includes(depot)) throw bad(`This account may not enter requests for ${depot}.`, 'FORBIDDEN');
     const country = S.depotCountry(depot);
     const list = entries.filter(e => e.id || Number(e.qty) > 0);
     if (!list.length) throw bad('Nothing to save – enter at least one quantity.');
@@ -930,6 +993,67 @@ function createServices(store, session) {
         to: { status: decision, ref, new: nw, date, truck: truckId } });
     });
   }
+  // Several meeting decisions at once (chunks keep each transaction well below Firestore limits).
+  async function decideMany(items, o) {
+    let done = 0;
+    for (let i = 0; i < items.length; i += 40) {
+      const chunk = items.slice(i, i + 40);
+      await tx(async t => {
+        const ctx = ctxOf(o), at = ctx.at || nowTs();
+        for (const it of chunk) {
+          const d = await t.get(`demand/${it.id}`); if (!d) continue;
+          if (d.status === 'Loaded') throw conflict(`${d.no} is already sent.`, 'LOADED');
+          const before = clone(d), donePc = d.completed || 0;
+          let ref = it.approvedRef, nw = it.approvedNew;
+          if (it.decision === 'Approved') {
+            if (ref == null) { const q = d.status === 'Requested' ? (d.requestedQty || 0) : (d.required || 0) + (d.approvedNew || 0); ref = it.mode === 'new' ? 0 : q; nw = it.mode === 'new' ? q : 0; }
+            ref = Math.max(ref, donePc);
+            if (ref + nw <= 0) continue;
+          } else { ref = Math.max(d.required || 0, donePc); nw = d.approvedNew || 0; }
+          d.status = it.decision; d.required = ref; d.approvedNew = nw; if (!d.originalQty) d.originalQty = ref;
+          d.open = it.decision === 'Approved' && ref > donePc; d.updatedAt = at; d.decidedBy = ctx.user; d.decidedAt = at;
+          putDemand(t, d); await moveContrib(t, before, d); done++;
+        }
+        audit(t, ctx, 'Weekly meeting', 'bulk decision', chunk.length + ' lines', { decision: chunk[0] && chunk[0].decision, mode: chunk[0] && chunk[0].mode, lines: chunk.map(c => c.id) });
+      });
+    }
+    return done;
+  }
+  // Stock snapshot uploaded before the weekly meeting (stock in the countries / depots, from the ERP export).
+  async function saveStockSnapshot(rows, meta, o) {
+    const ctx = ctxOf(o);
+    if (!rows.length) throw bad('No stock rows to save.');
+    if (rows.length > 4000) throw bad('Too many rows (max 4000) – filter the export to coolers.');
+    return tx(async t => {
+      const at = ctx.at || nowTs(), id = `${at.replace(/[:T-]/g, '').slice(0, 14)}_${newId(4)}`;
+      t.set(`stocksnaps/${id}`, { uploadedAt: at, uploadedBy: ctx.user, uid: ctx.uid, source: meta.source || '', rows: rows.map(r => ({ m: r.model, l: r.location, c: r.country, q: r.qty })) });
+      audit(t, ctx, 'Weekly meeting', 'stock upload', id, { rows: rows.length, source: meta.source });
+      return id;
+    });
+  }
+  // Create or update many cooler models from a pasted list.
+  async function importModels(list, o) {
+    const ctx = ctxOf(o); let created = 0, updated = 0;
+    for (const m of list) {
+      if (!/^[0-9A-Za-z-]{3,20}$/.test(m.code)) throw bad(`Invalid model code "${m.code}".`);
+      if (!S.typeCodes().includes(m.type)) throw bad(`Unknown cooler type ${m.type} for ${m.code} – add the type first.`);
+    }
+    for (let i = 0; i < list.length; i += 60) {
+      const chunk = list.slice(i, i + 60);
+      await tx(async t => {
+        const at = ctx.at || nowTs();
+        for (const m of chunk) {
+          const old = await t.get(`models/${m.code}`);
+          if (old && old.name === m.name && old.type === m.type && old.active) continue;
+          t.set(`models/${m.code}`, { code: m.code, name: m.name, type: m.type, active: true, createdAt: old ? old.createdAt : at });
+          old ? updated++ : created++;
+        }
+        audit(t, ctx, 'Admin', 'import models', `${chunk.length} models`, { codes: chunk.map(m => m.code) });
+      });
+    }
+    return { created, updated };
+  }
+
   // ---------------------------------------------------------------- trucks
   async function saveTruck(b, o) {
     const ctx = ctxOf(o);
@@ -1008,7 +1132,7 @@ function createServices(store, session) {
         }
       }
       if (tr) { tr.status = 'Loaded'; tr.loadedAt = at; tr.log = [...(tr.log || []), { at, by: ctx.user, what: 'loaded' }]; t.set(`trucks/${no}`, tr); }
-      audit(t, ctx, 'Trucks', 'load', no || 'without truck', { lines: entries.map(e => `${e.id}:${e.sentRef}+${e.sentNew}`) });
+      audit(t, ctx, 'Dispatch', 'sent', no || 'dispatch', { lines: entries.map(e => `${e.id}:${e.sentRef}+${e.sentNew}`) });
     });
   }
   async function saveDayFte(date, fte, o) {
@@ -1317,14 +1441,15 @@ function createServices(store, session) {
   async function saveUser(uid, b, isNew, secret, o) {
     const ctx = ctxOf(o);
     if (!['admin', 'operator', 'tv', 'depot'].includes(b.role)) throw bad('Select a role.');
-    if (b.role === 'depot' && !S.depotNames(true).includes(b.depot)) throw bad('Select the depot for this account.');
+    const depots = b.role === 'depot' ? (b.depots && b.depots.length ? b.depots : (b.depot ? [b.depot] : [])) : [];
+    if (b.role === 'depot' && (!depots.length || depots.some(d => !S.depotNames(true).includes(d)))) throw bad('Select at least one depot for this account.');
     if (!String(b.displayName || '').trim()) throw bad('Display name is required.');
     return tx(async t => {
       const old = await t.get(`users/${uid}`);
       if (!isNew && !old) throw bad('User not found.', 'NOT_FOUND');
       if (!isNew && old.role === 'admin' && (b.role !== 'admin' || b.active === false) && uid === ctx.uid) throw bad('You cannot remove your own administrator access.');
       const u = { ...(old || {}), email: b.email || old.email, username: loginName(b.email || old.email), displayName: String(b.displayName).trim(), role: b.role,
-        permissions: b.role === 'operator' ? (b.permissions || []).filter(p => p in PERMISSIONS) : [], employeeId: b.employeeId || '', depot: b.role === 'depot' ? b.depot : '',
+        permissions: b.role === 'operator' ? (b.permissions || []).filter(p => p in PERMISSIONS) : [], employeeId: b.employeeId || '', depot: depots[0] || '', depots,
         active: b.active == null ? true : !!b.active, mustChangePassword: isNew ? true : (secret && secret.pw ? true : !!old.mustChangePassword),
         createdAt: old ? old.createdAt : nowTs(), ...(secret || {}) };
       t.set(`users/${uid}`, u);
@@ -1395,7 +1520,7 @@ function createServices(store, session) {
     });
   }
 
-  return { saveRequests, decideLine, saveTruck, cancelTruck, assignLines, loadLines, saveDayFte, createDemand, changeDemandQty, updateDemand, registerProduction, createHours, updateHours, createMovement, createTransfer, setTransferStatus,
+  return { decideMany, saveStockSnapshot, importModels, saveRequests, decideLine, saveTruck, cancelTruck, assignLines, loadLines, saveDayFte, createDemand, changeDemandQty, updateDemand, registerProduction, createHours, updateHours, createMovement, createTransfer, setTransferStatus,
     savePlan, saveEmployee, saveModel, saveSettings, saveUser, setOwnFlags, setLevelRate, addLevel, setEmployeeLevel, setBonusApproval, bootstrapDatabase };
 }
 
@@ -1796,8 +1921,7 @@ function startLive() {
       setMe(v); if (changed && APP.ready) route();
     }),
   ];
-  if (['demand', 'production', 'tv', 'management', 'planning', 'trucks'].some(can)) P.push(L({ coll: 'demand', q: { where: [['open', '==', true]] } }, v => { C.openDemand = v; }));
-  if (['demand', 'production', 'tv', 'planning', 'trucks'].some(can)) P.push(L({ coll: 'trucks', q: { where: [['date', '>=', addDays(today(), -21)]] } }, v => { C.trucks = v; }));
+  if (['demand', 'production', 'tv', 'management', 'planning', 'dispatch'].some(can)) P.push(L({ coll: 'demand', q: { where: [['open', '==', true]] } }, v => { C.openDemand = v; }));
   if (can('admin')) {
     P.push(L({ coll: 'users' }, v => { C.users = v; }));
     P.push(L({ doc: 'bonus/config' }, v => { C.bonusCfg = v; }));
@@ -1820,7 +1944,7 @@ const ROUTES = [
   { id: 'demand', label: 'Demand', perm: 'demand', view: () => viewDemand },
   { id: 'requests', label: 'Depot requests', perm: 'request', view: () => viewRequests },
   { id: 'planning', label: 'Weekly meeting', perm: 'planning', view: () => viewPlanning },
-  { id: 'loading', label: 'Trucks & loading', perm: 'trucks', view: () => viewLoading },
+  { id: 'dispatch', label: 'Dispatch', perm: 'dispatch', view: () => viewDispatch },
   { id: 'service-center', label: 'Service Center', perm: 'production', view: () => viewServiceCenter },
   { id: 'work-hours', label: 'Work Hours', perm: 'work_hours', view: () => viewHours },
   { id: 'inventory', label: 'Inventory', perm: 'inventory', view: () => viewInventory },
@@ -1908,7 +2032,7 @@ const REPORTS = {
   },
   demand(rows) {
     return exportReport('demand', [{ name: 'Demand', title: 'Demand / request lines', subtitle: `Exported ${nowTs()}`, rows,
-      columns: [{ header: 'Line', key: 'no' }, { header: 'Load date', key: 'date', date: true }, { header: 'Time', key: 'slot' }, { header: 'Truck', key: 'truckId' },
+      columns: [{ header: 'Line', key: 'no' }, { header: 'Load date', key: 'date', date: true }, 
         { header: 'Ready by', key: 'deadline', date: true }, { header: 'Country', key: 'country' }, { header: 'Depot', key: 'depot', width: 18 },
         { header: 'Model code', key: 'modelCode' }, { header: 'Cooler model', key: 'modelName', width: 28 }, { header: 'Type', key: 'type' }, { header: 'Purpose', key: 'purpose' },
         { header: 'Requested', key: 'requestedQty' }, { header: 'Approved refurb.', key: 'required' }, { header: 'Approved new', key: 'approvedNew' },
@@ -1972,11 +2096,13 @@ const REPORTS = {
 };
 
 /* ==========================================================================================
-   Part 3b: weekly cycle – depot requests, weekly meeting (approval grid), trucks & loading.
+   Part 3b: weekly cycle – depot requests, weekly meeting (approval grid + stock), dispatch.
    ========================================================================================== */
 const weekDays = (ws) => [0, 1, 2, 3, 4].map(i => addDays(ws, i));
 const DOW = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'];
 const dm = (s) => `${s.slice(8, 10)}.${s.slice(5, 7)}`;
+const CC = { Latvia: 'LV', Lithuania: 'LT', Estonia: 'EE', Finland: 'FI', Poland: 'PL' };
+const cc = (c) => CC[c] || String(c || '').slice(0, 2).toUpperCase();
 const cellClass = (lines) => {
   const v = [...new Set(lines.map(r => LINE_VIEW[r.view] || 'mute'))];
   return v.length === 1 ? `c-${v[0]}` : 'c-mix';
@@ -1992,25 +2118,107 @@ const legend = () => h('div', { class: 'legend-row' },
   h('span', {}, h('i', { style: 'background:#ffe680' }), 'Not approved'), h('span', {}, h('i', { style: 'background:#a9e5a0' }), 'Approved'),
   h('span', {}, h('i', { style: 'background:#2e9e4f' }), 'All sent'), h('span', {}, h('i', { style: 'background:#f04b4b' }), 'Not sent'),
   h('span', {}, h('i', { style: 'background:#eef0f4' }), 'Postponed / rejected'), h('span', {}, '12(10) = 12 approved, 10 sent'));
+const valOf = (r) => (['Approved', 'Loaded'].includes(r.status) ? r.approvedTotal : r.status === 'Requested' ? r.requestedQty : 0);
+
+// ---------------------------------------------------------------- stock snapshot helpers
+function snapIndex(snap) {
+  const byMC = new Map(), byML = new Map();
+  for (const r of (snap && snap.rows) || []) {
+    const m = String(r.m), l = String(r.l).toLowerCase();
+    byMC.set(`${m}|${r.c}`, (byMC.get(`${m}|${r.c}`) || 0) + r.q);
+    byML.set(`${m}|${l}`, (byML.get(`${m}|${l}`) || 0) + r.q);
+  }
+  return { snap, country: (m, c) => byMC.get(`${m}|${c}`) || 0, loc: (m, l) => byML.get(`${m}|${String(l).toLowerCase()}`) };
+}
+function guessCountry(loc) {
+  const s = String(loc || '').trim(), l = s.toLowerCase(); if (!s) return '';
+  const dep = S.depots().find(d => d.name.toLowerCase() === l || l.includes(d.name.toLowerCase()));
+  if (dep) return dep.country;
+  const k = cc;
+  const ctry = S.allCountries().find(c => l.includes(c.toLowerCase()) || l === k(c).toLowerCase() || [' ', '-', '_'].some(sep => l.startsWith(k(c).toLowerCase() + sep)));
+  return ctry || '';
+}
+function stockUploadDlg() {
+  const err = errBox(), area = h('div');
+  const file = h('input', { type: 'file', accept: '.xlsx,.csv,.txt' });
+  const paste = h('textarea', { rows: 6, placeholder: 'or paste here from Excel (with the header row): material code, warehouse / depot, quantity …', style: 'width:100%' });
+  let rows = [];
+  const keys = { model: /material|code|item|artik|kods|sku|prod/i, loc: /wh|warehouse|location|depo|store|noliktav|plant|site|sloc/i, qty: /qty|quant|stock|daudz|avail|on ?hand|unrestr|atlik/i, country: /country|valsts|land/i };
+  async function read() {
+    try {
+      rows = file.files[0] ? await readTableFile(file.files[0]) : readDelimited(paste.value);
+      if (rows.length < 2) throw bad('No rows found.');
+      err.classList.add('hidden'); mapping();
+    } catch (e) { showErr(err, e); }
+  }
+  function mapping() {
+    let hr = 0; for (let i = 0; i < Math.min(10, rows.length); i++) { const t = rows[i].filter(x => typeof x === 'string' && x).length; if (t >= 2 && rows[i].some(x => keys.qty.test(String(x)) || keys.model.test(String(x)))) { hr = i; break; } }
+    const head = rows[hr].map((x, i) => String(x || `Column ${i + 1}`));
+    const guess = (re) => { const i = head.findIndex(x => re.test(x)); return i < 0 ? '' : String(i); };
+    const opt = () => [['', '—'], ...head.map((x, i) => [String(i), x])];
+    const sm = sel('m', opt(), guess(keys.model)), sl = sel('l', opt(), guess(keys.loc)), sq = sel('q', opt(), guess(keys.qty)), sc = sel('c', opt(), guess(keys.country));
+    const locBox = h('div'), sum = h('div', { class: 'small muted' });
+    const codes = new Set(C.models.map(m => String(m.code)));
+    const data = () => rows.slice(hr + 1).filter(r => r.some(x => x !== ''));
+    const locMap = new Map();
+    const locOf = (r) => (sl.value === '' ? '' : String(r[Number(sl.value)] || '').trim());
+    function refresh() {
+      const d = data(), mi = Number(sm.value), ci = sc.value === '' ? -1 : Number(sc.value);
+      if (sm.value === '' || sq.value === '') { fill(sum, 'Choose the material and quantity columns.'); fill(locBox); return; }
+      const matched = d.filter(r => codes.has(String(r[mi]).trim()));
+      const locs = [...new Set(matched.map(locOf))];
+      for (const l of locs) if (!locMap.has(l)) locMap.set(l, ci >= 0 ? '' : guessCountry(l));
+      fill(sum, `${d.length} data rows · ${matched.length} rows match cooler models in the master · ${d.length - matched.length} ignored (not coolers).`);
+      fill(locBox, ci >= 0 ? h('div', { class: 'small muted' }, 'Country is taken from the selected country column.') : table([{ label: 'Location in file', render: r => r.l || '(empty)' },
+        { label: 'Country', render: r => sel('x', [['', '— ignore —'], ...S.allCountries().map(c => [c, c])], locMap.get(r.l), { onchange: e => locMap.set(r.l, e.target.value) }) },
+        { label: 'Cooler rows', render: r => matched.filter(x => locOf(x) === r.l).length, num: 1 }], locs.map(l => ({ l })), { empty: '' }));
+    }
+    [sm, sl, sq, sc].forEach(x => x.addEventListener('change', () => { locMap.clear(); refresh(); }));
+    fill(area, h('div', { class: 'form', style: 'margin-top:12px' }, field('Material code column', sm), field('Warehouse / depot column', sl), field('Quantity column', sq), field('Country column (optional)', sc)),
+      h('div', { style: 'margin:10px 0' }, sum), locBox,
+      h('div', { class: 'rowflex', style: 'margin-top:12px' }, h('button', { onclick: async (e) => {
+        const btn = e.currentTarget;
+        try {
+          const mi = Number(sm.value), qi = Number(sq.value), ci = sc.value === '' ? -1 : Number(sc.value);
+          const out = [];
+          for (const r of data()) {
+            const m = String(r[mi]).trim(); if (!codes.has(m)) continue;
+            const l = locOf(r);
+            const c = ci >= 0 ? (S.allCountries().find(x => [x.toLowerCase(), cc(x).toLowerCase()].includes(String(r[ci]).trim().toLowerCase())) || '') : locMap.get(l);
+            const q = Number(String(r[qi]).replace(/\s/g, '').replace(',', '.')); if (!c || !Number.isFinite(q) || q === 0) continue;
+            out.push({ model: m, location: l || c, country: c, qty: q });
+          }
+          await run(btn, () => APP.svc.saveStockSnapshot(out, { source: file.files[0] ? file.files[0].name : 'pasted' }));
+          toast(`Stock uploaded: ${out.length} rows.`); btn.closest('dialog').close();
+        } catch (x) { showErr(err, x); }
+      } }, 'Save stock snapshot')));
+    refresh();
+  }
+  dialog('Upload stock before the weekly meeting', h('div', {}, h('div', { class: 'small muted', style: 'margin-bottom:8px' },
+    'Upload the stock export (Excel .xlsx or CSV) or paste it. Only rows whose material code exists in the cooler master are used. Each warehouse / depot is assigned to a country.'),
+  h('div', { class: 'rowflex' }, file, h('button', { class: 'ghost', onclick: read }, 'Read')), h('div', { style: 'margin-top:8px' }, paste), err, area), (close) => [h('button', { class: 'ghost', onclick: close }, 'Close')]);
+}
 
 // ================================================================ DEPOT REQUESTS
 async function viewRequests(root) {
-  const fixed = APP.me.role === 'depot' ? APP.me.depot : '';
-  const st = { ws: addDays(weekStartOf(today()), 7), depot: fixed || S.depotNames()[0] || '', key: '' };
+  const mine = S.myDepots(); const fixed = APP.me.role === 'depot' && mine.length === 1 ? mine[0] : '';
+  const st = { ws: addDays(weekStartOf(today()), 7), depot: mine[0] || '', key: '', extra: new Set(), all: false };
   let lines = [];
   const body = h('div'), head = h('div', { class: 'card filters' });
   const drawHead = () => fill(head, weekPicker(st, load),
-    fixed ? h('div', {}, 'Depot: ', h('b', {}, fixed)) : field('Depot', sel('depot', S.depotNames(), st.depot, { onchange: e => { st.depot = e.target.value; load(); } })),
+    fixed ? h('div', {}, 'Depot: ', h('b', {}, fixed)) : field('Depot', sel('depot', mine, st.depot, { onchange: e => { st.depot = e.target.value; st.extra.clear(); load(); } })),
     h('span', { class: 'spacer' }), legend());
   async function sub() {
     const key = `${st.depot}|${isoLabel(st.ws)}`; if (key === st.key) return; st.key = key; stopView();
     await viewListen({ coll: 'demand', q: { where: [['depot', '==', st.depot], ['week', '==', isoLabel(st.ws)]] } }, v => { lines = v.map(d => enrichDemand(d)); });
   }
   async function load() {
-    drawHead(); if (!st.depot) { fill(body, h('div', { class: 'empty' }, 'No depots are set up yet (Admin › Countries & depots).')); return; }
+    drawHead(); if (!st.depot) { fill(body, h('div', { class: 'empty' }, 'No depot is assigned to this account – ask the administrator.')); return; }
     await sub();
+    if (document.activeElement && document.activeElement.classList.contains('qty') && body.contains(document.activeElement)) return;
     const days = weekDays(st.ws);
-    const models = S.models(false);
+    const used = new Set(lines.filter(l => l.status !== 'Withdrawn').map(l => l.modelCode));
+    const models = S.models(false).filter(m => st.all || used.has(m.code) || st.extra.has(m.code));
     const inputs = [];
     const rows = models.map(m => {
       const purpose = sel('purpose', S.purposes(), (lines.find(l => l.modelCode === m.code) || {}).purpose || S.purposes()[0]);
@@ -2019,12 +2227,13 @@ async function viewRequests(root) {
         const here = lines.filter(l => l.modelCode === m.code && l.date === d && l.status !== 'Withdrawn');
         const open = here.find(l => l.status === 'Requested');
         const decided = here.filter(l => l.status !== 'Requested');
-        const inp = isWeekend(d) ? null : h('input', { class: 'qty', type: 'number', min: 0, max: 999, step: 1, value: open ? open.requestedQty : '', placeholder: '–', 'aria-label': `${m.name} ${d}` });
-        if (inp) inputs.push({ inp, model: m.code, date: d, id: open ? open._id : null, orig: open ? open.requestedQty : 0, purpose, comment });
+        const inp = h('input', { class: 'qty', type: 'number', min: 0, max: 999, step: 1, value: open ? open.requestedQty : '', placeholder: '–', 'aria-label': `${m.name} ${d}` });
+        inputs.push({ inp, model: m.code, date: d, id: open ? open._id : null, orig: open ? open.requestedQty : 0, purpose, comment });
         return h('td', { class: decided.length && !open ? `cell ${cellClass(decided)}` : '' }, decided.length ? h('div', { class: 'small', title: decided.map(x => `${x.no}: ${x.view}`).join('\n') }, decided.map(x => x.cell).join('+')) : null, inp);
       });
       return h('tr', {}, h('td', {}, h('b', {}, m.name), h('div', { class: 'small muted' }, `${m.code} · ${m.type}`)), ...cells, h('td', {}, purpose), h('td', {}, comment));
     });
+    const add = sel('add', [['', '+ add a model…'], ...S.models(false).filter(m => !models.includes(m)).map(m => [m.code, `${m.name} (${m.code})`])], '', { onchange: e => { if (e.target.value) { st.extra.add(e.target.value); load(); } } });
     const err = errBox();
     const save = h('button', { onclick: async (e) => {
       const entries = inputs.map(x => ({ x, q: x.inp.value === '' ? 0 : Number(x.inp.value) })).filter(({ x, q }) => (x.id ? q !== x.orig : q > 0))
@@ -2036,9 +2245,12 @@ async function viewRequests(root) {
     fill(body,
       h('div', { class: 'card' }, h('div', { class: 'small muted', style: 'margin-bottom:10px' },
         `Enter how many coolers ${st.depot} needs on each loading day. The day is the loading day in Ādaži – refurbished coolers are prepared ${S.settings().prepDays} working days before. Coloured cells are already decided in the weekly meeting.`),
-      h('div', { class: 'tbl-wrap grid-x' }, h('table', {},
+      h('div', { class: 'rowflex', style: 'margin-bottom:10px' }, add, h('label', { class: 'small', style: 'display:flex;gap:6px;align-items:center' },
+        h('input', { type: 'checkbox', checked: st.all ? 'checked' : null, style: 'min-height:auto', onchange: e => { st.all = e.target.checked; load(); } }), `Show all ${S.models(false).length} models`)),
+      models.length ? h('div', { class: 'tbl-wrap grid-x' }, h('table', {},
         h('thead', {}, h('tr', {}, h('th', {}, 'Cooler model'), ...days.map((d, i) => h('th', { class: 'num' }, `${DOW[i]} ${dm(d)}`)), h('th', {}, 'Purpose'), h('th', {}, 'Comment'))),
-        h('tbody', {}, rows))), err, h('div', { class: 'rowflex', style: 'margin-top:12px' }, save, h('span', { class: 'small muted' }, 'Empty or 0 withdraws a request that is not yet approved.'))),
+        h('tbody', {}, rows))) : h('div', { class: 'empty' }, 'Choose a model above to start a request.'),
+      err, h('div', { class: 'rowflex', style: 'margin-top:12px' }, save, h('span', { class: 'small muted' }, 'Empty or 0 withdraws a request that is not yet approved.'))),
       h('div', { class: 'card' }, h('h2', {}, `This week's lines – ${st.depot}`), table([{ label: 'Line', key: 'no' }, { label: 'Load day', render: r => dmy(r.date) },
         { label: 'Model', key: 'modelName' }, { label: 'Purpose', key: 'purpose' }, { label: 'Requested', key: 'requestedQty', num: 1 },
         { label: 'Approved', render: r => (['Approved', 'Loaded'].includes(r.status) ? `${r.approvedTotal}${r.approvedNew ? ` (${r.approvedNew} new)` : ''}` : '–'), num: 1 },
@@ -2046,33 +2258,45 @@ async function viewRequests(root) {
         { label: 'Comment', cls: 'wrap', render: r => h('span', { class: 'small' }, r.comments || '') }],
       lines.filter(l => l.status !== 'Withdrawn').sort((a, b) => a.date.localeCompare(b.date) || a.modelName.localeCompare(b.modelName)), { empty: 'No requests for this week yet.' })));
   }
-  fill(root, page('Depot requests', fixed ? `Requests of ${fixed}` : 'Enter or check requests on behalf of a depot'), head, body);
+  fill(root, page('Depot requests', fixed ? `Requests of ${fixed}` : (APP.me.role === 'depot' ? `Requests of ${mine.join(', ')}` : 'Enter or check requests on behalf of a depot')), head, body);
   APP.refresh = load; await load();
 }
 
 // ================================================================ WEEKLY MEETING
 async function viewPlanning(root) {
   const st = { ws: weekStartOf(addDays(today(), 3)), country: 'All', depot: 'All', show: 'all', key: '' };
-  let lines = [], plans = new Map();
+  let lines = [], plans = new Map(), snap = null;
+  const picked = new Set();
   const head = h('div', { class: 'card filters' }), body = h('div');
-  const drawHead = () => fill(head, weekPicker(st, load),
-    field('Country', sel('c', ['All', ...S.countries()], st.country, { onchange: e => { st.country = e.target.value; st.depot = 'All'; drawHead(); load(); } })),
+  const drawHead = () => fill(head, weekPicker(st, () => { picked.clear(); load(); }),
+    field('Country', sel('c', ['All', ...S.countries()], st.country, { onchange: e => { st.country = e.target.value; st.depot = 'All'; load(); } })),
     field('Depot', sel('d', ['All', ...S.depots().filter(d => st.country === 'All' || d.country === st.country).map(d => d.name)], st.depot, { onchange: e => { st.depot = e.target.value; load(); } })),
     field('Show', sel('s', [['all', 'All lines'], ['open', 'Only not approved']], st.show, { onchange: e => { st.show = e.target.value; load(); } })),
-    h('span', { class: 'spacer' }), h('button', { class: 'ghost', onclick: () => addLine() }, '+ Line'), exportBtn(() => REPORTS.demand(lines)));
+    h('span', { class: 'spacer' }), can('planning') ? h('button', { class: 'ghost', onclick: () => stockUploadDlg() }, '⬆ Upload stock') : null,
+    can('planning') ? h('button', { class: 'ghost', onclick: () => addLine() }, '+ Line') : null, exportBtn(() => REPORTS.demand(lines)));
   async function sub() {
     const key = isoLabel(st.ws); if (key === st.key) return; st.key = key; stopView();
     await Promise.all([
       viewListen({ coll: 'demand', q: { where: [['week', '==', key]] } }, v => { lines = v.map(d => enrichDemand(d)).filter(r => r.status !== 'Withdrawn'); }),
       viewListen({ coll: 'plans', q: { where: [['week', '==', key]] } }, v => { plans = new Map(v.map(p => [p._id, p])); }),
+      viewListen({ coll: 'stocksnaps', q: { orderBy: ['uploadedAt', 'desc'], limit: 1 } }, v => { snap = v[0] || null; }),
     ]);
+  }
+  async function bulk(decision, mode, btn) {
+    const ids = [...picked].filter(id => lines.some(l => l._id === id && l.status !== 'Loaded'));
+    if (!ids.length) return toast('Tick the cells first.', 'warn');
+    const label = decision === 'Approved' ? `Approve ${ids.length} line(s) with the requested quantity – all as ${mode === 'new' ? 'NEW coolers' : 'REFURBISHED coolers'}?` : `${decision === 'Postponed' ? 'Postpone' : 'Reject'} ${ids.length} line(s)?`;
+    if (!await confirmBox('Weekly meeting', label, 'Confirm')) return;
+    try { const n = await run(btn, () => APP.svc.decideMany(ids.map(id => ({ id, decision, mode })))); picked.clear(); toast(`${n} line(s) updated.`); load(); }
+    catch (x) { toast(friendly(x), 'err', 7000); }
   }
   async function load() {
     drawHead(); await sub();
     if (dialogOpen()) return;
-    const days = weekDays(st.ws);
+    const days = weekDays(st.ws), SI = snapIndex(snap);
     const vis = lines.filter(r => (st.country === 'All' || r.country === st.country) && (st.depot === 'All' || r.depot === st.depot) && (st.show === 'all' || r.status === 'Requested'));
-    // capacity (always whole centre, not filtered)
+    for (const id of [...picked]) if (!vis.some(r => r._id === id)) picked.delete(id);
+    // capacity (always the whole centre)
     const cap = days.map(d => dayLoad(d, lines, plans));
     const fteInp = (c) => (can('planning') ? h('input', { class: 'qty', type: 'number', step: 0.5, min: 0, value: c.avail, title: 'Refurbishment FTE available on this day',
       onchange: async (e) => { try { await APP.svc.saveDayFte(c.date, e.target.value); toast(`Capacity ${dmy(c.date)}: ${e.target.value} FTE`); } catch (x) { toast(friendly(x), 'err'); } } }) : n1(c.avail));
@@ -2087,33 +2311,67 @@ async function viewPlanning(root) {
         h('tr', {}, h('td', {}, 'FTE available (refurbishment)'), ...cap.map(c => h('td', { class: 'num' }, fteInp(c))), h('td', { class: 'num' }, n1(sum('avail')))),
         h('tr', { class: 'load-row' }, h('td', {}, `Difference (FTE · ≈ ${S.types()[0] ? S.types()[0].code : ''} units)`),
           ...cap.map(c => h('td', { class: `num ${c.diff < 0 ? 'over' : 'under'}` }, `${n2(c.diff)} · ${n0(c.diffUnits)}`)), h('td', { class: `num ${sum('diff') < 0 ? 'over' : 'under'}` }, n2(sum('diff')))))));
-    // Excel-like grid: model rows with depot sub-rows
+    // Excel-like grid
     const byModel = new Map();
     for (const r of vis) { if (!byModel.has(r.modelCode)) byModel.set(r.modelCode, []); byModel.get(r.modelCode).push(r); }
     const order = S.models().map(m => m.code).filter(c => byModel.has(c)).concat([...byModel.keys()].filter(c => !S.model(c)));
-    const val = (r) => (['Approved', 'Loaded'].includes(r.status) ? r.approvedTotal : r.status === 'Requested' ? r.requestedQty : 0);
+    const ctrys = st.country === 'All' ? S.countries() : [st.country];
     const trs = [];
+    const tick = (ls, style) => { const sel_ = ls.filter(r => r.status !== 'Loaded'); return can('planning') && sel_.length ? h('input', { type: 'checkbox', style: `min-height:auto;${style || ''}`, checked: sel_.every(r => picked.has(r._id)) ? 'checked' : null,
+      onclick: (e) => e.stopPropagation(), onchange: (e) => { sel_.forEach(r => (e.target.checked ? picked.add(r._id) : picked.delete(r._id))); load(); } }) : null; };
     for (const code of order) {
       const ls = byModel.get(code), m = S.model(code) || { name: code, type: '?' };
-      const ctry = st.country === 'All' ? null : st.country;
-      const stock = `Refurb. ${S.stockAllocations().filter(a => !ctry || a === ctry).reduce((x, a) => x + S.stockOf(code, a, 'Refurbished'), 0)} · faulty ${S.stockAllocations().reduce((x, a) => x + S.stockOf(code, a, 'Faulty'), 0)} · new ${S.stockAllocations().reduce((x, a) => x + S.stockOf(code, a, 'Available'), 0)}`;
-      trs.push(h('tr', { class: 'model-row' }, h('td', {}, `${code} ${m.name}`), h('td', {}, m.type), ...days.map(d => h('td', { class: 'num' }, ls.filter(r => r.date === d).reduce((a, r) => a + val(r), 0) || '')),
-        h('td', { class: 'num' }, ls.reduce((a, r) => a + val(r), 0)), h('td', { class: 'small' }, stock)));
+      const adazi = `Ādaži: refurb. ${S.stockAllocations().reduce((x, a) => x + S.stockOf(code, a, 'Refurbished'), 0)} · faulty ${S.stockAllocations().reduce((x, a) => x + S.stockOf(code, a, 'Faulty'), 0)}`;
+      const ctryStock = snap ? ctrys.map(c => `${cc(c)} ${SI.country(code, c)}`).join(' · ') : '–';
+      trs.push(h('tr', { class: 'model-row' }, h('td', {}, tick(ls)), h('td', {}, `${code} ${m.name}`), h('td', {}, m.type), ...days.map(d => h('td', { class: 'num' }, ls.filter(r => r.date === d).reduce((a, r) => a + valOf(r), 0) || '')),
+        h('td', { class: 'num' }, ls.reduce((a, r) => a + valOf(r), 0)), h('td', { class: 'small', title: 'Stock in the countries from the latest stock upload' }, ctryStock), h('td', { class: 'small' }, adazi)));
       const depots = [...new Set(ls.map(r => r.depot || r.country))].sort((a, b) => S.depotNames(true).indexOf(a) - S.depotNames(true).indexOf(b));
       for (const dp of depots) {
         const dl = ls.filter(r => (r.depot || r.country) === dp);
-        trs.push(h('tr', {}, h('td', { style: 'padding-left:22px' }, dp), h('td', { class: 'small muted' }, S.depotCountry(dp) || dl[0].country),
-          ...days.map(d => { const c = dl.filter(r => r.date === d); return c.length ? h('td', { class: `cell ${cellClass(c)}`, title: c.map(r => `${r.no} · ${r.view}${r.truckId ? ` · ${r.truckId}` : ''}${r.purpose ? ` · ${r.purpose}` : ''}`).join('\n'), onclick: () => decide(c) }, c.map(r => r.cell).join('+')) : h('td', {}); }),
-          h('td', { class: 'num' }, dl.reduce((a, r) => a + val(r), 0)), h('td', { class: 'small muted' }, [...new Set(dl.map(r => r.purpose).filter(Boolean))].join(', '))));
+        const dStock = snap ? SI.loc(code, dp) : null;
+        trs.push(h('tr', {}, h('td', {}, tick(dl)), h('td', { style: 'padding-left:22px' }, dp), h('td', { class: 'small muted' }, S.depotCountry(dp) || dl[0].country),
+          ...days.map(d => {
+            const c = dl.filter(r => r.date === d); if (!c.length) return h('td', {});
+            return h('td', { class: `cell ${cellClass(c)}`, title: c.map(r => `${r.no} · ${r.view}${r.purpose ? ` · ${r.purpose}` : ''}${r.comments ? ` · ${r.comments}` : ''}`).join('\n'), onclick: () => decide(c) },
+              tick(c, 'margin-right:4px'), c.map(r => r.cell).join('+'));
+          }),
+          h('td', { class: 'num' }, dl.reduce((a, r) => a + valOf(r), 0)), h('td', { class: 'small' }, dStock != null ? `depot stock ${dStock}` : ''),
+          h('td', { class: 'small muted' }, [...new Set(dl.map(r => r.purpose).filter(Boolean))].join(', '))));
       }
     }
-    const notApproved = lines.filter(r => r.status === 'Requested').length;
+    const notApproved = vis.filter(r => r.status === 'Requested');
+    const dis = picked.size ? null : 'disabled';
+    const bar = can('planning') ? h('div', { class: 'rowflex', style: 'margin:0 0 10px;padding:8px 10px;background:var(--soft);border-radius:10px' },
+      h('b', {}, `${picked.size} selected`),
+      h('button', { class: 'sm ghost', onclick: () => { notApproved.forEach(r => picked.add(r._id)); load(); } }, `Select all not approved (${notApproved.length})`),
+      picked.size ? h('button', { class: 'sm ghost', onclick: () => { picked.clear(); load(); } }, 'Clear') : null, h('span', { class: 'spacer' }),
+      h('button', { class: 'sm', disabled: dis, onclick: e => bulk('Approved', 'ref', e.currentTarget) }, '✓ Approve – refurbished'),
+      h('button', { class: 'sm', disabled: dis, onclick: e => bulk('Approved', 'new', e.currentTarget) }, '✓ Approve – new'),
+      h('button', { class: 'sm ghost', disabled: dis, onclick: e => bulk('Postponed', null, e.currentTarget) }, 'Postpone'),
+      h('button', { class: 'sm ghost', disabled: dis, onclick: e => bulk('Rejected', null, e.currentTarget) }, 'Reject')) : null;
+    // stock per country summary for the models in the grid
+    const stockCard = snap ? h('div', { class: 'card' }, h('div', { class: 'rowflex', style: 'margin-bottom:8px' }, h('h2', { style: 'margin:0' }, 'Stock in the countries'),
+      h('span', { class: 'small muted' }, `uploaded ${dmyt(snap.uploadedAt)} by ${snap.uploadedBy}${snap.source ? ` · ${snap.source}` : ''}`)),
+    table([{ label: 'Cooler model', render: r => h('div', {}, r.name, h('div', { class: 'small muted' }, r.code)) }, { label: 'Type', key: 'type' },
+      ...S.countries().map(c => ({ label: c, key: c, num: 1 })), { label: 'Total', key: 'total', num: 1 }, { label: 'Requested / approved this week', key: 'week', num: 1 }],
+    (() => {
+      const codes = new Set([...snap.rows.map(r => String(r.m)), ...vis.map(r => r.modelCode)]);
+      return S.models().filter(m => codes.has(m.code)).map(m => {
+        const o = { code: m.code, name: m.name, type: m.type, total: 0, week: vis.filter(r => r.modelCode === m.code).reduce((a, r) => a + valOf(r), 0) };
+        for (const c of S.countries()) { o[c] = SI.country(m.code, c); o.total += o[c]; }
+        return o;
+      });
+    })(), { empty: 'The uploaded stock has no cooler models.' })) : null;
     fill(body, h('div', { class: 'card' }, h('h2', {}, 'Capacity'), capTable,
       h('div', { class: 'small muted', style: 'margin-top:8px' }, `Default ${S.settings().dayFte} FTE per day (Admin › KPI settings); change a day above when people are absent or the workshop is reduced. Refurbished coolers must be ready ${S.settings().prepDays} working days before loading.`)),
-    h('div', { class: 'card' }, h('div', { class: 'rowflex', style: 'margin-bottom:8px' }, h('h2', { style: 'margin:0' }, `Lines ${isoLabel(st.ws)}`), notApproved ? h('span', { class: 'b b-warn' }, `${notApproved} not approved`) : null, h('span', { class: 'spacer' }), legend()),
-      trs.length ? h('div', { class: 'tbl-wrap grid-x' }, h('table', {}, h('thead', {}, h('tr', {}, h('th', {}, 'Material / depot'), h('th', {}, 'Type / country'), ...days.map((d, i) => h('th', { class: 'num' }, `${DOW[i]} ${dm(d)}`)), h('th', { class: 'num' }, 'Total'), h('th', {}, 'Stock now / purpose'))),
+    h('div', { class: 'card' }, h('div', { class: 'rowflex', style: 'margin-bottom:8px' }, h('h2', { style: 'margin:0' }, `Lines ${isoLabel(st.ws)}`), notApproved.length ? h('span', { class: 'b b-warn' }, `${notApproved.length} not approved`) : null,
+      h('span', { class: 'small muted' }, snap ? `Stock uploaded ${dmyt(snap.uploadedAt)}` : 'No stock uploaded yet – use “Upload stock”'), h('span', { class: 'spacer' }), legend()),
+      bar,
+      trs.length ? h('div', { class: 'tbl-wrap grid-x' }, h('table', {}, h('thead', {}, h('tr', {}, h('th', {}), h('th', {}, 'Material / depot'), h('th', {}, 'Type / country'), ...days.map((d, i) => h('th', { class: 'num' }, `${DOW[i]} ${dm(d)}`)),
+        h('th', { class: 'num' }, 'Total'), h('th', {}, 'Stock in countries / depot'), h('th', {}, 'Ādaži / purpose'))),
         h('tbody', {}, trs))) : h('div', { class: 'empty' }, 'No lines for this week and filter.'),
-      h('div', { class: 'small muted', style: 'margin-top:8px' }, 'Click a cell to approve, split refurbished / new, move to another day or truck, postpone or reject.')));
+      h('div', { class: 'small muted', style: 'margin-top:8px' }, 'Tick cells, a depot row or a whole model and approve them together – or click a cell to decide one line in detail: split refurbished / new, change the day, postpone or reject.')),
+    stockCard);
   }
   function decide(cellLines) {
     const forms = cellLines.map(r => {
@@ -2121,26 +2379,19 @@ async function viewPlanning(root) {
       const f = h('form', { class: 'form' },
         h('div', { class: 'wide' }, h('b', {}, `${r.no} · ${r.depot || r.country} · ${r.modelName}`), ' ', statusBadge(r.view),
           h('div', { class: 'small muted' }, `Requested ${r.requestedQty} for ${dmy(r.requestedDate || r.date)}${r.purpose ? ` · ${r.purpose}` : ''}${r.comments ? ` · “${r.comments}”` : ''} · by ${r.createdBy || ''}`),
-          h('div', { class: 'small muted' }, `Stock ${r.country}: refurbished ${S.stockOf(r.modelCode, r.country, 'Refurbished')}, faulty ${S.faultyAvailable(r.modelCode, r.country)} (incl. unallocated), new ${S.stockOf(r.modelCode, r.country, 'Available') + S.stockOf(r.modelCode, UNALLOC, 'Available')}. Already refurbished for this line: ${r.completed}.`)),
+          h('div', { class: 'small muted' }, `Ādaži stock ${r.country}: refurbished ${S.stockOf(r.modelCode, r.country, 'Refurbished')}, faulty ${S.faultyAvailable(r.modelCode, r.country)} (incl. unallocated). Already refurbished for this line: ${r.completed}.`)),
         field('Approve – refurbished', h('input', { type: 'number', name: 'approvedRef', min: r.completed, step: 1, value: r.status === 'Requested' ? r.requestedQty : r.required })),
         field('Approve – new', h('input', { type: 'number', name: 'approvedNew', min: 0, step: 1, value: r.status === 'Requested' ? 0 : r.approvedNew })),
-        field('Loading day', h('input', { type: 'date', name: 'date', value: r.date, onchange: (e) => fillTrucks(e.target.value) })),
-        field('Truck', h('select', { name: 'truckId' })),
+        field('Loading day', h('input', { type: 'date', name: 'date', value: r.date })),
         field('Priority', sel('priority', PRIORITIES, r.priority || 'Normal')), field('Purpose', sel('purpose', ['', ...S.purposes()], r.purpose || '')),
         field('Comment', h('input', { name: 'comments', value: r.comments || '' }), 'wide'), err,
-        h('div', { class: 'wide rowflex' }, r.status === 'Loaded' ? h('span', { class: 'small muted' }, `Loaded ${dmyt(r.loadedAt)} by ${r.loadedBy || ''}: ${r.sentRef} refurbished + ${r.sentNew} new.`) : [
+        h('div', { class: 'wide rowflex' }, r.status === 'Loaded' ? h('span', { class: 'small muted' }, `Sent ${dmyt(r.loadedAt)} by ${r.loadedBy || ''}: ${r.sentRef} refurbished + ${r.sentNew} new.`) : [
           ...[['Approved', 'Approve'], ['Postponed', 'Postpone', 'ghost'], ['Rejected', 'Reject', 'ghost'], ['Requested', 'Back to not approved', 'ghost']].map(([dec, lab, cls]) =>
             h('button', { type: 'button', class: `sm ${cls || ''}`, onclick: async (e) => {
               try { await run(e.currentTarget, () => APP.svc.decideLine(r._id, { ...formData(f), decision: dec })); toast(`${r.no}: ${dec}`); f.closest('dialog') && f.closest('dialog').close(); }
               catch (x) { showErr(err, x); }
             } }, lab))]));
-      const tsel = f.querySelector('select[name=truckId]');
-      function fillTrucks(date) {
-        const opts = C.trucks.filter(t => t.date === date && t.status === 'Planned').sort((a, b) => S.slots().indexOf(a.slot) - S.slots().indexOf(b.slot));
-        fill(tsel, h('option', { value: '' }, '— no truck yet —'), opts.map(t => h('option', { value: t._id, selected: t._id === r.truckId ? 'selected' : null }, `${t._id} · ${t.slot} · ${t.route}`)));
-      }
-      fillTrucks(r.date);
-      if (r.status === 'Loaded') f.querySelectorAll('input,select').forEach(x => { x.disabled = true; });
+      if (r.status === 'Loaded' || !can('planning')) f.querySelectorAll('input,select,button').forEach(x => { x.disabled = true; });
       return h('div', { style: 'border-bottom:1px solid var(--line);padding-bottom:12px;margin-bottom:12px' }, f);
     });
     dialog(cellLines.length > 1 ? `${cellLines.length} lines` : `Decide ${cellLines[0].no}`, h('div', {}, forms), (close) => [h('button', { onclick: close }, 'Close')]);
@@ -2156,106 +2407,98 @@ async function viewPlanning(root) {
       try { const r = await run(e.currentTarget, () => APP.svc.createDemand(formData(f))); toast(`${r.no} added.`); close(); } catch (x) { showErr(err, x); }
     } }, 'Add')]);
   }
-  fill(root, page('Weekly meeting', 'Approve depot requests per loading day, split refurbished / new, and keep the daily refurbishment load within the available FTE.'), head, body);
+  fill(root, page('Weekly meeting', 'Approve depot requests per loading day – one by one or several at once – split refurbished / new, and keep the daily refurbishment load within the available FTE.'), head, body);
   APP.refresh = load; await load();
 }
 
-// ================================================================ TRUCKS & LOADING
-async function viewLoading(root) {
-  const st = { ws: weekStartOf(today()), key: '' };
-  let trucks = [], lines = [];
+// ================================================================ DISPATCH (what was sent)
+async function viewDispatch(root) {
+  const t0 = today();
+  const st = { ws: weekStartOf(t0), day: isWeekend(t0) ? weekStartOf(t0) : t0, key: '', by: 'depot' };
+  let lines = [];
   const head = h('div', { class: 'card filters' }), body = h('div');
   async function sub() {
     const key = isoLabel(st.ws); if (key === st.key) return; st.key = key; stopView();
-    await Promise.all([
-      viewListen({ coll: 'trucks', q: { where: [['date', '>=', st.ws], ['date', '<=', addDays(st.ws, 6)]] } }, v => { trucks = v; }),
-      viewListen({ coll: 'demand', q: { where: [['week', '==', key]] } }, v => { lines = v.map(d => enrichDemand(d)).filter(r => ['Approved', 'Loaded'].includes(r.status)); }),
-    ]);
+    await viewListen({ coll: 'demand', q: { where: [['week', '==', key]] } }, v => { lines = v.map(d => enrichDemand(d)).filter(r => ['Approved', 'Loaded'].includes(r.status)); });
   }
-  const linesOf = (no) => lines.filter(l => l.truckId === no);
+  const groupBy = (arr, f) => { const m = new Map(); for (const x of arr) { const k = f(x); if (!m.has(k)) m.set(k, []); m.get(k).push(x); } return m; };
+  const SUMX = (lab) => [{ header: lab, key: 'key', width: 28 }, { header: 'Lines', key: 'lines' }, { header: 'Approved refurb.', key: 'ref' }, { header: 'Approved new', key: 'nw' },
+    { header: 'Sent refurb.', key: 'sRef' }, { header: 'Sent new', key: 'sNew' }, { header: 'Not sent (short)', key: 'short' }, { header: 'Still to send', key: 'open' }, { header: 'Status', key: 'state' }];
   async function load() {
-    fill(head, weekPicker(st, load), h('span', { class: 'spacer' }), can('trucks') ? h('button', { onclick: () => truckDlg({ date: st.ws, slot: S.slots()[0] }) }, '+ Truck') : null);
-    await sub(); if (dialogOpen()) return;
+    if (st.day < st.ws || st.day > addDays(st.ws, 4)) st.day = st.ws;
+    await sub();
     const days = weekDays(st.ws);
-    const card = (t) => {
-      const ls = linesOf(t._id), ref = ls.reduce((a, l) => a + l.required, 0), done = ls.reduce((a, l) => a + Math.min(l.completed, l.required), 0), nw = ls.reduce((a, l) => a + l.approvedNew, 0);
-      return h('div', { class: `truck-card ${t.status}`, onclick: () => truckDlg(t) }, h('b', {}, t.route), h('div', { class: 'muted' }, `${t._id}${t.carrier ? ` · ${t.carrier}` : ''}`),
-        h('div', {}, `${ls.length} lines · ${ref} refurb. (${done} ready) · ${nw} new`), t.status !== 'Planned' ? statusBadge(t.status) : (ref > done ? h('span', { class: 'b b-warn' }, `${ref - done} still in service`) : h('span', { class: 'b b-ok' }, 'Ready to load')));
+    fill(head, weekPicker(st, load), h('div', { class: 'rowflex' }, days.map((d, i) => {
+      const n = lines.filter(l => l.date === d && l.status === 'Approved').length;
+      return h('button', { class: `sm ${st.day === d ? '' : 'ghost'}`, onclick: () => { st.day = d; load(); } }, `${DOW[i]} ${dm(d)}${n ? ` · ${n} to send` : ''}`);
+    })));
+    if (dialogOpen()) return;
+    if (document.activeElement && document.activeElement.classList.contains('qty') && body.contains(document.activeElement)) return;
+    const todo = lines.filter(l => l.date === st.day && l.status === 'Approved').sort((a, b) => String(a.depot).localeCompare(String(b.depot)) || a.modelName.localeCompare(b.modelName));
+    const sent = lines.filter(l => l.date === st.day && l.status === 'Loaded');
+    const fu = h('input', { type: 'checkbox', checked: 'checked', style: 'min-height:auto' });
+    const ins = new Map();
+    const inp = (r, k, max, val) => { const i = h('input', { class: 'qty', type: 'number', min: 0, max, step: 1, value: val }); ins.set(r._id, { ...(ins.get(r._id) || {}), [k]: i }); return i; };
+    const confirm = async (ls, btn) => {
+      const entries = ls.map(r => { const x = ins.get(r._id) || {}; return { id: r._id, sentRef: Number((x.ref && x.ref.value) || 0), sentNew: Number((x.nw && x.nw.value) || 0) }; });
+      const total = entries.reduce((a, e) => a + e.sentRef + e.sentNew, 0), appr = ls.reduce((a, r) => a + r.approvedTotal, 0);
+      if (!await confirmBox('Dispatch', `Confirm ${entries.length} line(s) as sent: ${total} of ${appr} approved coolers.${total < appr ? ` ${appr - total} will be marked as not sent${fu.checked ? ' and returned to the next weekly meeting' : ''}.` : ''}`, 'Confirm')) return;
+      try { await run(btn, () => APP.svc.loadLines(entries, null, fu.checked)); toast(`${entries.length} line(s) marked as sent.`); load(); } catch (x) { toast(friendly(x), 'err', 8000); }
     };
-    const grid = h('div', { class: 'truck-grid' }, h('div'), ...days.map((d, i) => h('div', { class: 'hd' }, `${DOW[i]} ${dm(d)}`)),
-      ...S.slots().flatMap(sl => [h('div', { class: 'hd' }, sl), ...days.map(d => h('div', { class: 'slot' },
-        trucks.filter(t => t.date === d && t.slot === sl).map(card),
-        can('trucks') ? h('button', { class: 'sm ghost', onclick: () => truckDlg({ date: d, slot: sl }) }, '+') : null))]));
-    const free = lines.filter(l => l.status === 'Approved' && !l.truckId).sort((a, b) => a.date.localeCompare(b.date) || String(a.depot).localeCompare(String(b.depot)));
-    const checks = new Map();
-    const freeTbl = table([can('trucks') ? { label: '', render: r => { const c = h('input', { type: 'checkbox', style: 'min-height:auto' }); checks.set(r._id, c); return c; } } : null,
-      { label: 'Load day', render: r => dmy(r.date) }, { label: 'Depot', render: r => r.depot || r.country }, { label: 'Model', key: 'modelName' },
-      { label: 'Refurb.', render: r => `${r.completed}/${r.required}`, num: 1 }, { label: 'New', key: 'approvedNew', num: 1 }, { label: 'Line', key: 'no' }], free, { empty: 'All approved lines of this week are on a truck.' });
-    const tSel = h('select', {}, trucks.filter(t => t.status === 'Planned').map(t => h('option', { value: t._id }, `${dmy(t.date)} ${t.slot} · ${t.route} (${t._id})`)));
-    fill(body, h('div', { class: 'card' }, h('h2', {}, 'Trucks'), grid,
-      h('div', { class: 'small muted', style: 'margin-top:8px' }, 'Moving a truck to another day or time moves all its lines with it – their ready-by dates for the Service Center change automatically.')),
-    h('div', { class: 'card' }, h('h2', {}, `Approved lines without a truck (${free.length})`), freeTbl,
-      can('trucks') && free.length && trucks.some(t => t.status === 'Planned') ? h('div', { class: 'rowflex', style: 'margin-top:10px' }, 'Put selected on', tSel, h('button', { class: 'sm', onclick: async (e) => {
-        const ids = [...checks].filter(([, c]) => c.checked).map(([id]) => id); if (!ids.length) return toast('Select lines first.', 'warn');
-        try { await run(e.currentTarget, () => APP.svc.assignLines(ids, tSel.value)); toast(`${ids.length} line(s) assigned.`); } catch (x) { toast(friendly(x), 'err', 6000); }
-      } }, 'Assign')) : null));
-  }
-  function truckDlg(t) {
-    const isNew = !t._id, err = errBox();
-    const f = h('form', { class: 'form' },
-      field('Loading day', h('input', { type: 'date', name: 'date', value: t.date })), field('Time', sel('slot', S.slots(), t.slot)),
-      field('Route / destination', h('input', { name: 'route', value: t.route || '', placeholder: 'e.g. LT: Kaunas – Vilnius' }), 'wide'),
-      field('Carrier / truck no.', h('input', { name: 'carrier', value: t.carrier || '' })), field('Note', h('input', { name: 'note', value: t.note || '' })), err);
-    if (!isNew && t.status !== 'Planned') f.querySelectorAll('input,select').forEach(x => { x.disabled = true; });
-    const ls = isNew ? [] : linesOf(t._id);
-    const content = isNew ? null : h('div', {}, h('h2', { style: 'margin-top:14px' }, `Load list (${ls.length})`), table([
-      { label: 'Depot', render: r => r.depot || r.country }, { label: 'Model', render: r => h('div', {}, r.modelName, h('div', { class: 'small muted' }, r.modelCode)) },
-      { label: 'Refurb.', render: r => h('span', { class: r.completed < r.required ? 'b b-warn' : '' }, `${r.required}${r.completed < r.required ? ` (${r.completed} ready)` : ''}`), num: 1 },
-      { label: 'New', key: 'approvedNew', num: 1 }, { label: 'Status', render: r => statusBadge(r.view) },
-      t.status === 'Planned' && can('trucks') ? { label: '', render: r => h('button', { type: 'button', class: 'sm ghost', onclick: async (e) => { try { await run(e.currentTarget, () => APP.svc.assignLines([r._id], '')); toast(`${r.no} taken off the truck.`); e.target.closest('tr').remove(); } catch (x) { showErr(err, x); } } }, 'Remove') } : null],
-    ls.sort((a, b) => String(a.depot).localeCompare(String(b.depot))), { empty: 'No lines yet – assign approved lines on the Trucks & loading screen or in the weekly meeting.' }));
-    dialog(isNew ? 'New truck' : `${t._id} · ${t.route}`, h('div', {}, f, content), (close) => [
-      !isNew ? h('button', { class: 'ghost', onclick: () => exportLoadList(t, ls) }, '⬇ Load list') : null,
-      !isNew ? h('button', { class: 'ghost', onclick: () => { close(); printLoadList(t, ls); } }, '🖨 Print') : null,
-      !isNew && t.status === 'Planned' && can('trucks') ? h('button', { class: 'ghost', onclick: async (e) => { if (!await confirmBox('Cancel truck', `Cancel ${t._id}? Its lines stay approved for the same day without a truck.`, 'Cancel truck', true)) return; try { await APP.svc.cancelTruck(t._id); toast(`${t._id} cancelled.`); close(); } catch (x) { showErr(err, x); } } }, 'Cancel truck') : null,
-      !isNew && t.status === 'Planned' && can('trucks') && ls.length ? h('button', { class: 'dark', onclick: () => { close(); loadDlg(t, ls); } }, 'Mark loaded…') : null,
-      h('button', { class: 'ghost', onclick: close }, 'Close'),
-      (isNew || t.status === 'Planned') && can('trucks') ? h('button', { onclick: async (e) => {
-        try { const r = await run(e.currentTarget, () => APP.svc.saveTruck({ ...formData(f), no: isNew ? null : t._id })); toast(isNew ? `${r.no} created.` : `${r.no} saved.`); close(); } catch (x) { showErr(err, x); }
-      } }, 'Save') : null]);
-  }
-  function loadDlg(t, ls) {
-    const err = errBox(); const ins = [];
-    const tbl = table([{ label: 'Depot', render: r => r.depot || r.country }, { label: 'Model', key: 'modelName' },
-      { label: 'Refurb. approved', key: 'required', num: 1 }, { label: 'In stock', render: r => S.stockOf(r.modelCode, r.country, 'Refurbished'), num: 1 },
-      { label: 'Refurb. sent', render: r => { const i = h('input', { class: 'qty', type: 'number', min: 0, max: r.required, value: Math.min(r.required, S.stockOf(r.modelCode, r.country, 'Refurbished')) }); ins.push([r, 'sentRef', i]); return i; } },
+    const groupCards = [...groupBy(todo, l => l.depot || l.country)].map(([dp, ls]) => h('div', { style: 'margin-bottom:14px' }, h('div', { class: 'rowflex', style: 'margin-bottom:6px' }, h('b', {}, dp), h('span', { class: 'small muted' }, S.depotCountry(dp) || ls[0].country),
+      h('span', { class: 'spacer' }), can('dispatch') ? h('button', { class: 'sm', onclick: e => confirm(ls, e.currentTarget) }, `Confirm sent – ${dp}`) : null),
+    table([{ label: 'Line', key: 'no' }, { label: 'Model', render: r => h('div', {}, r.modelName, h('div', { class: 'small muted' }, r.modelCode)) }, { label: 'Purpose', key: 'purpose' },
+      { label: 'Refurbished', render: r => (r.required ? h('span', { class: r.completed < r.required ? 'b b-warn' : 'b b-ok', title: 'refurbished in the service centre / approved' }, `${r.completed}/${r.required}`) : '–') },
+      { label: 'Ādaži refurb. stock', render: r => S.stockOf(r.modelCode, r.country, 'Refurbished'), num: 1 },
+      { label: 'Refurb. sent', render: r => (!r.required ? '–' : can('dispatch') ? inp(r, 'ref', r.required, Math.max(0, Math.min(r.required, S.stockOf(r.modelCode, r.country, 'Refurbished')))) : r.required) },
       { label: 'New approved', key: 'approvedNew', num: 1 },
-      { label: 'New sent', render: r => { const i = h('input', { class: 'qty', type: 'number', min: 0, max: r.approvedNew, value: r.approvedNew }); ins.push([r, 'sentNew', i]); return i; } }], ls);
-    const fu = h('input', { type: 'checkbox', checked: true, style: 'min-height:auto' });
-    dialog(`Load ${t._id} · ${t.route}`, h('div', {}, h('div', { class: 'small muted', style: 'margin-bottom:8px' }, 'Enter what actually went on the truck. Refurbished units leave Ādaži stock. Lines not fully sent are shown red / “12(10)” in the plan.'), tbl,
-      h('label', { class: 'small', style: 'display:flex;gap:6px;align-items:center;margin-top:10px' }, fu, 'Return the shortfall to the next weekly meeting as a new request (next working day).'), err),
-    (close) => [h('button', { class: 'ghost', onclick: close }, 'Cancel'), h('button', { onclick: async (e) => {
-      const by = new Map(); for (const [r, k, i] of ins) { if (!by.has(r._id)) by.set(r._id, { id: r._id, sentRef: 0, sentNew: 0 }); by.get(r._id)[k] = Number(i.value || 0); }
-      try { await run(e.currentTarget, () => APP.svc.loadLines([...by.values()], t._id, fu.checked)); toast(`${t._id} loaded.`); close(); } catch (x) { showErr(err, x); }
-    } }, 'Confirm loading')]);
+      { label: 'New sent', render: r => (!r.approvedNew ? '–' : can('dispatch') ? inp(r, 'nw', r.approvedNew, r.approvedNew) : r.approvedNew) }], ls)));
+    // week summary
+    const sumRows = (keyF) => [...groupBy(lines, keyF)].map(([k, ls]) => {
+      const o = { key: k, lines: ls.length, ref: 0, nw: 0, sRef: 0, sNew: 0, open: 0, short: 0 };
+      for (const l of ls) { o.ref += l.required; o.nw += l.approvedNew; if (l.status === 'Loaded') { o.sRef += l.sentRef; o.sNew += l.sentNew; o.short += Math.max(0, l.approvedTotal - l.sentTotal); } else o.open += l.approvedTotal; }
+      o.state = o.open ? 'To send' : (o.short ? 'Partly sent' : 'Sent'); return o;
+    }).sort((a, b) => String(a.key).localeCompare(String(b.key)));
+    const byCountry = sumRows(l => l.country), byDepot = sumRows(l => l.depot || l.country), byModel = sumRows(l => `${l.modelCode} ${l.modelName}`);
+    const total = byCountry.reduce((a, r) => { for (const k of ['lines', 'ref', 'nw', 'sRef', 'sNew', 'short', 'open']) a[k] = (a[k] || 0) + r[k]; return a; }, { key: 'Total', state: '' });
+    const sumCols = (lab) => [{ label: lab, render: r => h('b', {}, r.key) }, { label: 'Lines', key: 'lines', num: 1 }, { label: 'Approved refurb.', key: 'ref', num: 1 }, { label: 'Approved new', key: 'nw', num: 1 },
+      { label: 'Sent refurb.', key: 'sRef', num: 1 }, { label: 'Sent new', key: 'sNew', num: 1 }, { label: 'Not sent', render: r => h('b', { style: r.short ? 'color:var(--red)' : '' }, r.short), num: 1 },
+      { label: 'Still to send', key: 'open', num: 1 }, { label: 'Status', render: r => (r.state === 'To send' ? h('span', { class: 'b b-ok' }, 'To send') : statusBadge(r.state)) }];
+    const sumSel = sel('by', [['depot', 'By depot'], ['model', 'By model']], st.by, { onchange: e => { st.by = e.target.value; load(); } });
+    fill(body,
+      h('div', { class: 'card' }, h('div', { class: 'rowflex', style: 'margin-bottom:10px' }, h('h2', { style: 'margin:0' }, `To send on ${DOW[days.indexOf(st.day)] || ''} ${dmy(st.day)} (${todo.length} lines)`), h('span', { class: 'spacer' }),
+        todo.length ? h('button', { class: 'ghost', onclick: () => exportPick(st.day, todo) }, '⬇ Picking list') : null, todo.length ? h('button', { class: 'ghost', onclick: () => printPick(st.day, todo) }, '🖨 Print') : null),
+      todo.length ? groupCards : h('div', { class: 'empty' }, 'Nothing approved for this day that is not yet sent.'),
+      todo.length && can('dispatch') ? h('div', { class: 'rowflex', style: 'margin-top:6px' }, h('label', { class: 'small', style: 'display:flex;gap:6px;align-items:center' }, fu, 'Return what was not sent to the next weekly meeting as a new request'),
+        h('span', { class: 'spacer' }), h('button', { class: 'dark', onclick: e => confirm(todo, e.currentTarget) }, `Confirm all ${todo.length} lines as entered`)) : null),
+      sent.length ? h('div', { class: 'card' }, h('h2', {}, `Already sent on ${dmy(st.day)} (${sent.length})`), table([{ label: 'Depot', render: r => r.depot || r.country }, { label: 'Model', key: 'modelName' },
+        { label: 'Approved', key: 'approvedTotal', num: 1 }, { label: 'Sent refurb.', key: 'sentRef', num: 1 }, { label: 'Sent new', key: 'sentNew', num: 1 }, { label: 'Status', render: r => statusBadge(r.view) },
+        { label: 'By', render: r => `${r.loadedBy || ''} ${dmyt(r.loadedAt)}` }], sent)) : null,
+      h('div', { class: 'card' }, h('div', { class: 'rowflex', style: 'margin-bottom:10px' }, h('h2', { style: 'margin:0' }, `Week summary ${isoLabel(st.ws)}`), h('span', { class: 'spacer' }), sumSel,
+        exportBtn(() => exportReport(`dispatch-summary_${isoLabel(st.ws)}`, [
+          { name: 'By country', title: `Dispatch summary ${isoLabel(st.ws)} – by country`, columns: SUMX('Country'), rows: [...byCountry, total] },
+          { name: 'By depot', title: `Dispatch summary ${isoLabel(st.ws)} – by depot`, columns: SUMX('Depot'), rows: byDepot },
+          { name: 'By model', title: `Dispatch summary ${isoLabel(st.ws)} – by model`, columns: SUMX('Model'), rows: byModel },
+          { name: 'Lines', title: `Lines ${isoLabel(st.ws)}`, columns: [{ header: 'Line', key: 'no' }, { header: 'Load day', key: 'date', date: true }, { header: 'Depot', key: 'depot' }, { header: 'Country', key: 'country' },
+            { header: 'Model code', key: 'modelCode' }, { header: 'Model', key: 'modelName', width: 28 }, { header: 'Approved refurb.', key: 'required' }, { header: 'Approved new', key: 'approvedNew' },
+            { header: 'Sent refurb.', key: 'sentRef' }, { header: 'Sent new', key: 'sentNew' }, { header: 'Status', key: 'view' }], rows: lines }]))),
+      h('h3', { style: 'margin:4px 0 8px' }, 'By country'), table(sumCols('Country'), byCountry, { empty: 'Nothing approved this week.', foot: { Country: 'Total', lines: total.lines, ref: total.ref, nw: total.nw, sRef: total.sRef, sNew: total.sNew, 'Not sent': total.short, open: total.open } }),
+      h('h3', { style: 'margin:16px 0 8px' }, st.by === 'model' ? 'By model' : 'By depot'), table(sumCols(st.by === 'model' ? 'Model' : 'Depot'), st.by === 'model' ? byModel : byDepot, { empty: 'Nothing approved this week.' })));
   }
-  function exportLoadList(t, ls) {
-    return exportReport(`load-list_${t._id}`, [{ name: 'Load list', title: `Load list ${t._id} – ${t.route}`, subtitle: `${dmy(t.date)} ${t.slot}${t.carrier ? ` · ${t.carrier}` : ''}`,
-      rows: ls, columns: [{ header: 'Depot', key: 'depot', width: 18 }, { header: 'Country', key: 'country' }, { header: 'Model code', key: 'modelCode' }, { header: 'Cooler model', key: 'modelName', width: 28 },
-        { header: 'Refurbished', key: 'required' }, { header: 'New', key: 'approvedNew' }, { header: 'Total', key: (r) => r.required + r.approvedNew }, { header: 'Line', key: 'no' },
-        { header: 'Purpose', key: 'purpose' }, { header: 'Comment', key: 'comments', width: 30 }, { header: 'Loaded ✓', key: () => '' }] }]);
-  }
-  function printLoadList(t, ls) {
+  const exportPick = (day, ls) => exportReport(`picking_${day}`, [{ name: 'Picking list', title: `Picking list – loading ${dmy(day)}`, subtitle: `Exported ${nowTs()}`, rows: ls,
+    columns: [{ header: 'Depot', key: 'depot', width: 18 }, { header: 'Country', key: 'country' }, { header: 'Model code', key: 'modelCode' }, { header: 'Cooler model', key: 'modelName', width: 28 },
+      { header: 'Refurbished', key: 'required' }, { header: 'New', key: 'approvedNew' }, { header: 'Total', key: (r) => r.required + r.approvedNew }, { header: 'Purpose', key: 'purpose' },
+      { header: 'Line', key: 'no' }, { header: 'Comment', key: 'comments', width: 30 }, { header: 'Sent ✓', key: () => '' }] }]);
+  function printPick(day, ls) {
     const view = document.getElementById('view');
-    const back = () => route();
-    fill(view, h('div', {}, h('div', { class: 'rowflex no-print', style: 'margin-bottom:12px' }, h('button', { class: 'ghost', onclick: back }, '← Back'), h('button', { onclick: () => window.print() }, '🖨 Print')),
-      h('h1', {}, `Load list ${t._id} – ${t.route}`), h('div', { class: 'muted', style: 'margin-bottom:12px' }, `${dmy(t.date)} · ${t.slot}${t.carrier ? ` · ${t.carrier}` : ''}`),
-      table([{ label: 'Depot', render: r => r.depot || r.country }, { label: 'Model', render: r => `${r.modelName} (${r.modelCode})` }, { label: 'Refurbished', key: 'required', num: 1 },
-        { label: 'New', key: 'approvedNew', num: 1 }, { label: 'Total', render: r => r.required + r.approvedNew, num: 1 }, { label: 'Loaded ✓', render: () => '☐' }],
-      ls.sort((a, b) => String(a.depot).localeCompare(String(b.depot))), { foot: { Depot: 'Total', required: ls.reduce((a, r) => a + r.required, 0), approvedNew: ls.reduce((a, r) => a + r.approvedNew, 0) } })));
     APP.refresh = null;
+    fill(view, h('div', {}, h('div', { class: 'rowflex no-print', style: 'margin-bottom:12px' }, h('button', { class: 'ghost', onclick: () => route() }, '← Back'), h('button', { onclick: () => window.print() }, '🖨 Print')),
+      h('h1', {}, `Picking list – loading ${dmy(day)}`), h('div', { class: 'muted', style: 'margin-bottom:12px' }, `${ls.length} lines`),
+      table([{ label: 'Depot', render: r => r.depot || r.country }, { label: 'Model', render: r => `${r.modelName} (${r.modelCode})` }, { label: 'Refurbished', key: 'required', num: 1 },
+        { label: 'New', key: 'approvedNew', num: 1 }, { label: 'Total', render: r => r.required + r.approvedNew, num: 1 }, { label: 'Sent ✓', render: () => '☐' }],
+      ls, { foot: { Depot: 'Total', required: ls.reduce((a, r) => a + r.required, 0), approvedNew: ls.reduce((a, r) => a + r.approvedNew, 0) } })));
   }
-  fill(root, page('Trucks & loading', 'Plan trucks per day and loading time, put approved lines on them, print load lists and record what was loaded.'), head, body);
+  fill(root, page('Dispatch', 'For the warehouse: what to send each loading day, confirm what actually left Ādaži, and the weekly summary per country, depot and model.'), head, body);
   APP.refresh = load; await load();
 }
 
@@ -2418,7 +2661,7 @@ async function viewDemand(root) {
     } }, 'Save')]);
   }
   function demandDetail(r) {
-    dialog(`${r.no} – history`, h('div', {}, h('div', { class: 'kpi-list' }, [['Loading day', `${dmy(r.date)} ${r.slot || ''}`], ['Ready by', dmy(r.deadline)], ['Truck', r.truckId || '–'],
+    dialog(`${r.no} – history`, h('div', {}, h('div', { class: 'kpi-list' }, [['Loading day', `${dmy(r.date)} ${r.slot || ''}`], ['Ready by', dmy(r.deadline)],
       ['Depot / country', `${r.depot || '–'} / ${r.country}`], ['Model', `${r.modelName} (${r.modelCode})`], ['Purpose', r.purpose || '–'], ['Requested', r.requestedQty],
       ['Approved refurbished / new', `${r.required} / ${r.approvedNew}`], ['Refurbished so far', r.completed], ['Sent refurbished / new', r.status === 'Loaded' ? `${r.sentRef} / ${r.sentNew}` : '–'],
       ['Status', r.view], ['Created', `${dmyt(r.createdAt)} · ${r.createdBy || ''}`], ['Decided', r.decidedAt ? `${dmyt(r.decidedAt)} · ${r.decidedBy}` : '–']]
@@ -2450,7 +2693,7 @@ async function viewServiceCenter(root) {
         can('production') ? field('Technician', techSel) : null),
       table([
         { label: 'Ready by', render: r => h('div', {}, h('b', { style: r.late ? 'color:var(--red)' : '' }, dmy(r.deadline)), r.late ? h('div', {}, statusBadge('LATE')) : null) },
-        { label: 'Loading', hide: 'sm', render: r => h('div', { class: 'small' }, `${dmy(r.date)}${r.slot ? ` ${r.slot}` : ''}`, h('div', { class: 'muted' }, r.truck ? `${r.truck.route}` : (r.truckId || 'no truck yet'))) },
+        { label: 'Loading', hide: 'sm', render: r => h('div', { class: 'small' }, dmy(r.date)) },
         { label: 'Priority', render: r => prioBadge(r.priority), hide: 'md' }, { label: 'Depot', render: r => h('div', {}, h('b', {}, r.depot || r.country), r.depot ? h('div', { class: 'small muted' }, r.country) : null), hide: 'sm' },
         { label: 'Cooler model', cls: 'wrap', render: r => h('div', {}, h('div', { class: 'sc-model' }, r.modelName), h('div', { class: 'small muted' }, h('b', { class: 'show-sm' }, `${r.country} · `), `${r.modelCode} · ${r.no} · ${dmy(r.date)}`)) },
         { label: 'Required', key: 'required', num: 1, hide: 'md' }, { label: 'Faulty stock', render: r => r.faultyAvailable, num: 1, hide: 'sm' },
@@ -2721,7 +2964,7 @@ async function viewAdmin(root) {
             h('button', { class: `sm ${r.active ? 'ghost' : ''}`, onclick: async (e) => { try { await run(e.currentTarget, () => APP.svc.saveEmployee({ ...r, empCode: r._id, active: !r.active }, false)); toast(r.active ? 'Employee deactivated – history kept.' : 'Employee reactivated.'); } catch (x) { toast(friendly(x), 'err'); } } }, r.active ? 'Deactivate' : 'Reactivate')) }],
         S.employees()), h('div', { class: 'small muted', style: 'margin-top:8px' }, 'Deactivated employees remain in all historical records but cannot be selected for new entries. Duplicate names and IDs are rejected.')));
     } else if (tab === 'models') {
-      fill(body, h('div', { class: 'card' }, h('div', { class: 'rowflex', style: 'margin-bottom:10px' }, h('h2', { style: 'margin:0' }, 'Cooler master data'), h('span', { class: 'spacer' }), h('button', { onclick: () => modelDlg() }, '+ Add model')),
+      fill(body, h('div', { class: 'card' }, h('div', { class: 'rowflex', style: 'margin-bottom:10px' }, h('h2', { style: 'margin:0' }, 'Cooler master data'), h('span', { class: 'spacer' }), h('button', { class: 'ghost', onclick: () => importModelsDlg() }, '⬆ Import list'), h('button', { onclick: () => modelDlg() }, '+ Add model')),
         table([{ label: 'Model code', render: r => h('b', {}, r.code) }, { label: 'Cooler model', key: 'name' }, { label: 'Type', key: 'type' }, { label: 'Status', render: r => active(r.active) },
           { label: 'Faulty in stock', render: r => S.stockAllocations().reduce((a, x) => a + S.stockOf(r.code, x, 'Faulty'), 0), num: 1 },
           { label: '', render: r => h('div', { class: 'rowflex nowrap' }, h('button', { class: 'sm ghost', onclick: () => modelDlg(r) }, 'Edit'),
@@ -2741,7 +2984,7 @@ async function viewAdmin(root) {
         field('Preparation time before loading (working days)', h('input', { type: 'number', name: 'prepDays', value: s.prepDays, step: 1, min: 0 })),
         field('Refurbishment FTE per working day (standard)', h('input', { type: 'number', name: 'dayFte', value: s.dayFte, step: 0.5, min: 0 })),
         h('label', { class: 'f wide', style: 'flex-direction:row;gap:8px;align-items:center' }, h('input', { type: 'checkbox', name: 'trackNewStock', checked: !!s.trackNewStock, style: 'min-height:auto' }),
-          'Book new coolers out of "Available" stock when a truck is loaded (only if new-cooler stock is kept in this system)'),
+          'Book new coolers out of "Available" stock when coolers are confirmed as sent in Dispatch (only if new-cooler stock is kept in this system)'),
         h('div', { class: 'wide' }, err), h('div', {}, h('button', {}, 'Save settings')));
       const tErr = errBox(); const tRows = h('div');
       let types = clone(s.types);
@@ -2789,16 +3032,15 @@ async function viewAdmin(root) {
         h('div', { class: 'card' }, h('h2', {}, 'Work-hour activities'), h('div', { class: 'small muted', style: 'margin:-6px 0 10px' }, `Only "${s.fteActivity}" counts towards FTE. Removing an activity does not change existing entries.`),
           aBox, h('div', { class: 'rowflex', style: 'margin-top:10px' }, aIn, h('button', { class: 'ghost', onclick: () => { const n = aIn.value.trim(); if (n) { acts.push(n); aIn.value = ''; drawA(); } } }, '+ Add'),
             h('span', { class: 'spacer' }), h('button', { onclick: async (e) => { try { await run(e.currentTarget, () => APP.svc.saveSettings({ activities: acts })); toast('Activities saved.'); } catch (x) { showErr(aErr, x); } } }, 'Save activities')), aErr)),
-        h('div', { class: 'card' }, h('h2', {}, 'Depots (distribution warehouses)'), h('div', { class: 'small muted', style: 'margin:-6px 0 10px' }, 'Depots enter requests and receive trucks. Each belongs to a country – its stock allocation. Depots cannot be deleted, only deactivated.'),
+        h('div', { class: 'card' }, h('h2', {}, 'Depots (distribution warehouses)'), h('div', { class: 'small muted', style: 'margin:-6px 0 10px' }, 'Depots enter requests and receive coolers. Each belongs to a country – its stock allocation. Depots cannot be deleted, only deactivated.'),
           dBox, h('div', { class: 'rowflex', style: 'margin-top:10px' }, dIn, dC, h('button', { class: 'ghost', onclick: () => { const n = dIn.value.trim(); if (n) { depots.push({ name: n, country: dC.value, active: true }); dIn.value = ''; drawD(); } } }, '+ Add'),
             h('span', { class: 'spacer' }), h('button', { onclick: async (e) => { try { await run(e.currentTarget, () => APP.svc.saveSettings({ depots })); toast('Depots saved.'); } catch (x) { showErr(dErr, x); } } }, 'Save depots')), dErr),
-        h('div', { class: 'grid g2' }, listEditor('purposes', 'Request purposes', 'Why a depot needs the coolers – tender, installation, technical, stock …'),
-          listEditor('slots', 'Loading times', 'Times of day a truck can be loaded. Existing times cannot be removed because trucks use them.')));
+        h('div', { class: 'grid g2' }, listEditor('purposes', 'Request purposes', 'Why a depot needs the coolers – tender, installation, technical, stock …')));
     } else if (tab === 'users') {
       const rows = [...C.users].sort((a, b) => (a.active === b.active ? a.username.localeCompare(b.username) : (a.active ? -1 : 1)));
       fill(body, h('div', { class: 'card' }, h('div', { class: 'rowflex', style: 'margin-bottom:10px' }, h('h2', { style: 'margin:0' }, 'User accounts'), h('span', { class: 'spacer' }), h('button', { onclick: () => userDlg() }, '+ Add user')),
         table([{ label: 'Login', render: r => h('b', {}, r.username) }, { label: 'Name', key: 'displayName' }, { label: 'Role', render: r => ROLE_LABEL[r.role] || r.role },
-          { label: 'Permissions', cls: 'wrap', render: r => h('span', { class: 'small' }, r.role === 'admin' ? 'All modules' : r.role === 'depot' ? `Requests of ${r.depot}` : (r.role === 'tv' ? 'TV only' : (r.permissions || []).map(p => PERMISSIONS[p] || p).join(' · '))) },
+          { label: 'Permissions', cls: 'wrap', render: r => h('span', { class: 'small' }, r.role === 'admin' ? 'All modules' : r.role === 'depot' ? `Requests of ${(r.depots && r.depots.length ? r.depots : [r.depot]).join(', ')}` : (r.role === 'tv' ? 'TV only' : (r.permissions || []).map(p => PERMISSIONS[p] || p).join(' · '))) },
           { label: 'Employee', render: r => (S.employee(r.employeeId) || {}).fullName || '' }, { label: 'Status', render: r => active(r.active) },
           { label: '', render: r => h('button', { class: 'sm ghost', onclick: () => userDlg(r) }, 'Edit') }], rows),
         h('div', { class: 'small muted', style: 'margin-top:8px' }, APP.store.kind === 'firebase'
@@ -2816,6 +3058,39 @@ async function viewAdmin(root) {
       try { const b = formData(f); await run(e.currentTarget, () => APP.svc.saveEmployee(r ? { ...b, empCode: r._id, active: r.active } : b, !r)); toast('Employee saved.'); close(); load(); } catch (x) { showErr(err, x); }
     } }, 'Save')]);
   }
+  // Paste a model list: group header lines ("BWC COOLERS", "BFC COOLERS", "PUREZZA" …) followed by "code name" lines.
+  function parseModelList(text) {
+    const types = S.typeCodes(); let cur = ''; const out = [], seen = new Map(), notes = [];
+    for (const raw of String(text).split(/\r?\n/)) {
+      const line = raw.replace(/\t/g, ' ').replace(/\s+/g, ' ').trim(); if (!line) continue;
+      const m = line.match(/^([0-9A-Za-z-]{3,20})\s+(.+)$/);
+      if (!m || !/\d/.test(m[1])) { const w = line.toUpperCase(); cur = types.find(t => w.split(/[^A-Z0-9]+/).includes(t)) || w.split(/\s+/)[0]; continue; }
+      const code = m[1], name = m[2].trim();
+      if (seen.has(code)) { notes.push(`${code} appears twice – first occurrence (${seen.get(code).type}) kept.`); continue; }
+      const it = { code, name, type: cur, exists: S.model(code) }; seen.set(code, it); out.push(it);
+    }
+    return { list: out, notes };
+  }
+  function importModelsDlg() {
+    const err = errBox(), prev = h('div');
+    const ta = h('textarea', { rows: 10, style: 'width:100%', placeholder: 'BWC COOLERS\n573430 BWC OASIS C/A\n573570 BWC OASIS ONYX H/C\n…\nBFC COOLERS\n573521 KALIX CH\n…' });
+    let parsed = { list: [], notes: [] };
+    const show = () => {
+      parsed = parseModelList(ta.value);
+      const types = S.typeCodes(), unknown = [...new Set(parsed.list.filter(x => !types.includes(x.type)).map(x => x.type || '(no group)'))];
+      fill(prev, parsed.list.length ? h('div', {}, h('div', { class: 'small', style: 'margin:8px 0' }, `${parsed.list.length} models · ${parsed.list.filter(x => !x.exists).length} new · ${parsed.list.filter(x => x.exists && (x.exists.name !== x.name || x.exists.type !== x.type || !x.exists.active)).length} changed`),
+        unknown.length ? h('div', { class: 'err' }, `Unknown cooler type(s): ${unknown.join(', ')}. Add them in Admin › Cooler types (units per FTE) first, then import.`) : null,
+        parsed.notes.length ? h('div', { class: 'small muted' }, parsed.notes.join(' ')) : null,
+        table([{ label: 'Code', key: 'code' }, { label: 'Name', key: 'name' }, { label: 'Type', key: 'type' },
+          { label: '', render: r => (!r.exists ? h('span', { class: 'b b-ok' }, 'new') : (r.exists.name !== r.name || r.exists.type !== r.type || !r.exists.active ? h('span', { class: 'b b-warn' }, `update (was ${r.exists.type} ${r.exists.name}${r.exists.active ? '' : ', inactive'})`) : h('span', { class: 'b b-mute' }, 'same'))) }], parsed.list)) : null);
+    };
+    ta.addEventListener('input', show);
+    dialog('Import cooler models', h('div', {}, h('div', { class: 'small muted', style: 'margin-bottom:8px' }, 'Paste the list: a group line (BWC COOLERS, BFC COOLERS, PUREZZA …) followed by lines "code  name". The group decides the cooler type. Existing codes are updated, new ones created; nothing is deleted.'), ta, prev, err),
+      (close) => [h('button', { class: 'ghost', onclick: close }, 'Cancel'), h('button', { onclick: async (e) => {
+        try { const r = await run(e.currentTarget, () => APP.svc.importModels(parsed.list.map(({ code, name, type }) => ({ code, name, type })))); toast(`Models imported: ${r.created} new, ${r.updated} updated.`); close(); }
+        catch (x) { showErr(err, x); }
+      } }, 'Import')]);
+  }
   function modelDlg(r) {
     const err = errBox();
     const f = h('form', { class: 'form' }, field('Model code', h('input', { name: 'code', value: r ? r.code : '', disabled: r ? 'disabled' : null })), field('Type', sel('type', S.typeCodes(), r ? r.type : S.typeCodes()[0])),
@@ -2828,9 +3103,12 @@ async function viewAdmin(root) {
     const err = errBox();
     const permBox = h('div', { class: 'wide', style: 'display:grid;grid-template-columns:1fr 1fr;gap:6px' }, Object.entries(PERMISSIONS).map(([k, l]) => h('label', { class: 'small', style: 'display:flex;gap:6px;align-items:center' },
       h('input', { type: 'checkbox', name: `perm_${k}`, checked: r ? (r.permissions || []).includes(k) : DEFAULT_OPERATOR.includes(k), style: 'min-height:auto' }), l)));
-    const depotF = field('Depot', sel('depot', S.depotNames(true), r && r.depot ? r.depot : S.depotNames()[0]));
+    const curD = r ? (r.depots && r.depots.length ? r.depots : (r.depot ? [r.depot] : [])) : [];
+    const depotF = h('div', { class: 'wide' }, h('div', { class: 'small muted', style: 'margin-bottom:4px' }, 'Depots this account may enter requests for (one or more):'),
+      h('div', { style: 'display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:6px' }, S.depots(true).map(d => h('label', { class: 'small', style: 'display:flex;gap:6px;align-items:center' },
+        h('input', { type: 'checkbox', name: `dep_${d.name}`, checked: curD.includes(d.name), style: 'min-height:auto' }), `${d.name} (${cc(d.country)})`))));
     const syncRole = () => { permBox.classList.toggle('hidden', roleSel.value !== 'operator'); depotF.classList.toggle('hidden', roleSel.value !== 'depot'); };
-    const roleSel = sel('role', [['operator', 'Service Centre / Warehouse user'], ['depot', 'Depot – enters requests only'], ['admin', 'Administrator / Manager'], ['tv', 'TV display (read-only)']], r ? r.role : 'operator', { onchange: () => syncRole() });
+    const roleSel = sel('role', [['operator', 'Service Centre / Warehouse user'], ['depot', 'Depot – enters requests for its depot(s) only'], ['admin', 'Administrator / Manager'], ['tv', 'TV display (read-only)']], r ? r.role : 'operator', { onchange: () => syncRole() });
     const local = APP.store.kind === 'local';
     const canReset = r && local, isMail = r && !String(r.email).endsWith(`@${USER_DOMAIN}`);
     const f = h('form', { class: 'form' },
@@ -2847,7 +3125,7 @@ async function viewAdmin(root) {
       r && !local && isMail ? h('button', { class: 'ghost', onclick: async () => { try { await APP.auth.resetEmail(r.email); toast('Reset e-mail sent.'); } catch (x) { showErr(err, x); } } }, 'Send reset e-mail') : null,
       h('button', { class: 'ghost', onclick: close }, 'Cancel'), h('button', { onclick: async (e) => {
         const b = formData(f);
-        const body2 = { displayName: b.displayName, role: b.role, employeeId: b.employeeId || '', depot: b.depot || '', permissions: Object.keys(PERMISSIONS).filter(k => b[`perm_${k}`]) };
+        const body2 = { displayName: b.displayName, role: b.role, employeeId: b.employeeId || '', depots: S.depotNames(true).filter(n => b[`dep_${n}`]), permissions: Object.keys(PERMISSIONS).filter(k => b[`perm_${k}`]) };
         try {
           await run(e.currentTarget, async () => {
             if (r) {
