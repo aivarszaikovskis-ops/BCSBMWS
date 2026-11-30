@@ -1,6 +1,6 @@
 rules_version = '2';
 
-// Baltic Cooler Service Management System – Firestore security rules (v2.1.0 – depots, weekly meeting, trucks)
+// Baltic Cooler Service Management System – Firestore security rules (v2.2.0 – depots, weekly meeting, dispatch, stock upload)
 // Paste into Firebase console › Firestore Database › Rules › Publish.
 // Permissions come from the users/{uid} document that the administrator manages in the app.
 service cloud.firestore {
@@ -25,7 +25,7 @@ service cloud.firestore {
     function notTv() { return active() && me().role != 'tv'; }
     // Depot accounts only enter and see the requests of their own depot.
     function isDepot() { return active() && me().role == 'depot'; }
-    function depotOwn(d) { return isDepot() && d.depot == me().depot; }
+    function depotOwn(d) { return isDepot() && (d.depot == me().depot || d.depot in me().get('depots', [])); }
     // First start: the very first account creates config/bootstrap in the same transaction.
     function bootPath() { return /databases/$(database)/documents/config/bootstrap; }
     function bootstrapping() {
@@ -73,17 +73,17 @@ service cloud.firestore {
     // ---------------------------------------------------------------- stock positions: never negative
     match /stock/{id} {
       allow read: if active();
-      allow create, update: if canAny(['production', 'inventory', 'transfers', 'trucks'])
+      allow create, update: if canAny(['production', 'inventory', 'transfers', 'trucks', 'dispatch'])
         && request.resource.data.qty is int && request.resource.data.qty >= 0;
       allow delete: if false;
     }
 
     // ---------------------------------------------------------------- demand / request lines
     match /demand/{id} {
-      allow read: if canAny(['demand', 'production', 'management', 'tv', 'history', 'planning', 'trucks'])
+      allow read: if canAny(['demand', 'production', 'management', 'tv', 'history', 'planning', 'trucks', 'dispatch'])
         || depotOwn(resource.data);
       allow create: if isAdmin()
-        || (canAny(['demand_edit', 'planning', 'trucks'])
+        || (canAny(['demand_edit', 'planning', 'trucks', 'dispatch'])
             && request.resource.data.completed == 0
             && request.resource.data.required is int && request.resource.data.required >= 0)
         || (depotOwn(request.resource.data)
@@ -93,7 +93,7 @@ service cloud.firestore {
       // planners decide quantities (never below what is already refurbished);
       // production users may only increase "completed", up to the approved refurbished quantity;
       // depots may only change their own lines while they are not yet approved.
-      allow update: if (canAny(['demand_edit', 'planning', 'trucks'])
+      allow update: if (canAny(['demand_edit', 'planning', 'trucks', 'dispatch'])
             && request.resource.data.completed == resource.data.completed
             && request.resource.data.required is int
             && request.resource.data.required >= resource.data.completed)
@@ -108,10 +108,17 @@ service cloud.firestore {
       allow delete: if false;
     }
 
-    // ---------------------------------------------------------------- trucks (loadings)
+    // ---------------------------------------------------------------- stock uploaded before the weekly meeting (append-only snapshots)
+    match /stocksnaps/{id} {
+      allow read: if canAny(['planning', 'demand', 'dispatch', 'management']);
+      allow create: if isAdmin() || (can('planning') && request.resource.data.uid == request.auth.uid && request.resource.data.rows.size() <= 4000);
+      allow update, delete: if false;
+    }
+
+    // ---------------------------------------------------------------- trucks (no longer used since v2.2, kept read-only for history)
     match /trucks/{id} {
       allow read: if canAny(['trucks', 'planning', 'production', 'tv', 'demand']);
-      allow create, update: if can('trucks');
+      allow create, update: if isAdmin();
       allow delete: if false;
     }
 
@@ -143,7 +150,7 @@ service cloud.firestore {
     match /movements/{id} {
       allow read: if canAny(['inventory', 'history']);
       allow create: if isAdmin()
-        || (canAny(['production', 'inventory', 'transfers', 'trucks'])
+        || (canAny(['production', 'inventory', 'transfers', 'trucks', 'dispatch'])
             && request.resource.data.uid == request.auth.uid
             && request.resource.data.qty is int);
       allow update, delete: if false;
@@ -159,13 +166,13 @@ service cloud.firestore {
     // ---------------------------------------------------------------- weekly totals (KPI source)
     match /weekly/{id} {
       allow read: if active();
-      allow create, update: if canAny(['production', 'work_hours', 'demand_edit', 'planning', 'trucks']);
+      allow create, update: if canAny(['production', 'work_hours', 'demand_edit', 'planning', 'trucks', 'dispatch']);
       allow delete: if false;
     }
 
     // ---------------------------------------------------------------- weekly plans
     match /plans/{id} {
-      allow read: if canAny(['weekly_plan', 'management', 'planning', 'trucks']);
+      allow read: if canAny(['weekly_plan', 'management', 'planning', 'trucks', 'dispatch']);
       allow create, update: if isAdmin() || can('planning');
       allow delete: if false;
     }

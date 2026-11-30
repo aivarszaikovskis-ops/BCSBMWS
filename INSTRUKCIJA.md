@@ -257,22 +257,32 @@ Lietotājs ar attiecīgajām tiesībām teorētiski varētu apiet lietotni un ie
 
 **Nav pārbaudīts** pret īstu Firebase serveri. Tāpat nav pārbaudīti drošības noteikumi Firebase Rules Playground vidē, jo šajā darba vidē nebija interneta. Pirmā palaišana testa projektā to apstiprinās.
 
-## 10. Nedēļas cikls: noliktavu pieteikumi → sapulce → fūres → kraušana (v2.1)
+## 10. Nedēļas cikls: noliktavu pieteikumi → sapulce → nosūtīšana (v2.2)
 
-Šis cikls aizstāj tiešsaistes Excel failu ar pasūtījumiem un fūru plānu. Diena vienmēr ir **kraušanas diena Ādažos**, kad coolerim jau jābūt gatavam. Saremontētajiem cooleriem Service Center termiņš "jābūt gatavam līdz" ir kraušanas diena mīnus 2 darba dienas. Dienu skaitu var mainīt sadaļā Admin › KPI & cooler types.
+Šis cikls aizstāj tiešsaistes Excel failu ar pasūtījumiem. Diena vienmēr ir **kraušanas diena Ādažos**, kad coolerim jau jābūt gatavam. Saremontētajiem cooleriem Service Center termiņš "jābūt gatavam līdz" ir kraušanas diena mīnus 2 darba dienas. Dienu skaitu var mainīt sadaļā Admin › KPI & cooler types.
 
 ### 10.1. Noliktavas pieteikums (ekrāns "Depot requests")
 
-- Noliktava redz tabulu: rindās ir modeļi, kolonnās pirmdiena–piektdiena. Tajā ieraksta daudzumus, izvēlas mērķi (Stock / Tender / Installation / Technical), pievieno komentāru un nospiež **Save requests**.
-- Noliktavas konts (loma **Depot – enters requests only**) redz tikai šo ekrānu un tikai savas noliktavas rindas. To pārbauda arī Firestore noteikumi.
-- Kamēr rinda nav apstiprināta, noliktava to var mainīt. Ja ievada 0 vai atstāj tukšu, pieteikums tiek atsaukts.
-- Ja noliktavām kontus nedod, šo ekrānu var aizpildīt plānotājs, izvēloties noliktavu no saraksta.
+- Tabulā rindās ir modeļi, kolonnās pirmdiena–piektdiena. Sākumā redzami tikai šonedēļ jau pieteiktie modeļi. Citu modeli pievieno ar **+ add a model…**, vai atzīmē **Show all models**.
+- Ieraksta daudzumus, izvēlas mērķi (Stock / Tender / Installation / Technical), pievieno komentāru un nospiež **Save requests**.
+- Kamēr rinda nav apstiprināta, noliktava to var mainīt. 0 vai tukšs lauks pieteikumu atsauc.
+- **Noliktavas konts** (loma **Depot**) redz tikai šo ekrānu. Kontam var piešķirt vienu vai vairākas noliktavas (Admin › Users, ķeksīši pie noliktavām). Ja noliktavu ir vairākas, augšā ir izvēle. Citas noliktavas datus konts neredz un nevar ievadīt; to pārbauda arī Firestore noteikumi.
 
-### 10.2. Nedēļas sapulce (ekrāns "Weekly meeting")
+### 10.2. Krājumu augšupielāde pirms sapulces
 
-**Slodzes tabula** rāda, cik saremontētu coolerū jāsagatavo katrai kraušanas dienai. Tā pārvērš šo daudzumu FTE (15 BWC vai 5 BFC = 1 FTE) un salīdzina ar pieejamo FTE. Standarts ir 6 FTE dienā. Ja kādā dienā cilvēku ir mazāk vai notiek remonts, vērtību var mainīt konkrētajai dienai. Starpība sarkanā krāsā nozīmē, ka limits ir pārsniegts.
+Ekrānā **Weekly meeting** spiediet **⬆ Upload stock**:
+1. Izvēlieties krājumu atskaiti (Excel .xlsx vai CSV) un spiediet **Read**, vai ielīmējiet tabulu no Excel (ar virsrakstu rindu).
+2. Pārbaudiet kolonnas: materiāla kods, noliktava, daudzums (valsts kolonna nav obligāta). Programma tās mēģina atrast pati.
+3. Katrai noliktavai no faila norādiet valsti. Noliktavas, kuru nosaukums sakrīt ar sistēmas noliktavām vai sākas ar LV / LT / EE, tiek piešķirtas automātiski.
+4. **Save stock snapshot.** Tiek ņemtas tikai rindas, kuru kods ir coolerū sarakstā; rezerves daļas u. c. tiek izlaistas.
 
-**Rindu tabula** ir tādā pašā izkārtojumā kā Excel: modelis, zem tā noliktavas, kolonnās dienas. Krāsas:
+Sapulces tabulā pie katra modeļa redzams krājums pa valstīm (LV / LT / EE), pie noliktavas rindas – noliktavas krājums, un apakšā ir kopsavilkums "Stock in the countries". Vienmēr tiek rādīta pēdējā augšupielāde; iepriekšējās saglabājas vēsturei.
+
+### 10.3. Nedēļas sapulce (ekrāns "Weekly meeting")
+
+**Slodzes tabula** pārvērš saremontējamo daudzumu FTE (15 BWC vai 5 BFC = 1 FTE) un salīdzina ar pieejamo FTE. Standarts ir 6 FTE dienā, konkrētai dienai to var mainīt. Sarkana starpība nozīmē, ka limits ir pārsniegts.
+
+**Rindu tabula** ir tādā pašā izkārtojumā kā Excel. Krāsas:
 
 | Krāsa | Nozīme |
 |---|---|
@@ -284,24 +294,25 @@ Lietotājs ar attiecīgajām tiesībām teorētiski varētu apiet lietotni un ie
 
 "12(10)" nozīmē, ka apstiprināti 12 un nosūtīti 10.
 
-**Klikšķis uz šūnas** atver lēmuma logu. Tajā var:
-- apstiprināt saremontēto un jauno coolerū daudzumu atsevišķi (jaunie neprasa servisa darbu);
-- mainīt dienu vai ielikt rindu konkrētā fūrē;
-- mainīt prioritāti;
-- atlikt vai noraidīt rindu.
+**Vairāku rindu apstiprināšana uzreiz:** atzīmējiet ķeksīšus šūnās, pie noliktavas rindas (visas tās dienas) vai pie modeļa (visas noliktavas), vai spiediet **Select all not approved**. Tad izvēlieties **✓ Approve – refurbished**, **✓ Approve – new**, **Postpone** vai **Reject**. Apstiprinot tiek apstiprināts pieprasītais daudzums.
 
-Logā redzami arī krājumi: saremontētie, bojātie un jaunie.
+**Klikšķis uz šūnas** atver detalizētu lēmumu vienai rindai: sadalīt saremontētos un jaunos, mainīt daudzumu vai dienu, prioritāti, atlikt vai noraidīt.
 
-### 10.3. Fūres un kraušana (ekrāns "Trucks & loading")
+### 10.4. Nosūtīšana (ekrāns "Dispatch")
 
-- **Fūres plāno** atbildīgais darbinieks ar tiesību "Trucks and loading lists". Katrai fūrei norāda dienu, laiku (rīts / pusdienas / vakars), maršrutu un pārvadātāju.
-- **Apstiprinātās rindas ieliek fūrē.** Fūres kartīte rāda, cik vēl ir servisā un vai fūre ir gatava kraušanai.
-- **Fūres pārcelšana.** Ja fūri pārceļ uz citu dienu vai laiku, visas tās rindas pārceļas līdzi, un Service Center termiņi pārrēķinās automātiski.
-- **Kraušanas saraksts:** **Load list** (Excel) vai **Print**.
-- **Mark loaded…:** ieraksta, kas tiešām iekrauts. Saremontētie tiek noņemti no Ādažu krājumiem. Iztrūkumu var automātiski atgriezt nākamajā sapulcē kā jaunu pieteikumu.
+Noliktavas vadītājam (tiesība **Dispatch – mark what was sent**):
+- Izvēlas nedēļu un kraušanas dienu. Redz, kas jānosūta, sagrupēts pa noliktavām, ar saremontēto progresu un Ādažu krājumu.
+- **Picking list** (Excel) vai **Print** – saraksts noliktavai.
+- Ieraksta, cik saremontēto un jauno tiešām nosūtīts, un spiež **Confirm sent – <noliktava>** vai **Confirm all**. Saremontētie tiek noņemti no Ādažu krājumiem. Iztrūkums ("nav nosūtīts", sarkans) pēc izvēles automātiski atgriežas nākamajā sapulcē kā jauns pieteikums.
+- **Week summary:** apstiprināts / nosūtīts / nav nosūtīts / vēl jānosūta pa valstīm, noliktavām vai modeļiem, ar Excel eksportu (4 lapas).
 
-### 10.4. Iestatījumi un tiesības
+### 10.5. Modeļu saraksts
 
-- **Noliktavas, mērķi un kraušanas laiki:** sadaļā Admin › Countries, depots & lists. Sākumā ievadītas noliktavas no Excel (Riga Center, Jelgava, Kuldiga, Daugavpils, Distribution-Adazi, Tallinn, Johve, Vilnius, Kaunas, Klaipeda, Saulai). Pārbaudiet, vai valstis ir pareizas.
-- **Jaunas tiesības:** "Weekly meeting – approve and plan" un "Trucks and loading lists".
-- **Firestore noteikumi** ir papildināti (v2.1). Pēc atjaunināšanas tie jāpublicē no jauna.
+Admin › Cooler master › **⬆ Import list**: ielīmējiet sarakstu – grupas rinda (BWC COOLERS, BFC COOLERS, PUREZZA …), zem tās rindas "kods nosaukums". Grupa nosaka tipu (un FTE normu). Esošie kodi tiek atjaunināti, jauni izveidoti, nekas netiek dzēsts. Ja kods sarakstā ir divreiz, tiek ņemts pirmais. Jaunu tipu (piem., PUREZZA) vispirms pievieno Admin › KPI & cooler types ar normu "vienības uz 1 FTE".
+
+### 10.6. Iestatījumi un tiesības
+
+- **Noliktavas un mērķi:** Admin › Countries, depots & lists.
+- **Tiesības:** "Weekly meeting – approve and plan" (sapulce, krājumu augšupielāde) un "Dispatch – mark what was sent" (noliktava).
+- Fūru sadaļa no v2.2 ir izņemta.
+- **Firestore noteikumi** ir papildināti (v2.2). Pēc atjaunināšanas tie jāpublicē no jauna.
