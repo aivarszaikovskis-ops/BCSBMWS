@@ -418,12 +418,10 @@ class LocalStore {
 class FireStore {
   constructor(fb, fs, app) { this.kind = 'firebase'; this.fb = fb; this.fs = fs; this.app = app; }
   async init() {
-    const fs = this.fs;
-    try { this.db = fs.initializeFirestore(this.app, { ignoreUndefinedProperties: true, localCache: fs.persistentLocalCache({ tabManager: fs.persistentMultipleTabManager() }) }); }
-    catch (e) {
-      console.warn('Persistent cache unavailable, using memory cache', e);
-      try { this.db = fs.initializeFirestore(this.app, { ignoreUndefinedProperties: true }); } catch { this.db = fs.getFirestore(this.app); }
-    }
+    // Memory cache (no shared IndexedDB cache): every tab keeps its own live connection, so a background or
+    // frozen tab can never hold up another tab or the TV. Costs a few hundred extra reads per page load.
+    try { this.db = this.fs.initializeFirestore(this.app, { ignoreUndefinedProperties: true }); }
+    catch { this.db = this.fs.getFirestore(this.app); }
   }
   ref(p) { return this.fs.doc(this.db, p); }
   q(coll, q = {}) {
@@ -1457,7 +1455,10 @@ async function start(btn) {
     return renderSetup(`Could not connect: ${friendly(e)}. If you opened the file directly from disk and Firebase does not load, put the file on a web address (see the setup guide).`);
   }
   let boot;
-  try { boot = await APP.store.get('config/bootstrap'); } catch (e) { console.warn(e); return renderConnError(e); }
+  try {
+    boot = await Promise.race([APP.store.get('config/bootstrap'),
+      new Promise((_, rej) => setTimeout(() => rej(new Error('No answer from Firebase within 20 seconds')), 20000))]);
+  } catch (e) { console.warn(e); return renderConnError(e); }
   if (boot === null) return renderFirstStart();
   listenAuth();
 }
