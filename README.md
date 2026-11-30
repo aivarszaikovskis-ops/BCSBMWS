@@ -6,6 +6,8 @@ A web app for the Culligan Baltics refurbishment centre in Ādaži. It covers de
 - `firestore.rules` – the Firestore security rules. Paste them in Firebase console › Firestore › Rules.
 - `INSTRUKCIJA.md` – the full setup and user guide, in Latvian.
 
+**Firebase:** `index.html` is permanently connected to the Firebase project `bcs-adazi` (Firestore in eur3, free Spark plan). The config in the file is not a secret: Firebase sign-in and the security rules protect the data.
+
 **Data is not stored on GitHub.** GitHub only serves the page. All data is in your Firebase project, and people sign in with their own accounts.
 
 ## Publishing with GitHub Pages
