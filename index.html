@@ -228,6 +228,7 @@ tr.need-row.picked td { background: #e8f0ff; }
 .lang-switch.dark { border-color: rgba(255,255,255,.35); }
 .lang-switch.dark button { color: #dbe8ff; }
 .lang-switch.dark button.on { background: #fff; color: var(--indigo); }
+input:disabled, select:disabled, textarea:disabled { opacity: .55; cursor: not-allowed; }
 
 </style>
 </head>
@@ -577,6 +578,32 @@ const LV = {
   "quantity change": "daudzuma maiņa", "update": "maiņa", "sent": "nosūtīts", "movement": "kustība", "save": "saglabāšana", "production": "remonts", "status": "statuss", "cancel": "atcelšana",
   "bulk decision": "masveida lēmums", "day capacity": "dienas jauda", "decision": "lēmums", "stock upload": "krājumu augšupielāde", "assign lines": "rindu piešķiršana", "unassign lines": "rindu noņemšana", "move": "pārcelšana", "edit": "labošana",
   "1 FTE = this many refurbished units of the type. FTE used = Σ (units of type ÷ units per FTE). Types cannot be deleted because history uses them.": "1 FTE = tik saremontētu šī tipa gab. Izmantotais FTE = Σ (tipa gab. ÷ gab. uz FTE). Tipus, kurus izmanto modeļi, nevar dzēst.",
+  // request deadline / closed weeks
+  "Week {} is closed after the weekly meeting – ask the planner to make changes.": "Nedēļa {} pēc sapulces ir slēgta – izmaiņas lūdziet plānotājam.",
+  "The request deadline for {} has passed ({}) – ask the planner to add it.": "Pieteikumu termiņš nedēļai {} ir beidzies ({}) – lūdziet plānotājam to pievienot.",
+  "Invalid request deadline day.": "Nederīga pieteikumu termiņa diena.", "Request deadline time must be HH:MM.": "Pieteikumu termiņa laikam jābūt formātā HH:MM.",
+  "close week": "nedēļas slēgšana", "reopen week": "nedēļas atvēršana", "stock count": "inventarizācija",
+  "Request deadline – day of the previous week": "Pieteikumu termiņš – iepriekšējās nedēļas diena", "Request deadline – time": "Pieteikumu termiņš – laiks", "No deadline": "Bez termiņa",
+  "Monday": "pirmdiena", "Tuesday": "otrdiena", "Wednesday": "trešdiena", "Thursday": "ceturtdiena", "Friday": "piektdiena", "Saturday": "sestdiena", "Sunday": "svētdiena",
+  "This week is closed – changes only through the planner.": "Šī nedēļa ir slēgta – izmaiņas tikai caur plānotāju.", "The request deadline has passed – changes only through the planner.": "Pieteikumu termiņš ir beidzies – izmaiņas tikai caur plānotāju.",
+  "Week {} is closed after the weekly meeting ({} {}).": "Nedēļa {} pēc sapulces ir slēgta ({} {}).",
+  "The request deadline for {} has passed ({}). Depots can no longer change requests for this week.": "Pieteikumu termiņš nedēļai {} ir beidzies ({}). Noliktavas vairs nevar mainīt šīs nedēļas pieteikumus.",
+  "Requests for {} are open until {} {}.": "Pieteikumi nedēļai {0} pieņem līdz {2} ({1}).", "Requests for {} are open (no deadline set).": "Pieteikumi nedēļai {} ir atvērti (termiņš nav noteikts).",
+  "Close week {}? Depots can then no longer change their requests for this week.{}": "Slēgt nedēļu {}? Pēc tam noliktavas vairs nevarēs mainīt šīs nedēļas pieteikumus.{}",
+  " {} line(s) are still not approved – you can still decide them later.": " {} rindas vēl nav apstiprinātas – par tām varēs lemt arī vēlāk.",
+  "Close week": "Slēgt nedēļu", "Week {} reopened.": "Nedēļa {} atkal atvērta.", "Week {} closed.": "Nedēļa {} slēgta.", "Reopen week": "Atvērt nedēļu", "🔒 Close week {}": "🔒 Slēgt nedēļu {}",
+  // stock count
+  "Unknown model {}.": "Nezināms modelis {}.", "Invalid stock category {}.": "Nederīga krājuma kategorija {}.", "⬆ Stock count (Ādaži)": "⬆ Inventarizācija (Ādaži)",
+  "or paste here from Excel (with the header row): material code, quantity, category (optional) …": "vai ielīmējiet šeit no Excel (ar virsrakstu rindu): materiāla kods, daudzums, kategorija (nav obligāta) …",
+  "Category column (optional)": "Kategorijas kolonna (nav obligāta)", "Category when there is no category column": "Kategorija, ja nav kategorijas kolonnas", "Count date": "Inventarizācijas datums",
+  "Models not in the file were counted as 0 (for the counted categories)": "Modeļi, kuru nav failā, saskaitīti kā 0 (skaitītajām kategorijām)",
+  "{} counted positions · {} differences (+{} / −{}) · {} rows ignored": "{} saskaitītas pozīcijas · {} atšķirības (+{} / −{}) · {} rindas izlaistas",
+  "In system": "Sistēmā", "Counted": "Saskaitīts", "Difference": "Starpība", "No cooler models found in the file.": "Failā nav atrasti coolera modeļi.",
+  "No differences – nothing to book.": "Atšķirību nav – nav ko grāmatot.", "Stock count": "Inventarizācija", "Book adjustments": "Grāmatot korekcijas", "Book differences": "Grāmatot atšķirības",
+  "Book {} stock count adjustment(s) dated {}? This changes the Ādaži stock.": "Grāmatot {} inventarizācijas korekcijas ar datumu {}? Tas maina Ādažu krājumu.",
+  "Stock count booked: {} positions (+{} / −{}), reference {}.": "Inventarizācija grāmatota: {} pozīcijas (+{} / −{}), atsauce {}.", "Stock count – Ādaži warehouse": "Inventarizācija – Ādažu noliktava",
+  "Upload the physical count (Excel .xlsx or CSV) or paste it. Counted quantities are compared with the system total per model and category (all countries together). A surplus is booked to Unallocated; a shortage is taken from Unallocated first, then from the countries. Each difference is a \"Stock count adjustment\" movement.": "Augšupielādējiet faktisko saskaitījumu (Excel .xlsx vai CSV) vai ielīmējiet to. Saskaitītais tiek salīdzināts ar sistēmas kopsummu pa modeļiem un kategorijām (visas valstis kopā). Pārpalikums tiek grāmatots uz Nepiešķirto; iztrūkums vispirms tiek ņemts no Nepiešķirtā, tad no valstīm. Katra atšķirība ir kustība \"Inventarizācijas korekcija\".",
+  "comment": "komentārs",
 };
 
 /* ==========================================================================================
@@ -592,7 +619,7 @@ const LV = {
 // ------------------------------------------------------------------------------------------
 const FIREBASE_CONFIG = { apiKey: "AIzaSyAZvMdud9u3Z_KfjQy20JeXZhUYwKAzHQQ", authDomain: "bcs-adazi.firebaseapp.com", projectId: "bcs-adazi", storageBucket: "bcs-adazi.firebasestorage.app", messagingSenderId: "439801242168", appId: "1:439801242168:web:9ae4bebd9ae106fb263ccd" };
 const FIREBASE_SDK = '10.12.2';
-const APP_VERSION = '2.3.0';
+const APP_VERSION = '2.4.0';
 const USER_DOMAIN = 'bcs.local'; // usernames without "@" become username@bcs.local in Firebase Auth
 
 // ------------------------------------------------------------------------------------------ constants
@@ -640,7 +667,7 @@ const DEFAULT_SETTINGS = {
   countries: [{ name: 'Latvia', active: true }, { name: 'Lithuania', active: true }, { name: 'Estonia', active: true }],
   activities: ['Refurbishment', 'Warehouse / Picking', 'Loading / Distribution', 'Cleaning / Workshop', 'Training', 'Technical / Repairs', 'Administration', 'Other'],
   // planning & loading
-  prepDays: 2, dayFte: 6, trackNewStock: false,
+  prepDays: 2, dayFte: 6, trackNewStock: false, cutoffDow: 4, cutoffTime: '12:00',
   slots: ['Morning', 'Midday', 'Evening'],
   purposes: ['Stock', 'Tender', 'Installation', 'Technical'],
   depots: [
@@ -1178,6 +1205,13 @@ const S = {
   models(all = true) { return C.models.filter(m => all || m.active).sort((a, b) => S.typeCodes().indexOf(a.type) - S.typeCodes().indexOf(b.type) || a.name.localeCompare(b.name)); },
   depots(all = true) { return S.settings().depots.filter(d => all || d.active); },
   depotNames(all = false) { return S.depots(all).map(d => d.name); },
+  // Requests for a week close on a weekday of the PREVIOUS week (default Thursday 12:00); 0 = no deadline.
+  requestCutoff(ws) { const st = S.settings(), d = Number(st.cutoffDow || 0); if (!(d >= 1 && d <= 7)) return null; return `${addDays(weekStartOf(ws), -7 + d - 1)}T${st.cutoffTime || '12:00'}:00`; },
+  weekState(ws, plan) {
+    const cutoff = S.requestCutoff(ws), now = nowTs();
+    const closed = !!(plan && plan.closed), passed = !!cutoff && now >= cutoff;
+    return { week: isoLabel(ws), cutoff, passed, closed, closedBy: plan && plan.closedBy, closedAt: plan && plan.closedAt, depotOpen: !closed && !passed };
+  },
   material(code) { const m = S.model(code); return (m && m.base) || code; },
   myDepots() { const me = (typeof APP !== 'undefined' && APP.me) || {}; return me.role === 'depot' ? (me.depots && me.depots.length ? me.depots : (me.depot ? [me.depot] : [])) : S.depotNames(); },
   depotCountry(name) { const d = S.settings().depots.find(x => x.name === name); return d ? d.country : ''; },
@@ -1331,8 +1365,14 @@ function createServices(store, session) {
       if (!isValidDate(e.date)) throw bad('Invalid date.');
       if (!e.id) { const m = S.model(e.modelCode); if (!m || !m.active) throw bad('Select an active cooler model.'); }
     }
+    const isDepotUser = (typeof APP !== 'undefined' && APP.me && APP.me.role === 'depot');
     return tx(async t => {
       const at = ctx.at || nowTs(); const saved = [];
+      for (const wk of [...new Set(list.map(e => weekStartOf(e.date)))]) {
+        const plan = await t.get(`plans/${isoLabel(wk)}`), ws = S.weekState(wk, plan);
+        if (ws.closed && isDepotUser) throw conflict(`Week ${ws.week} is closed after the weekly meeting – ask the planner to make changes.`, 'WEEK_CLOSED');
+        if (ws.passed && isDepotUser) throw conflict(`The request deadline for ${ws.week} has passed (${dmyt(ws.cutoff)}) – ask the planner to add it.`, 'CUTOFF');
+      }
       for (const e of list) {
         const qty = Number(e.qty);
         if (e.id) {
@@ -1529,6 +1569,46 @@ function createServices(store, session) {
       }
       if (tr) { tr.status = 'Loaded'; tr.loadedAt = at; tr.log = [...(tr.log || []), { at, by: ctx.user, what: 'loaded' }]; t.set(`trucks/${no}`, tr); }
       audit(t, ctx, 'Dispatch', 'sent', no || 'dispatch', { lines: entries.map(e => `${e.id}:${e.sentRef}+${e.sentNew}`) });
+    });
+  }
+  // Physical stock count in Ādaži: counted total per model × category (all allocations together).
+  // A surplus is booked to Unallocated; a shortage is taken from Unallocated first, then from the countries (largest first).
+  async function stockCount(rows, meta, o) {
+    const ctx = ctxOf(o);
+    if (!rows.length) throw bad('No stock rows to save.');
+    for (const r of rows) {
+      if (!S.model(r.model)) throw bad(`Unknown model ${r.model}.`);
+      if (!MOV_CATEGORIES.includes(r.cat)) throw bad(`Invalid stock category ${r.cat}.`);
+      nInt(r.qty, `${r.model} ${r.cat}`, 0, 100000);
+    }
+    const date = meta.date || today(), ref = `INV-${date.replace(/-/g, '')}`;
+    let changed = 0, plus = 0, minus = 0;
+    for (let i = 0; i < rows.length; i += 25) {
+      const chunk = rows.slice(i, i + 25);
+      await tx(async t => {
+        for (const r of chunk) {
+          const allocs = S.stockAllocations();
+          const cur = []; for (const a of allocs) cur.push({ a, q: await stockRead(t, r.model, a, r.cat) });
+          const sys = cur.reduce((x, c) => x + c.q, 0); let diff = r.qty - sys;
+          if (!diff) continue; changed++;
+          const base = { model: r.model, cat: r.cat, movType: 'Stock count adjustment', docRef: ref, source: 'stock count', date, comment: `count ${r.qty}, system ${sys}` };
+          if (diff > 0) { plus += diff; await stockMove(t, ctx, { ...base, alloc: UNALLOC, qty: diff }); continue; }
+          minus -= diff;
+          const order = [...cur.filter(c => c.a === UNALLOC), ...cur.filter(c => c.a !== UNALLOC).sort((x, y) => y.q - x.q)];
+          for (const c of order) { if (!diff) break; const take = Math.min(c.q, -diff); if (take > 0) { await stockMove(t, ctx, { ...base, alloc: c.a, qty: -take }); diff += take; } }
+        }
+        audit(t, ctx, 'Inventory', 'stock count', ref, { rows: chunk.length, source: meta.source || '' });
+      });
+    }
+    return { changed, plus, minus, ref };
+  }
+  async function setWeekClosed(week, closed, o) {
+    const ctx = ctxOf(o);
+    if (!/^\d{4}-W\d{2}$/.test(week)) throw bad('Invalid ISO week.');
+    return tx(async t => {
+      const at = ctx.at || nowTs(), prev = (await t.get(`plans/${week}`)) || { week };
+      t.set(`plans/${week}`, { ...prev, week, closed: !!closed, closedBy: closed ? ctx.user : '', closedAt: closed ? at : '', updatedBy: ctx.user, updatedAt: at });
+      audit(t, ctx, 'Weekly meeting', closed ? 'close week' : 'reopen week', week, {});
     });
   }
   async function saveDayFte(date, fte, o) {
@@ -1819,6 +1899,8 @@ function createServices(store, session) {
           if (new Set(list.map(a => a.toLowerCase())).size !== list.length) throw bad('Values must be unique.');
           if (k === 'slots') for (const x of old.slots) if (!list.includes(x)) throw bad(`Loading time "${x}" cannot be removed – trucks may use it.`);
           s[k] = list;
+        } else if (k === 'cutoffDow') { const n = Number(v); if (!(n >= 0 && n <= 7 && Number.isInteger(n))) throw bad('Invalid request deadline day.'); s.cutoffDow = n;
+        } else if (k === 'cutoffTime') { if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(String(v))) throw bad('Request deadline time must be HH:MM.'); s.cutoffTime = String(v);
         } else if (k === 'trackNewStock') { s.trackNewStock = !!v;
         } else if (k === 'activities') {
           const list = v.map(a => String(a).trim()).filter(Boolean);
@@ -1919,7 +2001,7 @@ function createServices(store, session) {
     });
   }
 
-  return { decideMany, saveStockSnapshot, importModels, saveRequests, decideLine, saveTruck, cancelTruck, assignLines, loadLines, saveDayFte, createDemand, changeDemandQty, updateDemand, registerProduction, createHours, updateHours, createMovement, createTransfer, setTransferStatus,
+  return { stockCount, setWeekClosed, decideMany, saveStockSnapshot, importModels, saveRequests, decideLine, saveTruck, cancelTruck, assignLines, loadLines, saveDayFte, createDemand, changeDemandQty, updateDemand, registerProduction, createHours, updateHours, createMovement, createTransfer, setTransferStatus,
     savePlan, saveEmployee, saveModel, saveSettings, saveUser, setOwnFlags, setLevelRate, addLevel, setEmployeeLevel, setBonusApproval, bootstrapDatabase };
 }
 
@@ -2547,6 +2629,15 @@ const legend = () => h('div', { class: 'legend-row' },
   h('span', {}, h('i', { style: 'background:#ffe680' }), 'Not approved'), h('span', {}, h('i', { style: 'background:#a9e5a0' }), 'Approved'),
   h('span', {}, h('i', { style: 'background:#2e9e4f' }), 'All sent'), h('span', {}, h('i', { style: 'background:#f04b4b' }), 'Not sent'),
   h('span', {}, h('i', { style: 'background:#eef0f4' }), 'Postponed / rejected'), h('span', {}, '12(10) = 12 approved, 10 sent'));
+// Deadline / closed state of a week, shown on the request and meeting screens.
+function weekBanner(w, actions) {
+  const cls = w.closed ? 'err' : (w.passed ? 'warn' : 'ok');
+  const text = w.closed ? `Week ${w.week} is closed after the weekly meeting (${w.closedBy || ''} ${dmyt(w.closedAt)}).`
+    : w.passed ? `The request deadline for ${w.week} has passed (${dmyt(w.cutoff)}). Depots can no longer change requests for this week.`
+      : w.cutoff ? `Requests for ${w.week} are open until ${T(['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'][parseDate(w.cutoff.slice(0, 10)).getDay()])} ${dmyt(w.cutoff)}.`
+        : `Requests for ${w.week} are open (no deadline set).`;
+  return h('div', { class: `msg ${cls} rowflex`, style: 'margin-bottom:14px' }, h('span', {}, text), h('span', { class: 'spacer' }), actions || null);
+}
 const valOf = (r) => (['Approved', 'Loaded'].includes(r.status) ? r.approvedTotal : r.status === 'Requested' ? r.requestedQty : 0);
 
 // ---------------------------------------------------------------- stock snapshot helpers
@@ -2633,18 +2724,22 @@ function stockUploadDlg() {
 async function viewRequests(root) {
   const mine = S.myDepots(); const fixed = APP.me.role === 'depot' && mine.length === 1 ? mine[0] : '';
   const st = { ws: addDays(weekStartOf(today()), 7), depot: mine[0] || '', key: '', extra: new Set(), all: false };
-  let lines = [];
+  // depots start at the first week that is still open for requests
+  if (APP.me.role === 'depot') for (let i = 0; i < 3 && S.weekState(st.ws, null).passed; i++) st.ws = addDays(st.ws, 7);
+  let lines = [], plan = null;
   const body = h('div'), head = h('div', { class: 'card filters' });
   const drawHead = () => fill(head, weekPicker(st, load),
     fixed ? h('div', {}, 'Depot: ', h('b', {}, fixed)) : field('Depot', sel('depot', mine, st.depot, { onchange: e => { st.depot = e.target.value; st.extra.clear(); load(); } })),
     h('span', { class: 'spacer' }), legend());
   async function sub() {
     const key = `${st.depot}|${isoLabel(st.ws)}`; if (key === st.key) return; st.key = key; stopView();
-    await viewListen({ coll: 'demand', q: { where: [['depot', '==', st.depot], ['week', '==', isoLabel(st.ws)]] } }, v => { lines = v.map(d => enrichDemand(d)); });
+    await Promise.all([viewListen({ coll: 'demand', q: { where: [['depot', '==', st.depot], ['week', '==', isoLabel(st.ws)]] } }, v => { lines = v.map(d => enrichDemand(d)); }),
+      viewListen({ coll: 'plans', q: { where: [['week', '==', isoLabel(st.ws)]] } }, v => { plan = v[0] || null; })]);
   }
   async function load() {
     drawHead(); if (!st.depot) { fill(body, h('div', { class: 'empty' }, 'No depot is assigned to this account – ask the administrator.')); return; }
     await sub();
+    const wst = S.weekState(st.ws, plan), locked = APP.me.role === 'depot' && !wst.depotOpen;
     if (document.activeElement && document.activeElement.classList.contains('qty') && body.contains(document.activeElement)) return;
     const days = weekDays(st.ws);
     const used = new Set(lines.filter(l => l.status !== 'Withdrawn').map(l => l.modelCode));
@@ -2657,7 +2752,7 @@ async function viewRequests(root) {
         const here = lines.filter(l => l.modelCode === m.code && l.date === d && l.status !== 'Withdrawn');
         const open = here.find(l => l.status === 'Requested');
         const decided = here.filter(l => l.status !== 'Requested');
-        const inp = h('input', { class: 'qty', type: 'number', min: 0, max: 999, step: 1, value: open ? open.requestedQty : '', placeholder: '–', 'aria-label': `${m.name} ${d}` });
+        const inp = h('input', { class: 'qty', type: 'number', min: 0, max: 999, step: 1, value: open ? open.requestedQty : '', placeholder: '–', 'aria-label': `${m.name} ${d}`, disabled: locked ? 'disabled' : null });
         inputs.push({ inp, model: m.code, date: d, id: open ? open._id : null, orig: open ? open.requestedQty : 0, purpose, comment });
         return h('td', { class: decided.length && !open ? `cell ${cellClass(decided)}` : '' }, decided.length ? h('div', { class: 'small', title: decided.map(x => `${x.no}: ${T(x.view)}`).join('\n') }, decided.map(x => x.cell).join('+')) : null, inp);
       });
@@ -2672,7 +2767,8 @@ async function viewRequests(root) {
       try { const r = await run(e.currentTarget, () => APP.svc.saveRequests(st.depot, entries)); toast(`${r.length} request line(s) saved.`); err.classList.add('hidden'); }
       catch (x) { showErr(err, x); }
     } }, 'Save requests');
-    fill(body,
+    if (locked) rows.forEach(tr => tr.querySelectorAll('select,input').forEach(x => { x.disabled = true; }));
+    fill(body, weekBanner(wst),
       h('div', { class: 'card' }, h('div', { class: 'small muted', style: 'margin-bottom:10px' },
         `Enter how many coolers ${st.depot} needs on each loading day. The day is the loading day in Ādaži – refurbished coolers are prepared ${S.settings().prepDays} working days before. Coloured cells are already decided in the weekly meeting.`),
       h('div', { class: 'rowflex', style: 'margin-bottom:10px' }, add, h('label', { class: 'small', style: 'display:flex;gap:6px;align-items:center' },
@@ -2680,7 +2776,7 @@ async function viewRequests(root) {
       models.length ? h('div', { class: 'tbl-wrap grid-x' }, h('table', {},
         h('thead', {}, h('tr', {}, h('th', {}, 'Cooler model'), ...days.map((d, i) => h('th', { class: 'num' }, `${T(DOW[i])} ${dm(d)}`)), h('th', {}, 'Purpose'), h('th', {}, 'Comment'))),
         h('tbody', {}, rows))) : h('div', { class: 'empty' }, 'Choose a model above to start a request.'),
-      err, h('div', { class: 'rowflex', style: 'margin-top:12px' }, save, h('span', { class: 'small muted' }, 'Empty or 0 withdraws a request that is not yet approved.'))),
+      err, h('div', { class: 'rowflex', style: 'margin-top:12px' }, locked ? null : save, h('span', { class: 'small muted' }, locked ? (wst.closed ? 'This week is closed – changes only through the planner.' : 'The request deadline has passed – changes only through the planner.') : 'Empty or 0 withdraws a request that is not yet approved.'))),
       h('div', { class: 'card' }, h('h2', {}, `This week's lines – ${st.depot}`), table([{ label: 'Line', key: 'no' }, { label: 'Load day', render: r => dmy(r.date) },
         { label: 'Model', key: 'modelName' }, { label: 'Purpose', key: 'purpose' }, { label: 'Requested', key: 'requestedQty', num: 1 },
         { label: 'Approved', render: r => (['Approved', 'Loaded'].includes(r.status) ? `${r.approvedTotal}${r.approvedNew ? ` (${r.approvedNew} new)` : ''}` : '–'), num: 1 },
@@ -2796,7 +2892,16 @@ async function viewPlanning(root) {
         return o;
       });
     })(), { empty: 'The uploaded stock has no cooler models.' })) : null;
-    fill(body, h('div', { class: 'card' }, h('h2', {}, 'Capacity'), capTable,
+    const wk = isoLabel(st.ws), wst = S.weekState(st.ws, plans.get(wk));
+    const lockBtn = can('planning') ? h('button', { class: `sm ${wst.closed ? 'ghost' : 'dark'}`, onclick: async (e) => {
+      const btn = e.currentTarget;
+      if (!wst.closed) {
+        const und = lines.filter(r => r.status === 'Requested').length;
+        if (!await confirmBox('Weekly meeting', `Close week ${wk}? Depots can then no longer change their requests for this week.${und ? ` ${und} line(s) are still not approved – you can still decide them later.` : ''}`, 'Close week')) return;
+      }
+      try { await run(btn, () => APP.svc.setWeekClosed(wk, !wst.closed)); toast(wst.closed ? `Week ${wk} reopened.` : `Week ${wk} closed.`); } catch (x) { toast(friendly(x), 'err', 7000); }
+    } }, wst.closed ? 'Reopen week' : `🔒 Close week ${wk}`) : null;
+    fill(body, weekBanner(wst, lockBtn), h('div', { class: 'card' }, h('h2', {}, 'Capacity'), capTable,
       h('div', { class: 'small muted', style: 'margin-top:8px' }, `Default ${S.settings().dayFte} FTE per day (Admin › KPI settings); change a day above when people are absent or the workshop is reduced. Refurbished coolers must be ready ${S.settings().prepDays} working days before loading.`)),
     h('div', { class: 'card' }, h('div', { class: 'rowflex', style: 'margin-bottom:8px' }, h('h2', { style: 'margin:0' }, `Lines ${isoLabel(st.ws)}`), notApproved.length ? h('span', { class: 'b b-warn' }, `${notApproved.length} not approved`) : null,
       h('span', { class: 'small muted' }, snap ? `Stock uploaded ${dmyt(snap.uploadedAt)}` : 'No stock uploaded yet – use “Upload stock”'), h('span', { class: 'spacer' }), legend()),
@@ -3245,6 +3350,65 @@ async function viewHours(root) {
 }
 
 // ================================================================ 5 INVENTORY
+// Upload a physical stock count of the Ādaži warehouse and book the differences.
+function stockCountDlg() {
+  const err = errBox(), area = h('div');
+  const file = h('input', { type: 'file', accept: '.xlsx,.csv,.txt' });
+  const paste = h('textarea', { rows: 6, style: 'width:100%', placeholder: 'or paste here from Excel (with the header row): material code, quantity, category (optional) …' });
+  const catOf = (v) => { const x = String(v || '').toLowerCase();
+    if (/fault|boj|defe|broken|repair|brāķ|brak/.test(x)) return 'Faulty'; if (/refurb|saremont|atjaun|ready|gatav/.test(x)) return 'Refurbished';
+    if (/reserv|rezerv/.test(x)) return 'Reserved'; if (/new|jaun|avail|pieejam|free/.test(x)) return 'Available'; return ''; };
+  let rows = [];
+  async function read() {
+    try { rows = file.files[0] ? await readTableFile(file.files[0]) : readDelimited(paste.value); if (rows.length < 2) throw bad('No rows found.'); err.classList.add('hidden'); mapping(); }
+    catch (e) { showErr(err, e); }
+  }
+  function mapping() {
+    let hr = 0; for (let i = 0; i < Math.min(10, rows.length); i++) if (rows[i].filter(x => typeof x === 'string' && x).length >= 2) { hr = i; break; }
+    const head = rows[hr].map((x, i) => String(x || `Column ${i + 1}`)), opt = [['', '—'], ...head.map((x, i) => [String(i), x])];
+    const guess = (re) => { const i = head.findIndex(x => re.test(x)); return i < 0 ? '' : String(i); };
+    const sm = sel('m', opt, guess(/material|code|item|artik|kods|sku/i)), sq = sel('q', opt, guess(/qty|quant|count|daudz|skaits|stock|atlik/i)), sc = sel('c', opt, guess(/categ|status|state|kategor|stāvok|condition/i));
+    const fixed = sel('fc', MOV_CATEGORIES.map(c => [c, c]), 'Faulty'), date = h('input', { type: 'date', value: today() });
+    const zero = h('input', { type: 'checkbox', style: 'min-height:auto' });
+    const prev = h('div'); let plan = [];
+    const data = () => rows.slice(hr + 1).filter(r => r.some(x => x !== ''));
+    function refresh() {
+      if (sm.value === '' || sq.value === '') { fill(prev, h('div', { class: 'small muted' }, 'Choose the material and quantity columns.')); return; }
+      const mi = Number(sm.value), qi = Number(sq.value), ci = sc.value === '' ? -1 : Number(sc.value);
+      const agg = new Map(); let skipped = 0;
+      for (const r of data()) {
+        const m = String(r[mi]).trim(), md = S.model(m); if (!md) { skipped++; continue; }
+        const cat = ci >= 0 ? catOf(r[ci]) : fixed.value; if (!cat) { skipped++; continue; }
+        const q = Number(String(r[qi]).replace(/\s/g, '').replace(',', '.')); if (!Number.isFinite(q)) { skipped++; continue; }
+        agg.set(`${m}|${cat}`, (agg.get(`${m}|${cat}`) || 0) + q);
+      }
+      if (zero.checked) { const cats = new Set([...agg.keys()].map(k => k.split('|')[1])); for (const md of S.models()) for (const c of cats) if (!agg.has(`${md.code}|${c}`)) agg.set(`${md.code}|${c}`, 0); }
+      const sysOf = (m, c) => S.stockAllocations().reduce((a, x) => a + S.stockOf(m, x, c), 0);
+      plan = [...agg].map(([k, q]) => { const [m, c] = k.split('|'); const sys = sysOf(m, c); return { model: m, name: (S.model(m) || {}).name || m, cat: c, qty: Math.round(q), sys, diff: Math.round(q) - sys }; })
+        .sort((a, b) => Math.abs(b.diff) - Math.abs(a.diff) || a.name.localeCompare(b.name));
+      const ch = plan.filter(p => p.diff);
+      fill(prev, h('div', { class: 'small', style: 'margin:8px 0' }, `${plan.length} counted positions · ${ch.length} differences (+${ch.filter(p => p.diff > 0).reduce((a, p) => a + p.diff, 0)} / −${ch.filter(p => p.diff < 0).reduce((a, p) => a - p.diff, 0)}) · ${skipped} rows ignored`),
+        table([{ label: 'Cooler model', render: r => h('div', {}, r.name, h('div', { class: 'small muted' }, r.model)) }, { label: 'Category', render: r => T(r.cat) }, { label: 'In system', key: 'sys', num: 1 },
+          { label: 'Counted', key: 'qty', num: 1 }, { label: 'Difference', num: 1, render: r => h('b', { style: r.diff ? `color:var(--${r.diff > 0 ? 'green' : 'red'})` : 'color:var(--muted)' }, r.diff > 0 ? `+${r.diff}` : r.diff) }], plan, { empty: 'No cooler models found in the file.' }));
+    }
+    [sm, sq, sc, fixed, zero].forEach(x => x.addEventListener('change', refresh));
+    fill(area, h('div', { class: 'form', style: 'margin-top:12px' }, field('Material code column', sm), field('Quantity column', sq), field('Category column (optional)', sc),
+      field('Category when there is no category column', fixed), field('Count date', date),
+      h('label', { class: 'f wide', style: 'flex-direction:row;gap:8px;align-items:center' }, zero, 'Models not in the file were counted as 0 (for the counted categories)')), prev,
+    h('div', { class: 'rowflex', style: 'margin-top:12px' }, h('button', { onclick: async (e) => {
+      const btn = e.currentTarget, ch = plan.filter(p => p.diff);
+      if (!ch.length) return toast('No differences – nothing to book.', 'warn');
+      if (!await confirmBox('Stock count', `Book ${ch.length} stock count adjustment(s) dated ${dmy(date.value)}? This changes the Ādaži stock.`, 'Book adjustments')) return;
+      try { const r = await run(btn, () => APP.svc.stockCount(ch.map(p => ({ model: p.model, cat: p.cat, qty: p.qty })), { date: date.value, source: file.files[0] ? file.files[0].name : 'pasted' }));
+        toast(`Stock count booked: ${r.changed} positions (+${r.plus} / −${r.minus}), reference ${r.ref}.`); btn.closest('dialog') && btn.closest('dialog').close(); }
+      catch (x) { showErr(err, x); }
+    } }, 'Book differences')));
+    refresh();
+  }
+  dialog('Stock count – Ādaži warehouse', h('div', {}, h('div', { class: 'small muted', style: 'margin-bottom:8px' },
+    'Upload the physical count (Excel .xlsx or CSV) or paste it. Counted quantities are compared with the system total per model and category (all countries together). A surplus is booked to Unallocated; a shortage is taken from Unallocated first, then from the countries. Each difference is a "Stock count adjustment" movement.'),
+  h('div', { class: 'rowflex' }, file, h('button', { class: 'ghost', onclick: read }, 'Read')), h('div', { style: 'margin-top:8px' }, paste), err, area), (close) => [h('button', { class: 'ghost', onclick: close }, 'Close')]);
+}
 async function viewInventory(root) {
   const body = h('div'), movBox = h('div');
   const st = { model: 'All', alloc: 'All', from: addDays(today(), -30), to: today() };
@@ -3262,7 +3426,8 @@ async function viewInventory(root) {
       h('div', { class: 'grid g2' },
         h('div', { class: 'card' }, h('h2', {}, 'By country allocation'), table([{ label: 'Allocation', render: r => h('b', {}, r.alloc) }, ...cats.map(c => ({ label: c, key: c, num: 1 })), { label: 'Total', render: r => h('b', {}, r.Total), num: 1 }], byAlloc)),
         h('div', { class: 'card' }, h('h2', {}, 'By cooler model'), table([{ label: 'Model', render: r => h('div', {}, h('b', {}, r.name), h('div', { class: 'small muted' }, `${r.code} · ${r.type}`)) }, ...cats.map(c => ({ label: c, key: c, num: 1 })), { label: 'Total', key: 'Total', num: 1 }], byModel))),
-      h('div', { class: 'card' }, h('div', { class: 'rowflex', style: 'margin-bottom:8px' }, h('h2', { style: 'margin:0' }, 'Stock matrix – model × allocation'), h('span', { class: 'spacer' }), exportBtn(() => REPORTS.inventory())),
+      h('div', { class: 'card' }, h('div', { class: 'rowflex', style: 'margin-bottom:8px' }, h('h2', { style: 'margin:0' }, 'Stock matrix – model × allocation'), h('span', { class: 'spacer' }),
+          can('inventory') ? h('button', { class: 'ghost', onclick: () => stockCountDlg() }, '⬆ Stock count (Ādaži)') : null, exportBtn(() => REPORTS.inventory())),
         table([{ label: 'Model', render: r => h('div', {}, h('b', {}, r.modelName), h('div', { class: 'small muted' }, r.modelCode)) }, { label: 'Allocation', key: 'alloc' },
           ...cats.map(c => ({ label: c, render: r => (c === 'Faulty' ? h('b', {}, r[c]) : r[c]), num: 1 })), { label: 'Total', key: 'Total', num: 1 }], m.filter(r => r.Total !== 0 || (r.active && S.allocations().includes(r.alloc))))));
     const shown = mov.filter(r => (st.model === 'All' || r.model === st.model) && (st.alloc === 'All' || r.alloc === st.alloc));
@@ -3444,6 +3609,8 @@ async function viewAdmin(root) {
         field('Standard working day (h)', h('input', { type: 'number', name: 'stdDay', value: s.stdDay, step: 0.5 })),
         field('Preparation time before loading (working days)', h('input', { type: 'number', name: 'prepDays', value: s.prepDays, step: 1, min: 0 })),
         field('Refurbishment FTE per working day (standard)', h('input', { type: 'number', name: 'dayFte', value: s.dayFte, step: 0.5, min: 0 })),
+        field('Request deadline – day of the previous week', sel('cutoffDow', [['0', 'No deadline'], ['1', 'Monday'], ['2', 'Tuesday'], ['3', 'Wednesday'], ['4', 'Thursday'], ['5', 'Friday'], ['6', 'Saturday'], ['7', 'Sunday']], String(s.cutoffDow ?? 0))),
+        field('Request deadline – time', h('input', { type: 'time', name: 'cutoffTime', value: s.cutoffTime || '12:00' })),
         h('label', { class: 'f wide', style: 'flex-direction:row;gap:8px;align-items:center' }, h('input', { type: 'checkbox', name: 'trackNewStock', checked: !!s.trackNewStock, style: 'min-height:auto' }),
           'Book new coolers out of "Available" stock when coolers are confirmed as sent in Dispatch (only if new-cooler stock is kept in this system)'),
         h('div', { class: 'wide' }, err), h('div', {}, h('button', {}, 'Save settings')));
