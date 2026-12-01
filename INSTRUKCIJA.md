@@ -323,3 +323,9 @@ Admin › Cooler master › **⬆ Import list**: ielīmējiet sarakstu – grupa
 - **Tiesības:** "Weekly meeting – approve and plan" (sapulce, krājumu augšupielāde) un "Dispatch – mark what was sent" (noliktava).
 - Fūru sadaļa no v2.2 ir izņemta.
 - **Firestore noteikumi** ir papildināti (v2.2). Pēc atjaunināšanas tie jāpublicē no jauna.
+
+## 11. Valoda (LV / EN)
+
+Lietotni var lietot latviski vai angliski. Pārslēdzējs **EN | LV** ir pieteikšanās ekrānā (apakšā zilajā daļā) un kreisajā izvēlnē zem lietotāja vārda. Izvēle tiek atcerēta šajā pārlūkā; katrs dators / lietotājs var izvēlēties savu valodu (piem., Lietuvas un Igaunijas noliktavas – angļu, Ādaži – latviešu). Ja valoda nav izvēlēta, tiek ņemta pārlūka valoda (latviešu pārlūkam – LV, citiem – EN).
+
+Tulkoti tiek visi ekrāni, paziņojumi, kļūdu ziņojumi un Excel eksporti (virsraksti, kolonnas, statusi). Datubāzē dati glabājas vienādi abām valodām, tāpēc valodas maiņa neietekmē datus. Modeļu, noliktavu un darbinieku nosaukumi netiek tulkoti.
