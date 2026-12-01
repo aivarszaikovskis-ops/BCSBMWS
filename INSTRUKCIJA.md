@@ -298,6 +298,13 @@ Sapulces tabulā pie katra modeļa redzams krājums pa valstīm (LV / LT / EE), 
 
 **Klikšķis uz šūnas** atver detalizētu lēmumu vienai rindai: sadalīt saremontētos un jaunos, mainīt daudzumu vai dienu, prioritāti, atlikt vai noraidīt.
 
+### 10.3a. Vajadzība pa modeļiem un valstīm
+
+Katram modelim vienā rindā redzams, cik vēl jāsaremontē Latvijai, Lietuvai un Igaunijai, un līdz kuram datumam ("by" ir agrākais datums "jābūt gatavam līdz" šai valstij; sarkans nozīmē, ka termiņš jau pagājis). Tur redzams arī kopējais skaits un bojātie cooleri Ādažos.
+- **Service Centre TV** pēc noklusējuma rāda šo skatu. Apakšā ir saite "Show individual lines", ar kuru var pārslēgt uz rindu sarakstu un atpakaļ.
+- **Service Center** ekrāna augšā ir tabula "Need by model and country". Uzklikšķinot uz modeļa, rindu sarakstā zemāk paliek tikai šī modeļa rindas.
+- **Weekly meeting:** laukā "Rows under each model" var izvēlēties "Countries (LV / LT / EE)". Tad zem katra modeļa ir valstu rindas, nevis noliktavas; ķeksīši un apstiprināšana darbojas tāpat. Ekrāna apakšā ir tabula ar visu vēl nesaremontēto pa modeļiem un valstīm.
+
 ### 10.4. Nosūtīšana (ekrāns "Dispatch")
 
 Noliktavas vadītājam (tiesība **Dispatch – mark what was sent**):

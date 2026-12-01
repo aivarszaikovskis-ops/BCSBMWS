@@ -139,7 +139,7 @@ body.tv { background: #fff; }
 .tv-head { background: var(--indigo); color: #fff; padding: 1.2vw 2vw; display: flex; align-items: center; gap: 2vw; }
 .tv-head img { height: 2.6vw; min-height: 28px; }
 .tv-head h1 { color: #fff; font-size: clamp(20px, 1.9vw, 48px); font-weight: 700; white-space: nowrap; }
-.tv-stats { margin-left: auto; display: flex; gap: 1.8vw; color: var(--mint); font-weight: 700; font-size: clamp(12px, 1vw, 26px); }
+.tv-stats { margin-left: auto; display: flex; gap: 1.4vw; color: var(--mint); font-weight: 700; font-size: clamp(12px, 1vw, 26px); }
 .tv-stats span { white-space: nowrap; }
 .tv-stats span b { color: #fff; font-size: 1.4em; margin-left: .3em; }
 .tv-cols, .tv-row { display: grid; grid-template-columns: 11% 11% 1fr 9% 10% 17%; align-items: center; column-gap: 1.2vw; padding: 0 2vw; }
@@ -209,6 +209,18 @@ input.dirty { border-color: var(--amber); background: var(--amber-bg); }
 .truck-card:hover { border-color: var(--azure); } .truck-card b { font-size: 13px; } .truck-card.Loaded { border-left-color: #0a6b4f; opacity: .8; } .truck-card.Cancelled { border-left-color: var(--muted); opacity: .55; text-decoration: line-through; }
 @media print { .side, .topbar, .no-print, .filters, button { display: none !important; } .main { margin: 0 !important; } .card { box-shadow: none; border: 0; } }
 .truck-grid .slot > button.sm { justify-self: start; min-height: 26px; padding: 2px 10px; }
+/* need by model × country */
+.need-cell b { font-size: 1.15em; color: var(--indigo); } .need-cell .late, .need-cell b.late { color: var(--red); }
+tr.need-row.picked td { background: #e8f0ff; }
+.tv-need .tv-cols, .tv-need .tv-row { grid-template-columns: 1fr repeat(var(--nc), 11%) 9% 10% 15%; }
+.tv-cnum { text-align: center; }
+.tv-cnum b { display: block; font-weight: 800; color: var(--indigo); font-size: clamp(20px, 2.2vw, 54px); line-height: 1; }
+.tv-cnum span { display: block; color: var(--muted); font-size: clamp(11px, .9vw, 22px); margin-top: .2vw; }
+.tv-cnum.late b, .tv-cnum.late span { color: var(--red); }
+.tv-cnum.none b { color: #c9d0dc; }
+.tv-total { font-weight: 800; color: #fff; background: var(--indigo); border-radius: 8px; text-align: center; padding: .5vw .3vw; font-size: clamp(18px, 1.9vw, 46px); }
+.tv-sum { font-weight: 800; color: var(--indigo); background: #e8f0ff; }
+.tv-mode { margin-left: 1.5vw; }
 
 </style>
 </head>
@@ -1581,6 +1593,26 @@ function serviceQueue(ref = today()) {
   return { lines: rows, totals: { outstanding: rows.reduce((s, r) => s + r.remaining, 0), lines: rows.length,
     ready: rows.filter(r => r.faultyAvailable > 0).length, waiting: rows.filter(r => r.faultyAvailable <= 0).length, late: rows.filter(r => r.late).length, producedToday } };
 }
+// Open refurbishment need per cooler model, split by country (one row per model; used by the TV, Service Center and planning).
+function needByModel(lines) {
+  const ctrys = S.countries(), map = new Map();
+  for (const r of lines) {
+    if (!map.has(r.modelCode)) {
+      const m = S.model(r.modelCode) || {}, fm = S.material(r.modelCode);
+      map.set(r.modelCode, { code: r.modelCode, name: r.modelName, type: r.type, c: {}, total: 0, lines: 0, late: false, deadline: '9999-12-31', urgent: false,
+        faulty: S.stockAllocations().reduce((a, x) => a + S.stockOf(fm, x, 'Faulty'), 0), base: m.base || '' });
+    }
+    const o = map.get(r.modelCode), k = r.country;
+    const c = o.c[k] || (o.c[k] = { qty: 0, deadline: '9999-12-31', late: false, lines: 0, faulty: S.faultyAvailable(r.modelCode, k) });
+    c.qty += r.remaining; c.lines++; if (r.deadline < c.deadline) c.deadline = r.deadline; if (r.late) c.late = true;
+    o.total += r.remaining; o.lines++; if (r.deadline < o.deadline) o.deadline = r.deadline; if (r.late) o.late = true; if (r.priority === 'Urgent') o.urgent = true;
+  }
+  const rows = [...map.values()];
+  rows.forEach(o => { o.ready = Object.values(o.c).some(c => c.faulty > 0); });
+  rows.sort((x, y) => x.deadline.localeCompare(y.deadline) || (y.urgent - x.urgent) || y.total - x.total || x.name.localeCompare(y.name));
+  const totals = Object.fromEntries(ctrys.map(c => [c, rows.reduce((a, o) => a + ((o.c[c] || {}).qty || 0), 0)]));
+  return { rows, countries: [...ctrys, ...[...new Set(lines.map(r => r.country))].filter(c => !ctrys.includes(c))], totals, total: rows.reduce((a, o) => a + o.total, 0) };
+}
 // Capacity of one load day: refurbishment that must be ready for that day's loadings vs planned refurbishment FTE.
 function dayLoad(date, lines, plans) {
   const plan = plans && plans.get(isoLabel(date));
@@ -2271,7 +2303,7 @@ async function viewRequests(root) {
 
 // ================================================================ WEEKLY MEETING
 async function viewPlanning(root) {
-  const st = { ws: weekStartOf(addDays(today(), 3)), country: 'All', depot: 'All', show: 'all', key: '' };
+  const st = { ws: weekStartOf(addDays(today(), 3)), country: 'All', depot: 'All', show: 'all', key: '', group: LS.get('bcs_meet_group') || 'depot' };
   let lines = [], plans = new Map(), snap = null;
   const picked = new Set();
   const head = h('div', { class: 'card filters' }), body = h('div');
@@ -2279,6 +2311,7 @@ async function viewPlanning(root) {
     field('Country', sel('c', ['All', ...S.countries()], st.country, { onchange: e => { st.country = e.target.value; st.depot = 'All'; load(); } })),
     field('Depot', sel('d', ['All', ...S.depots().filter(d => st.country === 'All' || d.country === st.country).map(d => d.name)], st.depot, { onchange: e => { st.depot = e.target.value; load(); } })),
     field('Show', sel('s', [['all', 'All lines'], ['open', 'Only not approved']], st.show, { onchange: e => { st.show = e.target.value; load(); } })),
+    field('Rows under each model', sel('g', [['depot', 'Depots'], ['country', 'Countries (LV / LT / EE)']], st.group, { onchange: e => { st.group = e.target.value; try { LS.set('bcs_meet_group', st.group); } catch { /* ignore */ } load(); } })),
     h('span', { class: 'spacer' }), can('planning') ? h('button', { class: 'ghost', onclick: () => stockUploadDlg() }, '⬆ Upload stock') : null,
     can('planning') ? h('button', { class: 'ghost', onclick: () => addLine() }, '+ Line') : null, exportBtn(() => REPORTS.demand(lines)));
   async function sub() {
@@ -2332,17 +2365,20 @@ async function viewPlanning(root) {
       const ctryStock = snap ? ctrys.map(c => `${cc(c)} ${SI.country(code, c)}`).join(' · ') : '–';
       trs.push(h('tr', { class: 'model-row' }, h('td', {}, tick(ls)), h('td', {}, `${code} ${m.name}`), h('td', {}, m.type), ...days.map(d => h('td', { class: 'num' }, ls.filter(r => r.date === d).reduce((a, r) => a + valOf(r), 0) || '')),
         h('td', { class: 'num' }, ls.reduce((a, r) => a + valOf(r), 0)), h('td', { class: 'small', title: 'Stock in the countries from the latest stock upload' }, ctryStock), h('td', { class: 'small' }, adazi)));
-      const depots = [...new Set(ls.map(r => r.depot || r.country))].sort((a, b) => S.depotNames(true).indexOf(a) - S.depotNames(true).indexOf(b));
+      const byC = st.group === 'country', gk = (r) => (byC ? r.country : (r.depot || r.country));
+      const order2 = byC ? S.allCountries() : S.depotNames(true);
+      const depots = [...new Set(ls.map(gk))].sort((a, b) => order2.indexOf(a) - order2.indexOf(b));
       for (const dp of depots) {
-        const dl = ls.filter(r => (r.depot || r.country) === dp);
-        const dStock = snap ? SI.loc(code, dp) : null;
-        trs.push(h('tr', {}, h('td', {}, tick(dl)), h('td', { style: 'padding-left:22px' }, dp), h('td', { class: 'small muted' }, S.depotCountry(dp) || dl[0].country),
+        const dl = ls.filter(r => gk(r) === dp);
+        const dStock = snap ? (byC ? SI.country(code, dp) : SI.loc(code, dp)) : null;
+        trs.push(h('tr', {}, h('td', {}, tick(dl)), h('td', { style: 'padding-left:22px' }, byC ? h('b', {}, `${cc(dp)} · ${dp}`) : dp),
+          h('td', { class: 'small muted' }, byC ? [...new Set(dl.map(r => r.depot).filter(Boolean))].join(', ') : (S.depotCountry(dp) || dl[0].country)),
           ...days.map(d => {
             const c = dl.filter(r => r.date === d); if (!c.length) return h('td', {});
             return h('td', { class: `cell ${cellClass(c)}`, title: c.map(r => `${r.no} · ${r.view}${r.purpose ? ` · ${r.purpose}` : ''}${r.comments ? ` · ${r.comments}` : ''}`).join('\n'), onclick: () => decide(c) },
               tick(c, 'margin-right:4px'), c.map(r => r.cell).join('+'));
           }),
-          h('td', { class: 'num' }, dl.reduce((a, r) => a + valOf(r), 0)), h('td', { class: 'small' }, dStock != null ? `depot stock ${dStock}` : ''),
+          h('td', { class: 'num' }, dl.reduce((a, r) => a + valOf(r), 0)), h('td', { class: 'small' }, dStock != null ? `${byC ? 'country' : 'depot'} stock ${dStock}` : ''),
           h('td', { class: 'small muted' }, [...new Set(dl.map(r => r.purpose).filter(Boolean))].join(', '))));
       }
     }
@@ -2378,7 +2414,9 @@ async function viewPlanning(root) {
         h('th', { class: 'num' }, 'Total'), h('th', {}, 'Stock in countries / depot'), h('th', {}, 'Ādaži / purpose'))),
         h('tbody', {}, trs))) : h('div', { class: 'empty' }, 'No lines for this week and filter.'),
       h('div', { class: 'small muted', style: 'margin-top:8px' }, 'Tick cells, a depot row or a whole model and approve them together – or click a cell to decide one line in detail: split refurbished / new, change the day, postpone or reject.')),
-    stockCard);
+    stockCard,
+    h('div', { class: 'card' }, h('div', { class: 'rowflex', style: 'margin-bottom:8px' }, h('h2', { style: 'margin:0' }, 'Open refurbishment – all weeks, by model and country'),
+      h('span', { class: 'small muted' }, 'approved units not yet refurbished · "by" = earliest ready-by date')), needTable(needByModel(serviceQueue().lines))));
   }
   function decide(cellLines) {
     const forms = cellLines.map(r => {
@@ -2507,6 +2545,25 @@ async function viewDispatch(root) {
   }
   fill(root, page('Dispatch', 'For the warehouse: what to send each loading day, confirm what actually left Ādaži, and the weekly summary per country, depot and model.'), head, body);
   APP.refresh = load; await load();
+}
+
+// ================================================================ NEED BY MODEL × COUNTRY (Service Center, TV, planning)
+function needCell(c) {
+  if (!c || !c.qty) return h('span', { class: 'muted' }, '–');
+  return h('div', { class: 'need-cell' }, h('b', { class: c.late ? 'late' : '' }, c.qty), h('div', { class: `small ${c.late ? 'late' : 'muted'}` }, `by ${dm(c.deadline)}`));
+}
+function needTable(nb, { onPick, picked } = {}) {
+  const cols = [
+    { label: 'Cooler model', render: r => h('div', {}, h('b', {}, r.name), h('div', { class: 'small muted' }, `${r.code} · ${r.type}${r.urgent ? ' · URGENT' : ''}`)) },
+    ...nb.countries.map(c => ({ label: cc(c), key: c, num: 1, render: r => needCell(r.c[c]) })),
+    { label: 'Total', key: 'total', num: 1, render: r => h('b', { class: 'qtybig' }, r.total) },
+    { label: 'Faulty in Ādaži', key: 'faulty', num: 1, render: r => h('span', { style: r.faulty < r.total ? 'color:var(--red);font-weight:700' : '' }, r.faulty) },
+    { label: 'Next ready by', render: r => h('span', { style: r.late ? 'color:var(--red);font-weight:700' : '' }, `${dmy(r.deadline)}${r.late ? ' – LATE' : ''}`) },
+  ];
+  const rows = nb.rows.map(r => ({ ...r, __class: `need-row${picked === r.code ? ' picked' : ''}` }));
+  const t = table(cols, rows, { empty: 'No outstanding refurbishment.', foot: { 'Cooler model': 'Total', ...Object.fromEntries(nb.countries.map(c => [c, nb.totals[c] || 0])), total: nb.total } });
+  if (onPick) t.querySelectorAll('tbody tr').forEach((tr, i) => { tr.style.cursor = 'pointer'; tr.title = 'Show the lines of this model below'; tr.addEventListener('click', () => onPick(nb.rows[i].code)); });
+  return t;
 }
 
 /* ==========================================================================================
@@ -2686,17 +2743,23 @@ async function viewServiceCenter(root) {
   const myEmp = S.employee(APP.me.employeeId);
   let tech = LS.get('bcs_tech') || (myEmp ? myEmp.fullName : '');
   const body = h('div'); const busy = new Set();
-  let todayRows = [], day = today();
+  let todayRows = [], day = today(); let pick = '';
   const techSel = sel('tech', [['', '— select technician —'], ...S.employees(false).map(e => [e.fullName, e.fullName])], tech, { onchange: e => { tech = e.target.value; try { LS.set('bcs_tech', tech); } catch { /* ignore */ } } });
   async function sub() { stopView(); day = today(); await viewListen({ coll: 'production', q: { where: [['date', '==', day]] } }, v => { todayRows = v.sort((a, b) => b.ts.localeCompare(a.ts)); }); }
   async function load() {
     if (day !== today()) await sub();
-    const d = serviceQueue(), t = d.totals;
+    const d = serviceQueue(), t = d.totals, nb = needByModel(d.lines);
+    if (pick && !d.lines.some(r => r.modelCode === pick)) pick = '';
+    const qLines = pick ? d.lines.filter(r => r.modelCode === pick) : d.lines;
     fill(body,
       h('div', { class: 'tiles' }, tile('Outstanding units', n0(t.outstanding)), tile('Open demand lines', n0(t.lines)), tile('Ready to refurbish', n0(t.ready), 'lines with faulty stock'),
         tile('Waiting for faulty', n0(t.waiting), 'lines without faulty stock', t.waiting ? 'alert' : ''), tile('Late', n0(t.late), 'ready-by date passed', t.late ? 'alert' : ''),
         tile('Produced today', n0(t.producedToday), dmy(today()), 'dark')),
-      h('div', { class: 'card' }, h('div', { class: 'rowflex', style: 'margin-bottom:12px' }, h('h2', { style: 'margin:0' }, 'Refurbishment queue'), h('span', { class: 'spacer' }),
+      h('div', { class: 'card' }, h('div', { class: 'rowflex', style: 'margin-bottom:8px' }, h('h2', { style: 'margin:0' }, 'Need by model and country'),
+        h('span', { class: 'small muted' }, 'units still to refurbish · "by" = earliest ready-by date for that country · click a model to see its lines')),
+      needTable(nb, { onPick: (c) => { pick = pick === c ? '' : c; load(); }, picked: pick })),
+      h('div', { class: 'card' }, h('div', { class: 'rowflex', style: 'margin-bottom:12px' }, h('h2', { style: 'margin:0' }, pick ? `Refurbishment queue – ${(S.model(pick) || {}).name || pick}` : 'Refurbishment queue'),
+        pick ? h('button', { class: 'sm ghost', onclick: () => { pick = ''; load(); } }, 'Show all models') : null, h('span', { class: 'spacer' }),
         can('production') ? field('Technician', techSel) : null),
       table([
         { label: 'Ready by', render: r => h('div', {}, h('b', { style: r.late ? 'color:var(--red)' : '' }, dmy(r.deadline)), r.late ? h('div', {}, statusBadge('LATE')) : null) },
@@ -2710,7 +2773,7 @@ async function viewServiceCenter(root) {
           h('button', { class: 'plus', disabled: r.faultyAvailable <= 0 || busy.has(r.no) ? 'disabled' : null,
             title: r.faultyAvailable <= 0 ? 'No faulty unit of this model available for this country' : 'Register one refurbished cooler', onclick: (e) => refurbish(r, 1, e.currentTarget) }, '+1'),
           h('button', { class: 'sm ghost', disabled: r.faultyAvailable <= 1 || r.remaining <= 1 || busy.has(r.no) ? 'disabled' : null, title: 'Register several refurbished coolers at once', onclick: () => refurbishN(r) }, '+N')) : '') },
-      ], d.lines.map(r => ({ ...r, __class: 'sc-row' })), { empty: 'No outstanding demand – all lines are completed.' })),
+      ], qLines.map(r => ({ ...r, __class: 'sc-row' })), { empty: 'No outstanding demand – all lines are completed.' })),
       h('div', { class: 'card' }, h('div', { class: 'rowflex', style: 'margin-bottom:8px' }, h('h2', { style: 'margin:0' }, `Production registered today (${todayRows.length})`), h('span', { class: 'spacer' }),
         exportBtn(() => REPORTS.production(todayRows, `Production ${dmy(today())}`))),
       table([{ label: 'Transaction', key: 'no' }, { label: 'Time', render: r => r.ts.slice(11, 16) }, { label: 'Demand', key: 'demandId' }, { label: 'Country', key: 'country' },
@@ -3273,21 +3336,40 @@ async function viewBonus(root) {
 async function viewTV() {
   document.body.classList.add('tv');
   const wrap = h('div', { class: 'tv-wrap' }); fill($root, wrap);
+  let mode = LS.get('bcs_tv_mode') || 'model';
   async function load() {
-    const d = serviceQueue(), t = d.totals;
-    fill(wrap,
-      h('div', { class: 'tv-head' }, logoImg(), h('h1', {}, 'Service Centre · Refurbishment queue'),
-        h('div', { class: 'tv-stats' }, h('span', {}, 'Open lines', h('b', {}, t.lines)), h('span', {}, 'Units to refurbish', h('b', {}, t.outstanding)),
-          h('span', {}, 'Ready', h('b', {}, t.ready)), h('span', {}, 'Waiting', h('b', {}, t.waiting)), h('span', {}, 'Done today', h('b', {}, t.producedToday)))),
+    const d = serviceQueue(), t = d.totals, nb = needByModel(d.lines);
+    const modeLink = h('a', { href: '#', class: 'tv-mode', onclick: (e) => { e.preventDefault(); mode = mode === 'model' ? 'lines' : 'model'; try { LS.set('bcs_tv_mode', mode); } catch { /* ignore */ } load(); } },
+      mode === 'model' ? 'Show individual lines' : 'Show by model and country');
+    const head = h('div', { class: 'tv-head' }, logoImg(), h('h1', {}, mode === 'model' ? 'Service Centre · Need by model and country' : 'Service Centre · Refurbishment queue'),
+      h('div', { class: 'tv-stats' }, h('span', {}, 'To refurbish', h('b', {}, t.outstanding)),
+        ...nb.countries.map(c => h('span', {}, cc(c), h('b', {}, nb.totals[c] || 0))), h('span', {}, 'Late', h('b', {}, t.late)), h('span', {}, 'Done today', h('b', {}, t.producedToday))));
+    const foot = h('div', { class: 'tv-foot' }, h('span', {}, `Updated ${dmyt(nowTs())} · updates instantly on every change`, modeLink),
+      APP.me.role === 'tv' ? h('a', { href: '#', onclick: (e) => { e.preventDefault(); APP.auth.signOut(); } }, 'Sign out') : h('a', { href: `#/${defaultRoute() === 'tv' ? 'service-center' : defaultRoute()}` }, 'Exit TV mode'));
+    if (mode === 'model') {
+      const cnum = (c) => (!c || !c.qty ? h('div', { class: 'tv-cnum none' }, h('b', {}, '–')) : h('div', { class: `tv-cnum ${c.late ? 'late' : ''}` }, h('b', {}, c.qty), h('span', {}, `by ${dm(c.deadline)}`)));
+      fill(wrap, head,
+        h('div', { class: 'tv-need', style: `--nc:${nb.countries.length}` },
+          h('div', { class: 'tv-cols' }, h('div', {}, 'COOLER MODEL'), ...nb.countries.map(c => h('div', { class: 'center' }, c.toUpperCase())), h('div', { class: 'center' }, 'TOTAL'),
+            h('div', { class: 'center' }, 'FAULTY IN STOCK'), h('div', { class: 'center' }, 'STATUS')),
+          nb.rows.length ? nb.rows.map(r => h('div', { class: 'tv-row' },
+            h('div', {}, h('div', { class: 'tv-model' }, r.name), h('div', { class: 'tv-code' }, `${r.code} · ${r.type}  ·  next ready by ${dmy(r.deadline)}${r.late ? ' – LATE' : ''}${r.urgent ? '  ·  URGENT' : ''}`)),
+            ...nb.countries.map(c => cnum(r.c[c])), h('div', { class: 'tv-total' }, r.total), h('div', { class: 'tv-faulty' }, r.faulty),
+            h('div', { class: `tv-status ${r.ready ? 'READY' : 'WAITING'}` }, r.ready ? 'READY TO REFURBISH' : 'WAITING FOR FAULTY'))) : h('div', { class: 'empty', style: 'font-size:28px' }, 'All demand completed.'),
+          nb.rows.length ? h('div', { class: 'tv-row tv-sum' }, h('div', { class: 'tv-country' }, 'TOTAL'), ...nb.countries.map(c => h('div', { class: 'tv-cnum' }, h('b', {}, nb.totals[c] || 0))),
+            h('div', { class: 'tv-total' }, nb.total), h('div', {}), h('div', {})) : null),
+        foot);
+      return;
+    }
+    fill(wrap, head,
       h('div', { class: 'tv-cols' }, h('div', { class: 'center' }, 'PRIORITY'), h('div', {}, 'DEPOT'), h('div', {}, 'COOLER MODEL · READY BY'), h('div', { class: 'center' }, 'QTY'),
         h('div', { class: 'center' }, 'FAULTY IN STOCK'), h('div', { class: 'center' }, 'STATUS')),
       h('div', {}, d.lines.length ? d.lines.map(r => h('div', { class: 'tv-row' },
         h('div', { class: `tv-prio ${r.priority}` }, r.priority.toUpperCase()), h('div', { class: 'tv-country' }, r.depot || r.country),
-        h('div', {}, h('div', { class: 'tv-model' }, r.modelName), h('div', { class: 'tv-code' }, `${r.modelCode}  ·  ready by ${dmy(r.deadline)}${r.late ? ' – LATE' : ''}  ·  loading ${dmy(r.date)} ${r.slot || ''}`)),
+        h('div', {}, h('div', { class: 'tv-model' }, r.modelName), h('div', { class: 'tv-code' }, `${r.modelCode}  ·  ready by ${dmy(r.deadline)}${r.late ? ' – LATE' : ''}  ·  loading ${dmy(r.date)}`)),
         h('div', { class: 'tv-qty' }, r.remaining), h('div', { class: 'tv-faulty' }, r.faultyAvailable),
         h('div', { class: `tv-status ${r.readiness.startsWith('READY') ? 'READY' : 'WAITING'}` }, r.readiness))) : h('div', { class: 'empty', style: 'font-size:28px' }, 'All demand completed.')),
-      h('div', { class: 'tv-foot' }, h('span', {}, `Updated ${dmyt(nowTs())} · updates instantly on every change`),
-        APP.me.role === 'tv' ? h('a', { href: '#', onclick: (e) => { e.preventDefault(); APP.auth.signOut(); } }, 'Sign out') : h('a', { href: `#/${defaultRoute() === 'tv' ? 'service-center' : defaultRoute()}` }, 'Exit TV mode')));
+      foot);
   }
   APP.refresh = load; await load();
   const timer = setInterval(() => { if (APP.refresh === load) load(); else clearInterval(timer); }, 60000);
