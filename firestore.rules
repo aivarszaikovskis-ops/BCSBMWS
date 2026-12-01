@@ -1,6 +1,6 @@
 rules_version = '2';
 
-// Baltic Cooler Service Management System – Firestore security rules (v2.2.0 – depots, weekly meeting, dispatch, stock upload)
+// Baltic Cooler Service Management System – Firestore security rules (v2.4.0 – depots, weekly meeting, dispatch, stock upload, request deadline / closed weeks)
 // Paste into Firebase console › Firestore Database › Rules › Publish.
 // Permissions come from the users/{uid} document that the administrator manages in the app.
 service cloud.firestore {
@@ -26,6 +26,11 @@ service cloud.firestore {
     // Depot accounts only enter and see the requests of their own depot.
     function isDepot() { return active() && me().role == 'depot'; }
     function depotOwn(d) { return isDepot() && (d.depot == me().depot || d.depot in me().get('depots', [])); }
+    // A week closed after the weekly meeting can no longer be changed by depot accounts.
+    function weekOpen(w) {
+      return !exists(/databases/$(database)/documents/plans/$(w))
+        || get(/databases/$(database)/documents/plans/$(w)).data.get('closed', false) != true;
+    }
     // First start: the very first account creates config/bootstrap in the same transaction.
     function bootPath() { return /databases/$(database)/documents/config/bootstrap; }
     function bootstrapping() {
@@ -86,7 +91,7 @@ service cloud.firestore {
         || (canAny(['demand_edit', 'planning', 'trucks', 'dispatch'])
             && request.resource.data.completed == 0
             && request.resource.data.required is int && request.resource.data.required >= 0)
-        || (depotOwn(request.resource.data)
+        || (depotOwn(request.resource.data) && weekOpen(request.resource.data.week)
             && request.resource.data.status == 'Requested'
             && request.resource.data.required == 0 && request.resource.data.approvedNew == 0
             && request.resource.data.completed == 0 && request.resource.data.open == false);
@@ -101,7 +106,7 @@ service cloud.firestore {
             && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['completed', 'open', 'updatedAt', 'week'])
             && request.resource.data.completed > resource.data.completed
             && request.resource.data.completed <= resource.data.required)
-        || (depotOwn(resource.data) && depotOwn(request.resource.data)
+        || (depotOwn(resource.data) && depotOwn(request.resource.data) && weekOpen(resource.data.week)
             && resource.data.status in ['Requested', 'Withdrawn']
             && request.resource.data.status in ['Requested', 'Withdrawn']
             && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['requestedQty', 'status', 'purpose', 'comments', 'updatedAt', 'week']));
@@ -172,7 +177,7 @@ service cloud.firestore {
 
     // ---------------------------------------------------------------- weekly plans
     match /plans/{id} {
-      allow read: if canAny(['weekly_plan', 'management', 'planning', 'trucks', 'dispatch']);
+      allow read: if canAny(['weekly_plan', 'management', 'planning', 'trucks', 'dispatch']) || isDepot();
       allow create, update: if isAdmin() || can('planning');
       allow delete: if false;
     }

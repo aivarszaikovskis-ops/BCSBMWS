@@ -329,3 +329,17 @@ Admin › Cooler master › **⬆ Import list**: ielīmējiet sarakstu – grupa
 Lietotni var lietot latviski vai angliski. Pārslēdzējs **EN | LV** ir pieteikšanās ekrānā (apakšā zilajā daļā) un kreisajā izvēlnē zem lietotāja vārda. Izvēle tiek atcerēta šajā pārlūkā; katrs dators / lietotājs var izvēlēties savu valodu (piem., Lietuvas un Igaunijas noliktavas – angļu, Ādaži – latviešu). Ja valoda nav izvēlēta, tiek ņemta pārlūka valoda (latviešu pārlūkam – LV, citiem – EN).
 
 Tulkoti tiek visi ekrāni, paziņojumi, kļūdu ziņojumi un Excel eksporti (virsraksti, kolonnas, statusi). Datubāzē dati glabājas vienādi abām valodām, tāpēc valodas maiņa neietekmē datus. Modeļu, noliktavu un darbinieku nosaukumi netiek tulkoti.
+
+## 12. Pieteikumu termiņš un nedēļas slēgšana (v2.4)
+
+- **Termiņš:** pieteikumus nākamajai nedēļai noliktavas var ievadīt un mainīt līdz noteiktai iepriekšējās nedēļas dienai un laikam. Sākumā tā ir **ceturtdiena 12:00**; to var mainīt vai izslēgt sadaļā Admin › KPI un coolera tipi. Pēc termiņa noliktavas pieteikumus redz, bet mainīt nevar. Plānotājs joprojām var pievienot pieteikumu noliktavas vārdā (ekrāns "Noliktavu pieprasījumi" vai "+ Rinda" sapulcē).
+- **Nedēļas slēgšana:** ekrānā "Nedēļas sapulce" ir poga **🔒 Slēgt nedēļu**. Pēc sapulces nospiediet to – noliktavas redz sarkanu paziņojumu "Nedēļa ir slēgta", un izmaiņas iespējamas tikai caur plānotāju. Ja vajag, nedēļu var atkal atvērt (**Atvērt nedēļu**). Slēgšanu pārbauda arī Firebase drošības noteikumi.
+- Noliktavu ekrānā vienmēr redzams, līdz kuram brīdim pieteikumi tiek pieņemti.
+
+## 13. Ādažu inventarizācija (v2.4)
+
+Krājumi › **⬆ Inventarizācija (Ādaži)**:
+1. Augšupielādējiet saskaitījumu (Excel vai CSV) vai ielīmējiet to: materiāla kods, daudzums un, ja ir, kategorija (bojāts / saremontēts / jauns / rezervēts – atpazīst arī latviski un angliski). Ja kategorijas kolonnas nav, izvēlieties vienu kategoriju visam failam.
+2. Pārbaudiet salīdzinājumu: sistēmā / saskaitīts / starpība.
+3. **Grāmatot atšķirības.** Katra starpība kļūst par kustību "Inventarizācijas korekcija" ar atsauci INV-GGGGMMDD (redzama Krājumos un Vēsturē). Pārpalikums tiek grāmatots uz "Nepiešķirts", iztrūkums vispirms tiek ņemts no "Nepiešķirts", tad no valstīm.
+Ja atzīmē "Modeļi, kuru nav failā, saskaitīti kā 0", modeļi, kuru failā nav, tiek nolīdzināti uz 0 (tikai skaitītajām kategorijām).
