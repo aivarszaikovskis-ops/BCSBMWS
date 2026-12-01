@@ -1,6 +1,6 @@
 rules_version = '2';
 
-// Baltic Cooler Service Management System – Firestore security rules (v2.4.0 – depots, weekly meeting, dispatch, stock upload, request deadline / closed weeks)
+// Baltic Cooler Service Management System – Firestore security rules (v2.4.0 – depots, weekly meeting, dispatch, stock upload, request deadline / closed weeks, depot stock)
 // Paste into Firebase console › Firestore Database › Rules › Publish.
 // Permissions come from the users/{uid} document that the administrator manages in the app.
 service cloud.firestore {
@@ -115,8 +115,8 @@ service cloud.firestore {
 
     // ---------------------------------------------------------------- stock uploaded before the weekly meeting (append-only snapshots)
     match /stocksnaps/{id} {
-      allow read: if canAny(['planning', 'demand', 'dispatch', 'management']);
-      allow create: if isAdmin() || (can('planning') && request.resource.data.uid == request.auth.uid && request.resource.data.rows.size() <= 4000);
+      allow read: if canAny(['planning', 'demand', 'dispatch', 'management', 'inventory']) || isDepot();
+      allow create: if isAdmin() || (canAny(['planning', 'inventory']) && request.resource.data.uid == request.auth.uid && request.resource.data.rows.size() <= 4000);
       allow update, delete: if false;
     }
 

@@ -268,15 +268,20 @@ Lietotājs ar attiecīgajām tiesībām teorētiski varētu apiet lietotni un ie
 - Kamēr rinda nav apstiprināta, noliktava to var mainīt. 0 vai tukšs lauks pieteikumu atsauc.
 - **Noliktavas konts** (loma **Depot**) redz tikai šo ekrānu. Kontam var piešķirt vienu vai vairākas noliktavas (Admin › Users, ķeksīši pie noliktavām). Ja noliktavu ir vairākas, augšā ir izvēle. Citas noliktavas datus konts neredz un nevar ievadīt; to pārbauda arī Firestore noteikumi.
 
-### 10.2. Krājumu augšupielāde pirms sapulces
+### 10.2. Noliktavu atlikumu augšupielāde (ERP) pirms sapulces
 
-Ekrānā **Weekly meeting** spiediet **⬆ Upload stock**:
-1. Izvēlieties krājumu atskaiti (Excel .xlsx vai CSV) un spiediet **Read**, vai ielīmējiet tabulu no Excel (ar virsrakstu rindu).
-2. Pārbaudiet kolonnas: materiāla kods, noliktava, daudzums (valsts kolonna nav obligāta). Programma tās mēģina atrast pati.
-3. Katrai noliktavai no faila norādiet valsti. Noliktavas, kuru nosaukums sakrīt ar sistēmas noliktavām vai sākas ar LV / LT / EE, tiek piešķirtas automātiski.
-4. **Save stock snapshot.** Tiek ņemtas tikai rindas, kuru kods ir coolerū sarakstā; rezerves daļas u. c. tiek izlaistas.
+Katrai valstij ir sava ERP datubāze, tāpēc katru nedēļu pirms sapulces augšupielādē **3 failus – katrai valstij savu**.
+1. Krājumi › sadaļa **"Atlikumi valstīs un noliktavās (ERP)"** › poga **⬆ LV / ⬆ LT / ⬆ EE** (to pašu var izdarīt sapulcē ar "⬆ Augšupielādēt krājumu").
+2. Izvēlieties Excel (.xlsx) vai CSV failu un spiediet **Nolasīt** (vai ielīmējiet tabulu). Kolonnas (materiāla kods, noliktava, daudzums) tiek atrastas automātiski, arī latviešu, lietuviešu un igauņu nosaukumiem.
+3. Katru faila noliktavu piesaistiet sistēmas noliktavai (piem., "RIGA CENTRS" → Riga Center) vai atstājiet "tikai valsts krājums". **Piesaiste tiek atcerēta** – nākamajā nedēļā tā jau būs aizpildīta.
+4. **Saglabāt krājumu.** Jaunā augšupielāde aizstāj iepriekšējo šīs valsts datu kopu. Ja kādas valsts dati ir vecāki par 7 dienām, tas tiek izcelts.
 
-Sapulces tabulā pie katra modeļa redzams krājums pa valstīm (LV / LT / EE), pie noliktavas rindas – noliktavas krājums, un apakšā ir kopsavilkums "Stock in the countries". Vienmēr tiek rādīta pēdējā augšupielāde; iepriekšējās saglabājas vēsturei.
+Kur atlikumi tiek rādīti:
+- **Noliktavas pieteikumu ekrānā** – kolonna "Atlikums tagad": noliktava redz savu pašreizējo atlikumu, pirms pasūta.
+- **Nedēļas sapulcē** – pie katras noliktavas rindas "noliktavas krājums X"; ja noliktavā jau ir vismaz pieprasītais daudzums, tas ir izcelts dzeltenā krāsā. Lēmuma logā – brīdinājums "Noliktavā jau ir pieprasītais daudzums". Pie modeļa – atlikums pa valstīm (LV / LT / EE).
+- **Krājumos** – tabula modelis × noliktava katrai valstij.
+
+Šie faili **neietekmē Ādažu krājumu** – tam ir inventarizācija (13. sadaļa). Failos tiek ņemts kopējais daudzums (bez dalījuma bojāts / saremontēts).
 
 ### 10.3. Nedēļas sapulce (ekrāns "Weekly meeting")
 
