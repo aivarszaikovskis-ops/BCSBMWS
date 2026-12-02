@@ -615,6 +615,9 @@ const LV = {
   "Stock in the countries and depots (ERP)": "Atlikumi valstīs un noliktavās (ERP)",
   "Upload one stock file per country once a week before the weekly meeting. The depot stock is shown to the depots when they request coolers and in the weekly meeting next to every request.": "Augšupielādējiet katras valsts atlikumu failu reizi nedēļā pirms sapulces. Noliktavas atlikums tiek rādīts noliktavām, kad tās pieprasa coolerus, un nedēļas sapulcē pie katra pieprasījuma.",
   "Other locations": "Citas vietas", "No cooler stock in this upload.": "Šajā augšupielādē nav cooleru atlikumu.", "No stock uploaded for this country yet.": "Šai valstij atlikumi vēl nav augšupielādēti.",
+  "Delete user": "Dzēst lietotāju", "delete user": "lietotāja dzēšana", "You cannot delete your own account.": "Jūs nevarat dzēst savu kontu.",
+  "The last active administrator cannot be deleted.": "Pēdējo aktīvo administratoru nevar dzēst.", "User {} deleted.": "Lietotājs {} izdzēsts.",
+  "Delete user {}? The account can no longer sign in to the system. Records it created keep the name. This cannot be undone.": "Dzēst lietotāju {}? Konts vairs nevarēs pieteikties sistēmā. Ierakstos, ko tas izveidoja, vārds saglabājas. To nevar atsaukt.",
 };
 
 /* ==========================================================================================
@@ -630,7 +633,7 @@ const LV = {
 // ------------------------------------------------------------------------------------------
 const FIREBASE_CONFIG = { apiKey: "AIzaSyAZvMdud9u3Z_KfjQy20JeXZhUYwKAzHQQ", authDomain: "bcs-adazi.firebaseapp.com", projectId: "bcs-adazi", storageBucket: "bcs-adazi.firebasestorage.app", messagingSenderId: "439801242168", appId: "1:439801242168:web:9ae4bebd9ae106fb263ccd" };
 const FIREBASE_SDK = '10.12.2';
-const APP_VERSION = '2.5.0';
+const APP_VERSION = '2.5.1';
 const USER_DOMAIN = 'bcs.local'; // usernames without "@" become username@bcs.local in Firebase Auth
 
 // ------------------------------------------------------------------------------------------ constants
@@ -1933,6 +1936,18 @@ function createServices(store, session) {
   }
 
   // ---------------------------------------------------------------- users (profiles; accounts live in Firebase Auth or local store)
+  // Remove a user's profile: the account can no longer use the system. History keeps the user name.
+  async function deleteUser(uid, o) {
+    const ctx = ctxOf(o);
+    if (uid === ctx.uid) throw bad('You cannot delete your own account.');
+    const all = await APP.store.query('users', {});
+    return tx(async t => {
+      const u = await t.get(`users/${uid}`); if (!u) throw bad('User not found.');
+      if (u.role === 'admin' && u.active && all.filter(x => x.role === 'admin' && x.active && x._id !== uid).length === 0) throw bad('The last active administrator cannot be deleted.');
+      t.delete(`users/${uid}`);
+      audit(t, ctx, 'Admin', 'delete user', u.username || u.email || uid, { role: u.role, email: u.email });
+    });
+  }
   async function saveUser(uid, b, isNew, secret, o) {
     const ctx = ctxOf(o);
     if (!['admin', 'operator', 'tv', 'depot'].includes(b.role)) throw bad('Select a role.');
@@ -2015,7 +2030,7 @@ function createServices(store, session) {
     });
   }
 
-  return { stockCount, setWeekClosed, decideMany, saveStockSnapshot, importModels, saveRequests, decideLine, saveTruck, cancelTruck, assignLines, loadLines, saveDayFte, createDemand, changeDemandQty, updateDemand, registerProduction, createHours, updateHours, createMovement, createTransfer, setTransferStatus,
+  return { deleteUser, stockCount, setWeekClosed, decideMany, saveStockSnapshot, importModels, saveRequests, decideLine, saveTruck, cancelTruck, assignLines, loadLines, saveDayFte, createDemand, changeDemandQty, updateDemand, registerProduction, createHours, updateHours, createMovement, createTransfer, setTransferStatus,
     savePlan, saveEmployee, saveModel, saveSettings, saveUser, setOwnFlags, setLevelRate, addLevel, setEmployeeLevel, setBonusApproval, bootstrapDatabase };
 }
 
@@ -3840,6 +3855,10 @@ async function viewAdmin(root) {
       err);
     syncRole();
     dialog(r ? `Edit user ${r.username}` : 'Add user', f, (close) => [
+      r && r._id !== (APP.me && APP.me.uid) ? h('button', { class: 'ghost', style: 'color:var(--red);margin-right:auto', onclick: async (e) => {
+        if (!await confirmBox('Delete user', `Delete user ${r.username || r.email}? The account can no longer sign in to the system. Records it created keep the name. This cannot be undone.`, 'Delete user')) return;
+        try { await run(e.currentTarget, () => APP.svc.deleteUser(r._id)); toast(`User ${r.username || r.email} deleted.`); close(); } catch (x) { showErr(err, x); }
+      } }, 'Delete user') : null,
       r && !local && isMail ? h('button', { class: 'ghost', onclick: async () => { try { await APP.auth.resetEmail(r.email); toast('Reset e-mail sent.'); } catch (x) { showErr(err, x); } } }, 'Send reset e-mail') : null,
       h('button', { class: 'ghost', onclick: close }, 'Cancel'), h('button', { onclick: async (e) => {
         const b = formData(f);
