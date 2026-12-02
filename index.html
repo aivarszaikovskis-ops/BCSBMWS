@@ -624,6 +624,9 @@ const LV = {
   "Statuses": "Statusi", "not counted": "netiek skaitīts", "Invalid allocation {}.": "Nederīga piederība {}.",
   "{} material codes are not in the cooler master – {} rows not counted. Add the coolers among them in Admin › Cooler master › Import list, then read the file again.": "{} materiālu kodi nav cooleru sarakstā – {} rindas netiek skaitītas. Coolerus no tiem pievienojiet sadaļā Administrēšana › Cooleru saraksts › Importēt sarakstu un nolasiet failu vēlreiz.",
   "Upload the Ādaži stock list (Excel .xlsx or CSV) or paste it – either quantities, or one row per cooler with its serial number. With serial numbers, the country (LV / LT / EE) is taken from the serial and every country allocation is counted separately; otherwise a surplus is booked to Unallocated and a shortage is taken from Unallocated first, then from the countries. Each difference is a \"Stock count adjustment\" movement.": "Augšupielādējiet Ādažu krājumu sarakstu (Excel .xlsx vai CSV) vai ielīmējiet to – vai nu daudzumus, vai katru cooleri atsevišķā rindā ar sērijas numuru. Ar sērijas numuriem valsts (LV / LT / EE) tiek noteikta pēc sērijas numura, un katras valsts piederība tiek saskaitīta atsevišķi; citādi pārpalikums tiek grāmatots uz Nepiešķirto, bet iztrūkums vispirms tiek ņemts no Nepiešķirtā, tad no valstīm. Katra starpība ir kustība \"Inventarizācijas korekcija\".",
+  "Country by warehouse: {}": "Valsts pēc noliktavas: {}", "No country → Unallocated": "Bez valsts → Nepiešķirts", "— Unallocated —": "— Nepiešķirts —",
+  "Every cooler in a warehouse belongs to the country chosen here (remembered for the next count).": "Visi noliktavas cooleri pieder šeit izvēlētajai valstij (tiek atcerēts nākamajai inventarizācijai).",
+  "Warehouse in file": "Noliktava failā", "Rows": "Rindas",
 };
 
 /* ==========================================================================================
@@ -639,7 +642,7 @@ const LV = {
 // ------------------------------------------------------------------------------------------
 const FIREBASE_CONFIG = { apiKey: "AIzaSyAZvMdud9u3Z_KfjQy20JeXZhUYwKAzHQQ", authDomain: "bcs-adazi.firebaseapp.com", projectId: "bcs-adazi", storageBucket: "bcs-adazi.firebasestorage.app", messagingSenderId: "439801242168", appId: "1:439801242168:web:9ae4bebd9ae106fb263ccd" };
 const FIREBASE_SDK = '10.12.2';
-const APP_VERSION = '2.5.2';
+const APP_VERSION = '2.5.3';
 const USER_DOMAIN = 'bcs.local'; // usernames without "@" become username@bcs.local in Firebase Auth
 
 // ------------------------------------------------------------------------------------------ constants
@@ -3470,7 +3473,17 @@ function stockCountDlg() {
     const sq = sel('q', [['', '— each row = 1 cooler —'], ...head.map((x, i) => [String(i), x])], guess(/qty|quant|count|daudz|skaits|stock|atlik|kiekis|likut|kogus|laoseis|saldo|balance/i, v => typeof v === 'number'));
     const sc = sel('c', opt, guess(/condition|categ|status|state|kategor|stāvok/i));
     const serialGuess = head.findIndex((x, k) => share(k, v => !!serialCountry(v)) >= 0.5);
-    const so = sel('so', [['', 'No country – compare all countries together'], ...(serialGuess >= 0 || true ? head.map((x, i) => [`s${i}`, `Country from serial number: ${x}`]) : []), ...head.map((x, i) => [`c${i}`, `Country column: ${x}`])], serialGuess >= 0 ? `s${serialGuess}` : '');
+    const locGuess = head.findIndex((x, k) => /distribution|warehouse|wareh|location|noliktav|center|centre|depo|sandėl|ladu|plant|site/i.test(x) && share(k, v => typeof v === 'string' && v.trim()) >= 0.6);
+    const so = sel('so', [['', 'No country – compare all countries together'], ...head.map((x, i) => [`l${i}`, `Country by warehouse: ${x}`]), ...head.map((x, i) => [`s${i}`, `Country from serial number: ${x}`]), ...head.map((x, i) => [`c${i}`, `Country column: ${x}`])],
+      locGuess >= 0 ? `l${locGuess}` : (serialGuess >= 0 ? `s${serialGuess}` : ''));
+    // warehouse -> country (remembered in this browser); first guess = the most common serial-number country in that warehouse
+    let savedLoc = {}; try { savedLoc = JSON.parse(LS.get('bcs_count_locmap') || '{}'); } catch { savedLoc = {}; }
+    const locMap = new Map(), locBox = h('div');
+    function locDefaults(li) {
+      const cnt = new Map();
+      for (const r of data()) { const l = String(r[li] ?? '').trim(); if (!cnt.has(l)) cnt.set(l, new Map()); const c = serialGuess >= 0 ? serialCountry(r[serialGuess]) : ''; if (c) cnt.get(l).set(c, (cnt.get(l).get(c) || 0) + 1); }
+      for (const [l, m] of cnt) if (!locMap.has(l)) { const top = [...m].sort((a, b) => b[1] - a[1])[0]; locMap.set(l, savedLoc[l] || (top ? top[0] : guessCountry(l)) || ''); }
+    }
     const fixed = sel('fc', MOV_CATEGORIES.map(c => [c, c]), 'Faulty'), date = h('input', { type: 'date', value: today() });
     const zero = h('input', { type: 'checkbox', style: 'min-height:auto' });
     const prev = h('div'); let plan = [];
@@ -3478,6 +3491,13 @@ function stockCountDlg() {
       if (sm.value === '') { fill(prev, h('div', { class: 'small muted' }, 'Choose the material code column.')); return; }
       const mi = Number(sm.value), qi = sq.value === '' ? -1 : Number(sq.value), ci = sc.value === '' ? -1 : Number(sc.value);
       const byAlloc = so.value !== '', si = byAlloc ? Number(so.value.slice(1)) : -1, fromSerial = so.value[0] === 's';
+      if (so.value[0] === 'l') {
+        locDefaults(si);
+        const cntL = new Map(); for (const r of data()) { const l = String(r[si] ?? '').trim(); cntL.set(l, (cntL.get(l) || 0) + 1); }
+        fill(locBox, h('div', { class: 'small muted', style: 'margin:8px 0 4px' }, 'Every cooler in a warehouse belongs to the country chosen here (remembered for the next count).'),
+          table([{ label: 'Warehouse in file', render: r => r.l || '(empty)' }, { label: 'Country', render: r => sel('lc', [['', '— Unallocated —'], ...S.allCountries().map(c => [c, c])], locMap.get(r.l), { onchange: e => { locMap.set(r.l, e.target.value); refresh(); } }) },
+            { label: 'Rows', render: r => cntL.get(r.l), num: 1 }], [...cntL.keys()].map(l => ({ l }))));
+      } else fill(locBox);
       const agg = new Map(), unknownCodes = new Map(), statusSeen = new Map(); let skipped = 0, noCountry = 0, scrap = 0;
       for (const r of data()) {
         const m = String(r[mi]).trim();
@@ -3488,7 +3508,7 @@ function stockCountDlg() {
         const q = qi < 0 ? 1 : Number(String(r[qi]).replace(/\s/g, '').replace(',', '.')); if (!Number.isFinite(q)) { skipped++; continue; }
         let a = '';
         if (byAlloc) {
-          a = fromSerial ? serialCountry(r[si]) : (S.allCountries().find(x => [x.toLowerCase(), cc(x).toLowerCase()].includes(String(r[si]).trim().toLowerCase())) || '');
+          a = so.value[0] === 'l' ? (locMap.get(String(r[si] ?? '').trim()) || '') : fromSerial ? serialCountry(r[si]) : (S.allCountries().find(x => [x.toLowerCase(), cc(x).toLowerCase()].includes(String(r[si]).trim().toLowerCase())) || '');
           if (!a) { a = UNALLOC; noCountry++; }
         }
         const k = `${m}|${cat}|${a}`; agg.set(k, (agg.get(k) || 0) + q);
@@ -3505,7 +3525,8 @@ function stockCountDlg() {
       fill(prev,
         h('div', { class: 'small', style: 'margin:8px 0' }, `${plan.length} counted positions · ${ch.length} differences (+${ch.filter(p => p.diff > 0).reduce((a, p) => a + p.diff, 0)} / −${ch.filter(p => p.diff < 0).reduce((a, p) => a - p.diff, 0)}) · ${skipped} rows ignored`),
         h('div', { class: 'small', style: 'margin-bottom:8px' }, MOV_CATEGORIES.filter(c => tot(c)).map(c => `${T(c)}: ${tot(c)}`).join(' · '),
-          scrap ? ` · ${T('To scrap (not counted)')}: ${scrap}` : '', byAlloc && noCountry ? ` · ${T('No country in serial → Unallocated')}: ${noCountry}` : ''),
+          scrap ? ` · ${T('To scrap (not counted)')}: ${scrap}` : '', byAlloc && noCountry ? ` · ${T('No country → Unallocated')}: ${noCountry}` : ''),
+        byAlloc ? h('div', { class: 'small', style: 'margin-bottom:8px' }, S.stockAllocations().map(a => { const n = plan.filter(p => p.alloc === a).reduce((x, p) => x + p.qty, 0); return n ? `${T(a)}: ${n}` : null; }).filter(Boolean).join(' · ')) : null,
         statusSeen.size ? h('div', { class: 'small muted', style: 'margin-bottom:8px' }, `${T('Statuses')}: `, [...statusSeen].map(([s, c]) => `${s} → ${c === '—' ? T('not counted') : T(c)}`).join(' · ')) : null,
         unk.length ? h('details', { class: 'msg warn', style: 'margin-bottom:8px' }, h('summary', {}, `${unk.length} material codes are not in the cooler master – ${unk.reduce((a, x) => a + x[1].n, 0)} rows not counted. Add the coolers among them in Admin › Cooler master › Import list, then read the file again.`),
           h('div', { class: 'small', style: 'margin-top:6px;column-count:2' }, unk.map(([c, u]) => h('div', {}, `${c} ${u.name} (${u.n})`)))) : null,
@@ -3513,15 +3534,17 @@ function stockCountDlg() {
           byAlloc ? { label: 'Allocation', render: r => T(r.alloc) } : null, { label: 'In system', key: 'sys', num: 1 },
           { label: 'Counted', key: 'qty', num: 1 }, { label: 'Difference', num: 1, render: r => h('b', { style: r.diff ? `color:var(--${r.diff > 0 ? 'green' : 'red'})` : 'color:var(--muted)' }, r.diff > 0 ? `+${r.diff}` : r.diff) }].filter(Boolean), plan, { empty: 'No cooler models found in the file.' }));
     }
-    [sm, sq, sc, so, fixed, zero].forEach(x => x.addEventListener('change', refresh));
+    [sm, sq, sc, fixed, zero].forEach(x => x.addEventListener('change', refresh));
+    so.addEventListener('change', () => { locMap.clear(); refresh(); });
     fill(area, h('div', { class: 'form', style: 'margin-top:12px' }, field('Material code column', sm), field('Quantity column', sq), field('Category column (optional)', sc),
       field('Country / allocation', so), field('Category when there is no category column', fixed), field('Count date', date),
-      h('label', { class: 'f wide', style: 'flex-direction:row;gap:8px;align-items:center' }, zero, 'Models not in the file were counted as 0 (for the counted categories)')), prev,
+      h('label', { class: 'f wide', style: 'flex-direction:row;gap:8px;align-items:center' }, zero, 'Models not in the file were counted as 0 (for the counted categories)')), locBox, prev,
     h('div', { class: 'rowflex', style: 'margin-top:12px' }, h('button', { onclick: async (e) => {
       const btn = e.currentTarget, ch = plan.filter(p => p.diff);
       if (!ch.length) return toast('No differences – nothing to book.', 'warn');
       if (!await confirmBox('Stock count', `Book ${ch.length} stock count adjustment(s) dated ${dmy(date.value)}? This changes the Ādaži stock.`, 'Book adjustments')) return;
-      try { const r = await run(btn, () => APP.svc.stockCount(ch.map(p => ({ model: p.model, cat: p.cat, qty: p.qty, alloc: p.alloc || undefined })), { date: date.value, source: file.files[0] ? file.files[0].name : 'pasted' }));
+      try { if (so.value[0] === 'l') { const o = { ...savedLoc }; for (const [l, c] of locMap) o[l] = c; try { LS.set('bcs_count_locmap', JSON.stringify(o)); } catch { /* ignore */ } }
+        const r = await run(btn, () => APP.svc.stockCount(ch.map(p => ({ model: p.model, cat: p.cat, qty: p.qty, alloc: p.alloc || undefined })), { date: date.value, source: file.files[0] ? file.files[0].name : 'pasted' }));
         toast(`Stock count booked: ${r.changed} positions (+${r.plus} / −${r.minus}), reference ${r.ref}.`); btn.closest('dialog') && btn.closest('dialog').close(); }
       catch (x) { showErr(err, x); }
     } }, 'Book differences')));
