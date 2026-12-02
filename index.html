@@ -618,6 +618,12 @@ const LV = {
   "Delete user": "Dzēst lietotāju", "delete user": "lietotāja dzēšana", "You cannot delete your own account.": "Jūs nevarat dzēst savu kontu.",
   "The last active administrator cannot be deleted.": "Pēdējo aktīvo administratoru nevar dzēst.", "User {} deleted.": "Lietotājs {} izdzēsts.",
   "Delete user {}? The account can no longer sign in to the system. Records it created keep the name. This cannot be undone.": "Dzēst lietotāju {}? Konts vairs nevarēs pieteikties sistēmā. Ierakstos, ko tas izveidoja, vārds saglabājas. To nevar atsaukt.",
+  "— each row = 1 cooler —": "— katra rinda = 1 cooleris —", "No country – compare all countries together": "Bez valsts – salīdzināt visas valstis kopā",
+  "Country from serial number: {}": "Valsts pēc sērijas numura: {}", "Country column: {}": "Valsts kolonna: {}", "Country / allocation": "Valsts / piederība",
+  "Choose the material code column.": "Izvēlieties materiāla koda kolonnu.", "To scrap (not counted)": "Norakstīšanai (netiek skaitīti)", "No country in serial → Unallocated": "Sērijas numurā nav valsts → Nepiešķirts",
+  "Statuses": "Statusi", "not counted": "netiek skaitīts", "Invalid allocation {}.": "Nederīga piederība {}.",
+  "{} material codes are not in the cooler master – {} rows not counted. Add the coolers among them in Admin › Cooler master › Import list, then read the file again.": "{} materiālu kodi nav cooleru sarakstā – {} rindas netiek skaitītas. Coolerus no tiem pievienojiet sadaļā Administrēšana › Cooleru saraksts › Importēt sarakstu un nolasiet failu vēlreiz.",
+  "Upload the Ādaži stock list (Excel .xlsx or CSV) or paste it – either quantities, or one row per cooler with its serial number. With serial numbers, the country (LV / LT / EE) is taken from the serial and every country allocation is counted separately; otherwise a surplus is booked to Unallocated and a shortage is taken from Unallocated first, then from the countries. Each difference is a \"Stock count adjustment\" movement.": "Augšupielādējiet Ādažu krājumu sarakstu (Excel .xlsx vai CSV) vai ielīmējiet to – vai nu daudzumus, vai katru cooleri atsevišķā rindā ar sērijas numuru. Ar sērijas numuriem valsts (LV / LT / EE) tiek noteikta pēc sērijas numura, un katras valsts piederība tiek saskaitīta atsevišķi; citādi pārpalikums tiek grāmatots uz Nepiešķirto, bet iztrūkums vispirms tiek ņemts no Nepiešķirtā, tad no valstīm. Katra starpība ir kustība \"Inventarizācijas korekcija\".",
 };
 
 /* ==========================================================================================
@@ -633,7 +639,7 @@ const LV = {
 // ------------------------------------------------------------------------------------------
 const FIREBASE_CONFIG = { apiKey: "AIzaSyAZvMdud9u3Z_KfjQy20JeXZhUYwKAzHQQ", authDomain: "bcs-adazi.firebaseapp.com", projectId: "bcs-adazi", storageBucket: "bcs-adazi.firebasestorage.app", messagingSenderId: "439801242168", appId: "1:439801242168:web:9ae4bebd9ae106fb263ccd" };
 const FIREBASE_SDK = '10.12.2';
-const APP_VERSION = '2.5.1';
+const APP_VERSION = '2.5.2';
 const USER_DOMAIN = 'bcs.local'; // usernames without "@" become username@bcs.local in Firebase Auth
 
 // ------------------------------------------------------------------------------------------ constants
@@ -1176,7 +1182,7 @@ async function readXlsx(buf) {
     for (const c of r.getElementsByTagName('c')) {
       const t = c.getAttribute('t'), v = c.getElementsByTagName('v')[0], is = c.getElementsByTagName('is')[0];
       let val = v ? v.textContent : (is ? [...is.getElementsByTagName('t')].map(x => x.textContent).join('') : '');
-      if (t === 's') val = strings[Number(val)] || ''; else if ((!t || t === 'n') && val !== '' && !Number.isNaN(Number(val))) val = Number(val);
+      if (t === 's') val = strings[Number(val)] || ''; else if (t === 'b') val = val === '1'; else if ((!t || t === 'n') && val !== '' && !Number.isNaN(Number(val))) val = Number(val);
       row[colIx(c.getAttribute('r') || '')] = val;
     }
     rows.push(Array.from(row, x => (x == null ? '' : x)));
@@ -1596,6 +1602,7 @@ function createServices(store, session) {
     for (const r of rows) {
       if (!S.model(r.model)) throw bad(`Unknown model ${r.model}.`);
       if (!MOV_CATEGORIES.includes(r.cat)) throw bad(`Invalid stock category ${r.cat}.`);
+      if (r.alloc && !S.stockAllocations().includes(r.alloc)) throw bad(`Invalid allocation ${r.alloc}.`);
       nInt(r.qty, `${r.model} ${r.cat}`, 0, 100000);
     }
     const date = meta.date || today(), ref = `INV-${date.replace(/-/g, '')}`;
@@ -1604,6 +1611,12 @@ function createServices(store, session) {
       const chunk = rows.slice(i, i + 25);
       await tx(async t => {
         for (const r of chunk) {
+          if (r.alloc) { // counted per country allocation (serial lists)
+            const sysA = await stockRead(t, r.model, r.alloc, r.cat), d = r.qty - sysA; if (!d) continue; changed++;
+            if (d > 0) plus += d; else minus -= d;
+            await stockMove(t, ctx, { model: r.model, cat: r.cat, alloc: r.alloc, qty: d, movType: 'Stock count adjustment', docRef: ref, source: 'stock count', date, comment: `count ${r.qty}, system ${sysA}` });
+            continue;
+          }
           const allocs = S.stockAllocations();
           const cur = []; for (const a of allocs) cur.push({ a, q: await stockRead(t, r.model, a, r.cat) });
           const sys = cur.reduce((x, c) => x + c.q, 0); let diff = r.qty - sys;
@@ -3426,12 +3439,17 @@ async function viewHours(root) {
 
 // ================================================================ 5 INVENTORY
 // Upload a physical stock count of the Ādaži warehouse and book the differences.
+// Upload a physical count / inventory list of the Ādaži warehouse and book the differences.
+// Works with quantity lists and with serial lists (one row = one cooler; country from the serial prefix LV / LT / EE).
+const serialCountry = (v) => { const x = String(v || '').toUpperCase().replace(/[^A-Z0-9]/g, ''); return S.allCountries().find(c => x.startsWith(cc(c)) && /^\d/.test(x.slice(2))) || ''; };
 function stockCountDlg() {
   const err = errBox(), area = h('div');
   const file = h('input', { type: 'file', accept: '.xlsx,.csv,.txt' });
   const paste = h('textarea', { rows: 6, style: 'width:100%', placeholder: 'or paste here from Excel (with the header row): material code, quantity, category (optional) …' });
   const catOf = (v) => { const x = String(v || '').toLowerCase();
-    if (/fault|boj|defe|broken|repair|brāķ|brak/.test(x)) return 'Faulty'; if (/refurb|saremont|atjaun|ready|gatav/.test(x)) return 'Refurbished';
+    if (/scrap|norakst|write|utiliz/.test(x)) return '';
+    if (/to be|needs|need |waiting|fault|boj|defe|broken|repair|brāķ|brak|dirty|netīr|nesaremont|jāremont/.test(x)) return 'Faulty';
+    if (/refurb|saremont|atjaun|ready|gatav/.test(x)) return 'Refurbished';
     if (/reserv|rezerv/.test(x)) return 'Reserved'; if (/new|jaun|avail|pieejam|free/.test(x)) return 'Available'; return ''; };
   let rows = [];
   async function read() {
@@ -3440,48 +3458,77 @@ function stockCountDlg() {
   }
   function mapping() {
     let hr = 0; for (let i = 0; i < Math.min(10, rows.length); i++) if (rows[i].filter(x => typeof x === 'string' && x).length >= 2) { hr = i; break; }
+    const data = () => rows.slice(hr + 1).filter(r => r.some(x => x !== '' && x != null));
     const head = rows[hr].map((x, i) => String(x || `Column ${i + 1}`)), opt = [['', '—'], ...head.map((x, i) => [String(i), x])];
-    const guess = (re) => { const i = head.findIndex(x => re.test(x)); return i < 0 ? '' : String(i); };
-    const sm = sel('m', opt, guess(/materi|code|item|artik|kods|kodas|kood|sku/i)), sq = sel('q', opt, guess(/qty|quant|count|daudz|skaits|stock|atlik|kiekis|likut|kogus|laoseis|saldo|balance/i)), sc = sel('c', opt, guess(/categ|status|state|kategor|stāvok|condition/i));
+    const sample = data().slice(0, 200);
+    const share = (i, test) => sample.length ? sample.filter(r => test(r[i])).length / sample.length : 0;
+    const guess = (re, test) => { const i = head.findIndex((x, k) => re.test(x) && (!test || share(k, test) >= 0.6)); return i < 0 ? '' : String(i); };
+    const codes = new Set(C.models.map(m => String(m.base || m.code)));
+    // material: the column whose values are cooler codes; serial: values like LV10012345; quantity: a numeric column only
+    let mg = head.findIndex((x, k) => share(k, v => codes.has(String(v).trim())) >= 0.3); if (mg < 0) mg = Number(guess(/materi|code|item|artik|kods|kodas|kood|sku/i) || -1);
+    const sm = sel('m', opt, mg >= 0 ? String(mg) : '');
+    const sq = sel('q', [['', '— each row = 1 cooler —'], ...head.map((x, i) => [String(i), x])], guess(/qty|quant|count|daudz|skaits|stock|atlik|kiekis|likut|kogus|laoseis|saldo|balance/i, v => typeof v === 'number'));
+    const sc = sel('c', opt, guess(/condition|categ|status|state|kategor|stāvok/i));
+    const serialGuess = head.findIndex((x, k) => share(k, v => !!serialCountry(v)) >= 0.5);
+    const so = sel('so', [['', 'No country – compare all countries together'], ...(serialGuess >= 0 || true ? head.map((x, i) => [`s${i}`, `Country from serial number: ${x}`]) : []), ...head.map((x, i) => [`c${i}`, `Country column: ${x}`])], serialGuess >= 0 ? `s${serialGuess}` : '');
     const fixed = sel('fc', MOV_CATEGORIES.map(c => [c, c]), 'Faulty'), date = h('input', { type: 'date', value: today() });
     const zero = h('input', { type: 'checkbox', style: 'min-height:auto' });
     const prev = h('div'); let plan = [];
-    const data = () => rows.slice(hr + 1).filter(r => r.some(x => x !== ''));
     function refresh() {
-      if (sm.value === '' || sq.value === '') { fill(prev, h('div', { class: 'small muted' }, 'Choose the material and quantity columns.')); return; }
-      const mi = Number(sm.value), qi = Number(sq.value), ci = sc.value === '' ? -1 : Number(sc.value);
-      const agg = new Map(); let skipped = 0;
+      if (sm.value === '') { fill(prev, h('div', { class: 'small muted' }, 'Choose the material code column.')); return; }
+      const mi = Number(sm.value), qi = sq.value === '' ? -1 : Number(sq.value), ci = sc.value === '' ? -1 : Number(sc.value);
+      const byAlloc = so.value !== '', si = byAlloc ? Number(so.value.slice(1)) : -1, fromSerial = so.value[0] === 's';
+      const agg = new Map(), unknownCodes = new Map(), statusSeen = new Map(); let skipped = 0, noCountry = 0, scrap = 0;
       for (const r of data()) {
-        const m = String(r[mi]).trim(), md = S.model(m); if (!md) { skipped++; continue; }
-        const cat = ci >= 0 ? catOf(r[ci]) : fixed.value; if (!cat) { skipped++; continue; }
-        const q = Number(String(r[qi]).replace(/\s/g, '').replace(',', '.')); if (!Number.isFinite(q)) { skipped++; continue; }
-        agg.set(`${m}|${cat}`, (agg.get(`${m}|${cat}`) || 0) + q);
+        const m = String(r[mi]).trim();
+        if (!S.model(m)) { if (m) { const nm = r.find((x, k) => k !== mi && typeof x === 'string' && x.length > 6 && !serialCountry(x)) || ''; const u = unknownCodes.get(m) || { n: 0, name: String(nm).trim() }; u.n++; unknownCodes.set(m, u); } else skipped++; continue; }
+        const cat = ci >= 0 ? catOf(r[ci]) : fixed.value;
+        if (ci >= 0) statusSeen.set(String(r[ci]).trim(), cat || '—');
+        if (!cat) { if (ci >= 0 && /scrap|norakst/i.test(String(r[ci]))) scrap++; else skipped++; continue; }
+        const q = qi < 0 ? 1 : Number(String(r[qi]).replace(/\s/g, '').replace(',', '.')); if (!Number.isFinite(q)) { skipped++; continue; }
+        let a = '';
+        if (byAlloc) {
+          a = fromSerial ? serialCountry(r[si]) : (S.allCountries().find(x => [x.toLowerCase(), cc(x).toLowerCase()].includes(String(r[si]).trim().toLowerCase())) || '');
+          if (!a) { a = UNALLOC; noCountry++; }
+        }
+        const k = `${m}|${cat}|${a}`; agg.set(k, (agg.get(k) || 0) + q);
       }
-      if (zero.checked) { const cats = new Set([...agg.keys()].map(k => k.split('|')[1])); for (const md of S.models()) for (const c of cats) if (!agg.has(`${md.code}|${c}`)) agg.set(`${md.code}|${c}`, 0); }
-      const sysOf = (m, c) => S.stockAllocations().reduce((a, x) => a + S.stockOf(m, x, c), 0);
-      plan = [...agg].map(([k, q]) => { const [m, c] = k.split('|'); const sys = sysOf(m, c); return { model: m, name: (S.model(m) || {}).name || m, cat: c, qty: Math.round(q), sys, diff: Math.round(q) - sys }; })
-        .sort((a, b) => Math.abs(b.diff) - Math.abs(a.diff) || a.name.localeCompare(b.name));
-      const ch = plan.filter(p => p.diff);
-      fill(prev, h('div', { class: 'small', style: 'margin:8px 0' }, `${plan.length} counted positions · ${ch.length} differences (+${ch.filter(p => p.diff > 0).reduce((a, p) => a + p.diff, 0)} / −${ch.filter(p => p.diff < 0).reduce((a, p) => a - p.diff, 0)}) · ${skipped} rows ignored`),
-        table([{ label: 'Cooler model', render: r => h('div', {}, r.name, h('div', { class: 'small muted' }, r.model)) }, { label: 'Category', render: r => T(r.cat) }, { label: 'In system', key: 'sys', num: 1 },
-          { label: 'Counted', key: 'qty', num: 1 }, { label: 'Difference', num: 1, render: r => h('b', { style: r.diff ? `color:var(--${r.diff > 0 ? 'green' : 'red'})` : 'color:var(--muted)' }, r.diff > 0 ? `+${r.diff}` : r.diff) }], plan, { empty: 'No cooler models found in the file.' }));
+      if (zero.checked) {
+        const cats = new Set([...agg.keys()].map(k => k.split('|')[1])), allocs = byAlloc ? S.stockAllocations() : [''];
+        for (const md of S.models()) for (const c of cats) for (const a of allocs) if (!agg.has(`${md.code}|${c}|${a}`) && (byAlloc ? S.stockOf(md.code, a, c) : S.stockAllocations().reduce((x, y) => x + S.stockOf(md.code, y, c), 0))) agg.set(`${md.code}|${c}|${a}`, 0);
+      }
+      const sysOf = (m, c, a) => (a ? S.stockOf(m, a, c) : S.stockAllocations().reduce((x, y) => x + S.stockOf(m, y, c), 0));
+      plan = [...agg].map(([k, q]) => { const [m, c, a] = k.split('|'); const sys = sysOf(m, c, a); return { model: m, name: (S.model(m) || {}).name || m, cat: c, alloc: a, qty: Math.round(q), sys, diff: Math.round(q) - sys }; })
+        .sort((x, y) => x.name.localeCompare(y.name) || x.cat.localeCompare(y.cat) || x.alloc.localeCompare(y.alloc));
+      const ch = plan.filter(p => p.diff), tot = (c) => plan.filter(p => p.cat === c).reduce((x, p) => x + p.qty, 0);
+      const unk = [...unknownCodes].sort((a, b) => b[1].n - a[1].n);
+      fill(prev,
+        h('div', { class: 'small', style: 'margin:8px 0' }, `${plan.length} counted positions · ${ch.length} differences (+${ch.filter(p => p.diff > 0).reduce((a, p) => a + p.diff, 0)} / −${ch.filter(p => p.diff < 0).reduce((a, p) => a - p.diff, 0)}) · ${skipped} rows ignored`),
+        h('div', { class: 'small', style: 'margin-bottom:8px' }, MOV_CATEGORIES.filter(c => tot(c)).map(c => `${T(c)}: ${tot(c)}`).join(' · '),
+          scrap ? ` · ${T('To scrap (not counted)')}: ${scrap}` : '', byAlloc && noCountry ? ` · ${T('No country in serial → Unallocated')}: ${noCountry}` : ''),
+        statusSeen.size ? h('div', { class: 'small muted', style: 'margin-bottom:8px' }, `${T('Statuses')}: `, [...statusSeen].map(([s, c]) => `${s} → ${c === '—' ? T('not counted') : T(c)}`).join(' · ')) : null,
+        unk.length ? h('details', { class: 'msg warn', style: 'margin-bottom:8px' }, h('summary', {}, `${unk.length} material codes are not in the cooler master – ${unk.reduce((a, x) => a + x[1].n, 0)} rows not counted. Add the coolers among them in Admin › Cooler master › Import list, then read the file again.`),
+          h('div', { class: 'small', style: 'margin-top:6px;column-count:2' }, unk.map(([c, u]) => h('div', {}, `${c} ${u.name} (${u.n})`)))) : null,
+        table([{ label: 'Cooler model', render: r => h('div', {}, r.name, h('div', { class: 'small muted' }, r.model)) }, { label: 'Category', render: r => T(r.cat) },
+          byAlloc ? { label: 'Allocation', render: r => T(r.alloc) } : null, { label: 'In system', key: 'sys', num: 1 },
+          { label: 'Counted', key: 'qty', num: 1 }, { label: 'Difference', num: 1, render: r => h('b', { style: r.diff ? `color:var(--${r.diff > 0 ? 'green' : 'red'})` : 'color:var(--muted)' }, r.diff > 0 ? `+${r.diff}` : r.diff) }].filter(Boolean), plan, { empty: 'No cooler models found in the file.' }));
     }
-    [sm, sq, sc, fixed, zero].forEach(x => x.addEventListener('change', refresh));
+    [sm, sq, sc, so, fixed, zero].forEach(x => x.addEventListener('change', refresh));
     fill(area, h('div', { class: 'form', style: 'margin-top:12px' }, field('Material code column', sm), field('Quantity column', sq), field('Category column (optional)', sc),
-      field('Category when there is no category column', fixed), field('Count date', date),
+      field('Country / allocation', so), field('Category when there is no category column', fixed), field('Count date', date),
       h('label', { class: 'f wide', style: 'flex-direction:row;gap:8px;align-items:center' }, zero, 'Models not in the file were counted as 0 (for the counted categories)')), prev,
     h('div', { class: 'rowflex', style: 'margin-top:12px' }, h('button', { onclick: async (e) => {
       const btn = e.currentTarget, ch = plan.filter(p => p.diff);
       if (!ch.length) return toast('No differences – nothing to book.', 'warn');
       if (!await confirmBox('Stock count', `Book ${ch.length} stock count adjustment(s) dated ${dmy(date.value)}? This changes the Ādaži stock.`, 'Book adjustments')) return;
-      try { const r = await run(btn, () => APP.svc.stockCount(ch.map(p => ({ model: p.model, cat: p.cat, qty: p.qty })), { date: date.value, source: file.files[0] ? file.files[0].name : 'pasted' }));
+      try { const r = await run(btn, () => APP.svc.stockCount(ch.map(p => ({ model: p.model, cat: p.cat, qty: p.qty, alloc: p.alloc || undefined })), { date: date.value, source: file.files[0] ? file.files[0].name : 'pasted' }));
         toast(`Stock count booked: ${r.changed} positions (+${r.plus} / −${r.minus}), reference ${r.ref}.`); btn.closest('dialog') && btn.closest('dialog').close(); }
       catch (x) { showErr(err, x); }
     } }, 'Book differences')));
     refresh();
   }
   dialog('Stock count – Ādaži warehouse', h('div', {}, h('div', { class: 'small muted', style: 'margin-bottom:8px' },
-    'Upload the physical count (Excel .xlsx or CSV) or paste it. Counted quantities are compared with the system total per model and category (all countries together). A surplus is booked to Unallocated; a shortage is taken from Unallocated first, then from the countries. Each difference is a "Stock count adjustment" movement.'),
+    'Upload the Ādaži stock list (Excel .xlsx or CSV) or paste it – either quantities, or one row per cooler with its serial number. With serial numbers, the country (LV / LT / EE) is taken from the serial and every country allocation is counted separately; otherwise a surplus is booked to Unallocated and a shortage is taken from Unallocated first, then from the countries. Each difference is a "Stock count adjustment" movement.'),
   h('div', { class: 'rowflex' }, file, h('button', { class: 'ghost', onclick: read }, 'Read')), h('div', { style: 'margin-top:8px' }, paste), err, area), (close) => [h('button', { class: 'ghost', onclick: close }, 'Close')]);
 }
 async function viewInventory(root) {
