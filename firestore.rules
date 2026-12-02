@@ -1,6 +1,6 @@
 rules_version = '2';
 
-// Baltic Cooler Service Management System – Firestore security rules (v2.4.0 – depots, weekly meeting, dispatch, stock upload, request deadline / closed weeks, depot stock)
+// Baltic Cooler Service Management System – Firestore security rules (v2.4.0 – depots, weekly meeting, dispatch, stock upload, request deadline / closed weeks, depot stock, delete users)
 // Paste into Firebase console › Firestore Database › Rules › Publish.
 // Permissions come from the users/{uid} document that the administrator manages in the app.
 service cloud.firestore {
@@ -60,7 +60,7 @@ service cloud.firestore {
         || (request.auth.uid == uid && resource.data.active == true
             && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['mustChangePassword'])
             && request.resource.data.mustChangePassword == false);
-      allow delete: if false;
+      allow delete: if isAdmin() && request.auth.uid != uid;
     }
 
     // ---------------------------------------------------------------- master data
