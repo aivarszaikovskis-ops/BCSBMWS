@@ -259,7 +259,7 @@ Lietotājs ar attiecīgajām tiesībām teorētiski varētu apiet lietotni un ie
 
 ## 10. Nedēļas cikls: noliktavu pieteikumi → sapulce → nosūtīšana (v2.2)
 
-Šis cikls aizstāj tiešsaistes Excel failu ar pasūtījumiem. Diena vienmēr ir **kraušanas diena Ādažos**, kad coolerim jau jābūt gatavam. Saremontētajiem cooleriem Service Center termiņš "jābūt gatavam līdz" ir kraušanas diena mīnus 2 darba dienas. Dienu skaitu var mainīt sadaļā Admin › KPI & cooler types.
+Šis cikls aizstāj tiešsaistes Excel failu ar pasūtījumiem. Diena vienmēr ir **kraušanas diena Ādažos**, kad coolerim jau jābūt gatavam. Saremontētajiem cooleriem Service Center termiņš "jābūt gatavam līdz" ir kraušanas diena mīnus 1 darba diena. Dienu skaitu var mainīt sadaļā Admin › KPI & cooler types.
 
 ### 10.1. Noliktavas pieteikums (ekrāns "Depot requests")
 

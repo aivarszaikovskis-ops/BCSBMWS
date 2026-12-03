@@ -249,6 +249,15 @@ input:disabled, select:disabled, textarea:disabled { opacity: .55; cursor: not-a
 .floor-plus:disabled { background: #c9d0dc; }
 .floor-c { min-height: 48px; min-width: 64px; font-size: 18px; font-weight: 800; background: #fff; color: var(--indigo); border: 2px solid var(--line); }
 .floor-c.on { background: var(--indigo); color: #fff; }
+/* TV – ready by day */
+.tv-days .tv-cols, .tv-days .tv-row { grid-template-columns: minmax(220px, 1.7fr) repeat(var(--nd), minmax(0, 1fr)) 0.7fr; }
+.tv-dcell { text-align: center; border-radius: 8px; padding: .35vw .2vw; background: #e8f0ff; }
+.tv-dcell b { display: block; font-weight: 800; color: var(--indigo); font-size: clamp(20px, 2.1vw, 52px); line-height: 1; }
+.tv-dcell span { display: block; color: var(--muted); font-size: clamp(10px, .8vw, 20px); margin-top: .2vw; }
+.tv-dcell.today { background: #fff3c4; } .tv-dcell.late { background: #ffe0e0; } .tv-dcell.late b, .tv-dcell.late span { color: var(--red); }
+.tv-dcell.none { background: transparent; color: #c9d0dc; font-size: clamp(16px, 1.4vw, 36px); }
+.tv-late-h { color: #ff9b9b; } .tv-today-h { color: #ffe27a; }
+.tv-days .tv-model { font-size: clamp(16px, 1.45vw, 36px); line-height: 1.15; }
 
 </style>
 </head>
@@ -665,6 +674,8 @@ const LV = {
   "Depots marked \"— skip —\" are not imported. A missing depot can be added in Admin › Countries, depots & lists, then read the file again.": "Noliktavas ar \"— izlaist —\" netiek importētas. Trūkstošu noliktavu var pievienot sadaļā Administrēšana › Valstis, noliktavas un saraksti un nolasīt failu vēlreiz.",
   "Not in the cooler master (skipped)": "Nav cooleru sarakstā (izlaists)", "lines are already decided in the meeting and are not changed.": "rindas jau izlemtas sapulcē un netiek mainītas.",
   "Nothing to import.": "Nav ko importēt.", "Import {} request line(s) with {} coolers for {}?": "Importēt {} pieprasījuma rindas ar {} cooleriem nedēļai {}?", "Imported {} request line(s).": "Importētas {} pieprasījuma rindas.",
+  "LATER": "VĒLĀK", "TODAY": "ŠODIEN", "COOLER MODEL · MUST BE READY BY": "COOLERA MODELIS · JĀBŪT GATAVAM LĪDZ", "Service Centre · Ready by day": "Servisa centrs · Gatavība pa dienām",
+  "Show by day": "Rādīt pa dienām", "MON": "P", "TUE": "O", "WED": "T", "THU": "C", "FRI": "PK",
 };
 
 /* ==========================================================================================
@@ -680,7 +691,7 @@ const LV = {
 // ------------------------------------------------------------------------------------------
 const FIREBASE_CONFIG = { apiKey: "AIzaSyAZvMdud9u3Z_KfjQy20JeXZhUYwKAzHQQ", authDomain: "bcs-adazi.firebaseapp.com", projectId: "bcs-adazi", storageBucket: "bcs-adazi.firebasestorage.app", messagingSenderId: "439801242168", appId: "1:439801242168:web:9ae4bebd9ae106fb263ccd" };
 const FIREBASE_SDK = '10.12.2';
-const APP_VERSION = '2.6.0';
+const APP_VERSION = '2.6.1';
 const USER_DOMAIN = 'bcs.local'; // usernames without "@" become username@bcs.local in Firebase Auth
 
 // ------------------------------------------------------------------------------------------ constants
@@ -728,7 +739,7 @@ const DEFAULT_SETTINGS = {
   countries: [{ name: 'Latvia', active: true }, { name: 'Lithuania', active: true }, { name: 'Estonia', active: true }],
   activities: ['Refurbishment', 'Warehouse / Picking', 'Loading / Distribution', 'Cleaning / Workshop', 'Training', 'Technical / Repairs', 'Administration', 'Other'],
   // planning & loading
-  prepDays: 2, dayFte: 6, trackNewStock: false, cutoffDow: 4, cutoffTime: '12:00',
+  prepDays: 1, dayFte: 6, trackNewStock: false, cutoffDow: 4, cutoffTime: '12:00',
   slots: ['Morning', 'Midday', 'Evening'],
   purposes: ['Stock', 'Tender', 'Installation', 'Technical'],
   depots: [
@@ -4300,16 +4311,44 @@ async function viewBonus(root) {
 async function viewTV() {
   document.body.classList.add('tv');
   const wrap = h('div', { class: 'tv-wrap' }); fill($root, wrap);
-  let mode = LS.get('bcs_tv_mode') || 'model';
+  const MODES = ['days', 'model', 'lines'];
+  let mode = MODES.includes(LS.get('bcs_tv_mode2')) ? LS.get('bcs_tv_mode2') : 'days';
+  const MODE_TITLE = { days: 'Service Centre · Ready by day', model: 'Service Centre · Need by model and country', lines: 'Service Centre · Refurbishment queue' };
+  const MODE_LINK = { days: 'Show by model and country', model: 'Show individual lines', lines: 'Show by day' };
   async function load() {
     const d = serviceQueue(), t = d.totals, nb = needByModel(d.lines);
-    const modeLink = h('a', { href: '#', class: 'tv-mode', onclick: (e) => { e.preventDefault(); mode = mode === 'model' ? 'lines' : 'model'; try { LS.set('bcs_tv_mode', mode); } catch { /* ignore */ } load(); } },
-      mode === 'model' ? 'Show individual lines' : 'Show by model and country');
-    const head = h('div', { class: 'tv-head' }, logoImg(), h('h1', {}, mode === 'model' ? 'Service Centre · Need by model and country' : 'Service Centre · Refurbishment queue'),
+    const modeLink = h('a', { href: '#', class: 'tv-mode', onclick: (e) => { e.preventDefault(); mode = MODES[(MODES.indexOf(mode) + 1) % MODES.length]; try { LS.set('bcs_tv_mode2', mode); } catch { /* ignore */ } load(); } }, MODE_LINK[mode]);
+    const head = h('div', { class: 'tv-head' }, logoImg(), h('h1', {}, MODE_TITLE[mode]),
       h('div', { class: 'tv-stats' }, h('span', {}, 'To refurbish', h('b', {}, t.outstanding)),
         ...nb.countries.map(c => h('span', {}, cc(c), h('b', {}, nb.totals[c] || 0))), h('span', {}, 'Late', h('b', {}, t.late)), h('span', {}, 'Done today', h('b', {}, t.producedToday))));
     const foot = h('div', { class: 'tv-foot' }, h('span', {}, `Updated ${dmyt(nowTs())} · updates instantly on every change`, modeLink),
       APP.me.role === 'tv' ? h('a', { href: '#', onclick: (e) => { e.preventDefault(); APP.auth.signOut(); } }, 'Sign out') : h('a', { href: `#/${defaultRoute() === 'tv' ? 'service-center' : defaultRoute()}` }, 'Exit TV mode'));
+    if (mode === 'days') {
+      // columns = "ready by" days: overdue, the next 6 working days, later; rows = cooler models
+      const t0 = today(), cols = []; let dd = isWeekend(t0) ? nextWorkday(t0) : t0;
+      for (let i = 0; i < 6; i++) { cols.push(dd); dd = nextWorkday(dd); }
+      const last = cols[cols.length - 1];
+      const colOf = (r) => (r.deadline < t0 ? 'late' : r.deadline > last ? 'later' : cols.includes(r.deadline) ? r.deadline : cols.find(c => c >= r.deadline) || 'later');
+      const keys = ['late', ...cols, 'later'];
+      const cell = (ls) => { const q = ls.reduce((a, r) => a + r.remaining, 0); if (!q) return null;
+        const byC = nb.countries.map(c => [c, ls.filter(r => r.country === c).reduce((a, r) => a + r.remaining, 0)]).filter(x => x[1]);
+        return { q, byC }; };
+      const rowsD = nb.rows.map(m => { const ls = d.lines.filter(r => r.modelCode === m.code && r.remaining > 0); const o = { m, cells: {} }; for (const k of keys) o.cells[k] = cell(ls.filter(r => colOf(r) === k)); return o; })
+        .filter(o => keys.some(k => o.cells[k]));
+      const used = keys.filter(k => k !== 'late' && k !== 'later' || rowsD.some(o => o.cells[k]));
+      const dayLabel = (k) => (k === 'late' ? T('LATE') : k === 'later' ? T('LATER') : `${T(['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][parseDate(k).getDay()]).toUpperCase()} ${dm(k)}${k === t0 ? ` · ${T('TODAY')}` : ''}`);
+      const colTot = (k) => rowsD.reduce((a, o) => a + (o.cells[k] ? o.cells[k].q : 0), 0);
+      fill(wrap, head,
+        h('div', { class: 'tv-days', style: `--nd:${used.length}` },
+          h('div', { class: 'tv-cols' }, h('div', {}, 'COOLER MODEL · MUST BE READY BY'), ...used.map(k => h('div', { class: `center ${k === 'late' ? 'tv-late-h' : ''} ${k === t0 ? 'tv-today-h' : ''}` }, dayLabel(k))), h('div', { class: 'center' }, 'TOTAL')),
+          rowsD.length ? rowsD.map(o => h('div', { class: 'tv-row' },
+            h('div', {}, h('div', { class: 'tv-model' }, o.m.name), h('div', { class: 'tv-code' }, `${o.m.code} · ${o.m.type}  ·  ${T('Faulty in Ādaži')}: ${o.m.faulty}`)),
+            ...used.map(k => { const c = o.cells[k]; return c ? h('div', { class: `tv-dcell ${k === 'late' ? 'late' : ''} ${k === t0 ? 'today' : ''}` }, h('b', {}, c.q), h('span', {}, c.byC.map(([cn, q]) => `${cc(cn)} ${q}`).join(' · '))) : h('div', { class: 'tv-dcell none' }, '–'); }),
+            h('div', { class: 'tv-total' }, o.m.total))) : h('div', { class: 'empty', style: 'font-size:28px' }, 'All demand completed.'),
+          rowsD.length ? h('div', { class: 'tv-row tv-sum' }, h('div', { class: 'tv-country' }, 'TOTAL'), ...used.map(k => h('div', { class: `tv-dcell ${k === 'late' ? 'late' : ''}` }, h('b', {}, colTot(k) || '–'))), h('div', { class: 'tv-total' }, nb.total)) : null),
+        foot);
+      return;
+    }
     if (mode === 'model') {
       const cnum = (c) => (!c || !c.qty ? h('div', { class: 'tv-cnum none' }, h('b', {}, '–')) : h('div', { class: `tv-cnum ${c.late ? 'late' : ''}` }, h('b', {}, c.qty), h('span', {}, `by ${dm(c.deadline)}`)));
       fill(wrap, head,
