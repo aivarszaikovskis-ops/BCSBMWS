@@ -229,6 +229,26 @@ tr.need-row.picked td { background: #e8f0ff; }
 .lang-switch.dark button { color: #dbe8ff; }
 .lang-switch.dark button.on { background: #fff; color: var(--indigo); }
 input:disabled, select:disabled, textarea:disabled { opacity: .55; cursor: not-allowed; }
+/* service floor (touch screen) */
+.floor-top { display: flex; flex-direction: column; gap: 12px; }
+.floor-tech { min-height: 44px; padding: 8px 16px; font-size: 16px; background: #fff; color: var(--indigo); border: 2px solid var(--line); border-radius: 12px; }
+.floor-tech.on { background: var(--indigo); color: #fff; border-color: var(--indigo); }
+.floor-stats { display: flex; flex-wrap: wrap; gap: 10px; align-items: stretch; }
+.floor-stats > div { background: var(--soft); border-radius: 12px; padding: 8px 14px; display: flex; flex-direction: column; min-width: 130px; }
+.floor-stats span { font-size: 12px; color: var(--muted); } .floor-stats b { font-size: 28px; color: var(--indigo); line-height: 1.1; }
+.floor-extra { margin-left: auto; min-height: 56px; padding: 10px 22px; font-size: 18px; font-weight: 800; background: #f59e0b; color: #fff; border-radius: 12px; }
+.floor-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; margin-bottom: 16px; }
+.floor-card { background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; box-shadow: 0 1px 3px rgba(0,0,0,.05); }
+.floor-card.late { border-color: var(--red); }
+.floor-name { font-weight: 800; font-size: 17px; color: var(--indigo); }
+.floor-row { display: grid; grid-template-columns: 44px 1fr 84px; align-items: center; gap: 8px; margin-top: 8px; }
+.floor-cc { font-weight: 800; font-size: 18px; }
+.floor-q b { font-size: 24px; color: var(--indigo); display: block; line-height: 1; } .floor-q span { font-size: 12px; color: var(--muted); }
+.floor-q .late { color: var(--red) !important; }
+.floor-plus { min-height: 56px; font-size: 24px; font-weight: 800; background: var(--green, #2e9e4f); color: #fff; border-radius: 12px; }
+.floor-plus:disabled { background: #c9d0dc; }
+.floor-c { min-height: 48px; min-width: 64px; font-size: 18px; font-weight: 800; background: #fff; color: var(--indigo); border: 2px solid var(--line); }
+.floor-c.on { background: var(--indigo); color: #fff; }
 
 </style>
 </head>
@@ -627,6 +647,24 @@ const LV = {
   "Country by warehouse: {}": "Valsts pēc noliktavas: {}", "No country → Unallocated": "Bez valsts → Nepiešķirts", "— Unallocated —": "— Nepiešķirts —",
   "Every cooler in a warehouse belongs to the country chosen here (remembered for the next count).": "Visi noliktavas cooleri pieder šeit izvēlētajai valstij (tiek atcerēts nākamajai inventarizācijai).",
   "Warehouse in file": "Noliktava failā", "Rows": "Rindas",
+  // service floor + request import
+  "Service floor": "Servisa darba vieta", "Technician:": "Tehniķis:", "Done today – from the list": "Šodien gatavi – no saraksta", "Done today – outside the list": "Šodien gatavi – ārpus saraksta",
+  "Total today": "Kopā šodien", "{} today": "{} šodien", "Still to refurbish": "Vēl jāsaremontē", "+ Outside the list": "+ Ārpus saraksta", "Outside the list": "Ārpus saraksta",
+  "+1 {} · {} ({})": "+1 {} · {} ({})", "No open line for this model and country.": "Šim modelim un valstij nav atvērtas rindas.",
+  "Refurbished outside the list": "Saremontēts ārpus saraksta", "Country": "Valsts",
+  "Technician: {}. A cooler that was refurbished although it is not on the request list – booked from faulty to refurbished stock and counted in the KPI.": "Tehniķis: {}. Cooleris, kas saremontēts, lai gan nav pieprasījumu sarakstā – tiek pārgrāmatots no bojātajiem uz saremontētajiem un ieskaitīts KPI.",
+  "{}: +{} outside the list": "{}: +{} ārpus saraksta", "Nothing approved to refurbish.": "Nav apstiprināta remonta.", "Registered today ({})": "Šodien reģistrēts ({})",
+  "For the technicians: press +1 for every cooler that is ready, and \"+ Outside the list\" for coolers refurbished that are not on the request list.": "Tehniķiem: spiediet +1 par katru gatavo cooleri un \"+ Ārpus saraksta\" par saremontētiem cooleriem, kuru nav pieprasījumu sarakstā.",
+  "production outside the list": "remonts ārpus saraksta", "outside the list": "ārpus saraksta",
+  "⬆ Import requests": "⬆ Importēt pieprasījumus", "Import requests from Excel": "Pieprasījumu imports no Excel", "Import requests": "Importēt pieprasījumus",
+  "or paste the planning table from Excel (rows with Material, Material description, WH, Monday … Friday)": "vai ielīmējiet plānošanas tabulu no Excel (rindas ar Material, Material description, WH, Monday … Friday)",
+  "Upload the planning file (Excel .xlsx or CSV) or paste the table: Material, Material description, WH (depot), Monday … Friday. Each number becomes a request for that depot and loading day. Lines that are not approved yet are updated; lines already decided are left unchanged.": "Augšupielādējiet plānošanas failu (Excel .xlsx vai CSV) vai ielīmējiet tabulu: Material, Material description, WH (noliktava), Monday … Friday. Katrs skaitlis kļūst par pieprasījumu šai noliktavai un kraušanas dienai. Vēl neapstiprinātās rindas tiek atjauninātas; jau izlemtās netiek mainītas.",
+  "Could not find the row with the weekdays (Monday … Friday).": "Neatradu rindu ar nedēļas dienām (Monday … Friday).", "Could not find the Material and WH (depot) columns.": "Neatradu Material un WH (noliktavas) kolonnas.",
+  "Week (Monday)": "Nedēļa (pirmdiena)", "Approve immediately as refurbished (otherwise they come in as \"not approved\" for the meeting)": "Uzreiz apstiprināt kā saremontētus (citādi tie ienāk kā \"nav apstiprināts\" sapulcei)",
+  "Week taken from the dates in the file": "Nedēļa ņemta no datumiem failā", "lines": "rindas", "units": "gab.", "Depots in the file": "Noliktavas failā", "Depot in file": "Noliktava failā", "— skip —": "— izlaist —",
+  "Depots marked \"— skip —\" are not imported. A missing depot can be added in Admin › Countries, depots & lists, then read the file again.": "Noliktavas ar \"— izlaist —\" netiek importētas. Trūkstošu noliktavu var pievienot sadaļā Administrēšana › Valstis, noliktavas un saraksti un nolasīt failu vēlreiz.",
+  "Not in the cooler master (skipped)": "Nav cooleru sarakstā (izlaists)", "lines are already decided in the meeting and are not changed.": "rindas jau izlemtas sapulcē un netiek mainītas.",
+  "Nothing to import.": "Nav ko importēt.", "Import {} request line(s) with {} coolers for {}?": "Importēt {} pieprasījuma rindas ar {} cooleriem nedēļai {}?", "Imported {} request line(s).": "Importētas {} pieprasījuma rindas.",
 };
 
 /* ==========================================================================================
@@ -642,7 +680,7 @@ const LV = {
 // ------------------------------------------------------------------------------------------
 const FIREBASE_CONFIG = { apiKey: "AIzaSyAZvMdud9u3Z_KfjQy20JeXZhUYwKAzHQQ", authDomain: "bcs-adazi.firebaseapp.com", projectId: "bcs-adazi", storageBucket: "bcs-adazi.firebasestorage.app", messagingSenderId: "439801242168", appId: "1:439801242168:web:9ae4bebd9ae106fb263ccd" };
 const FIREBASE_SDK = '10.12.2';
-const APP_VERSION = '2.5.3';
+const APP_VERSION = '2.6.0';
 const USER_DOMAIN = 'bcs.local'; // usernames without "@" become username@bcs.local in Firebase Auth
 
 // ------------------------------------------------------------------------------------------ constants
@@ -1697,6 +1735,37 @@ function createServices(store, session) {
     });
   }
 
+  // Refurbished cooler that is not on any request line ("outside the list"): same stock and KPI booking, no demand line.
+  async function registerExtra(b, o) {
+    const ctx = ctxOf(o);
+    const qty = b.qty == null ? 1 : Number(b.qty);
+    if (!Number.isInteger(qty) || qty <= 0 || qty > 50) throw bad('Quantity must be a whole number between 1 and 50.');
+    const md = S.model(b.modelCode); if (!md || !md.active) throw bad('Select an active cooler model.');
+    if (!S.allCountries().includes(b.country)) throw bad('Select a valid country.');
+    const requestId = String(b.requestId || uuid()).replace(/\//g, '_');
+    return tx(async t => {
+      const ts = ctx.at || nowTs(), date = ts.slice(0, 10);
+      const dup = await t.get(`production/${requestId}`);
+      if (dup) throw conflict(`Duplicate submission – already registered as ${dup.no}.`, 'DUPLICATE');
+      const fm = S.material(md.code);
+      const own = await stockRead(t, fm, b.country, 'Faulty'), pool = await stockRead(t, fm, UNALLOC, 'Faulty');
+      if (own + pool < qty) throw conflict(`No faulty ${md.name} available for ${b.country} (country ${own}, unallocated ${pool}).`, 'NO_FAULTY_STOCK');
+      const fromOwn = Math.min(own, qty), fromPool = qty - fromOwn;
+      const no = await nextNo(t, 'production', 'PRD-', 6);
+      const faultyFrom = fromPool === 0 ? b.country : (fromOwn === 0 ? UNALLOC : `${b.country} ${fromOwn} + ${UNALLOC} ${fromPool}`);
+      const [wp, w] = await weekDoc(t, date);
+      const base = { model: md.code, movType: 'Refurbishment', docRef: no, source: 'production', date, comment: 'outside the list' };
+      if (fromOwn) await stockMove(t, ctx, { ...base, model: fm, alloc: b.country, cat: 'Faulty', qty: -fromOwn });
+      if (fromPool) await stockMove(t, ctx, { ...base, model: fm, alloc: UNALLOC, cat: 'Faulty', qty: -fromPool });
+      await stockMove(t, ctx, { ...base, alloc: b.country, cat: 'Refurbished', qty });
+      const day = dayOf(w, date), k = `${b.country}|${md.code}`; day.u[k] = (day.u[k] || 0) + qty; w.prod += qty; t.set(wp, w);
+      t.set(`production/${requestId}`, { no, ts, date, week: isoLabel(date), demandId: '', extra: true, modelCode: md.code, type: md.type, country: b.country, qty, faultyFrom,
+        technician: b.technician || ctx.user, uid: ctx.uid, user: ctx.user, comment: b.comment || '', createdAt: nowTs() });
+      audit(t, ctx, 'Service Center', 'production outside the list', no, { model: md.code, country: b.country, qty, faulty_from: faultyFrom });
+      return { no };
+    });
+  }
+
   // ---------------------------------------------------------------- work hours
   function validateHours(b, isNew) {
     const s = S.settings();
@@ -2046,7 +2115,7 @@ function createServices(store, session) {
     });
   }
 
-  return { deleteUser, stockCount, setWeekClosed, decideMany, saveStockSnapshot, importModels, saveRequests, decideLine, saveTruck, cancelTruck, assignLines, loadLines, saveDayFte, createDemand, changeDemandQty, updateDemand, registerProduction, createHours, updateHours, createMovement, createTransfer, setTransferStatus,
+  return { registerExtra, deleteUser, stockCount, setWeekClosed, decideMany, saveStockSnapshot, importModels, saveRequests, decideLine, saveTruck, cancelTruck, assignLines, loadLines, saveDayFte, createDemand, changeDemandQty, updateDemand, registerProduction, createHours, updateHours, createMovement, createTransfer, setTransferStatus,
     savePlan, saveEmployee, saveModel, saveSettings, saveUser, setOwnFlags, setLevelRate, addLevel, setEmployeeLevel, setBonusApproval, bootstrapDatabase };
 }
 
@@ -2495,6 +2564,7 @@ const ROUTES = [
   { id: 'planning', label: 'Weekly meeting', perm: 'planning', view: () => viewPlanning },
   { id: 'dispatch', label: 'Dispatch', perm: 'dispatch', view: () => viewDispatch },
   { id: 'service-center', label: 'Service Center', perm: 'production', view: () => viewServiceCenter },
+  { id: 'floor', label: 'Service floor', perm: 'production', view: () => viewFloor },
   { id: 'work-hours', label: 'Work Hours', perm: 'work_hours', view: () => viewHours },
   { id: 'inventory', label: 'Inventory', perm: 'inventory', view: () => viewInventory },
   { id: 'transfers', label: 'Transfers', perm: 'transfers', view: () => viewTransfers },
@@ -2887,7 +2957,8 @@ async function viewPlanning(root) {
     field('Depot', sel('d', ['All', ...S.depots().filter(d => st.country === 'All' || d.country === st.country).map(d => d.name)], st.depot, { onchange: e => { st.depot = e.target.value; load(); } })),
     field('Show', sel('s', [['all', 'All lines'], ['open', 'Only not approved']], st.show, { onchange: e => { st.show = e.target.value; load(); } })),
     field('Rows under each model', sel('g', [['depot', 'Depots'], ['country', 'Countries (LV / LT / EE)']], st.group, { onchange: e => { st.group = e.target.value; try { LS.set('bcs_meet_group', st.group); } catch { /* ignore */ } load(); } })),
-    h('span', { class: 'spacer' }), can('planning') ? h('button', { class: 'ghost', onclick: () => stockUploadDlg() }, '⬆ Upload stock') : null,
+    h('span', { class: 'spacer' }), can('planning') ? h('button', { class: 'ghost', onclick: () => importRequestsDlg(st.ws) }, '⬆ Import requests') : null,
+    can('planning') ? h('button', { class: 'ghost', onclick: () => stockUploadDlg() }, '⬆ Upload stock') : null,
     can('planning') ? h('button', { class: 'ghost', onclick: () => addLine() }, '+ Line') : null, exportBtn(() => REPORTS.demand(lines)));
   async function sub() {
     const key = isoLabel(st.ws); if (key === st.key) return; st.key = key; stopView();
@@ -3153,6 +3224,170 @@ function needTable(nb, { onPick, picked } = {}) {
   return t;
 }
 
+// ================================================================ SERVICE FLOOR (touch screen for the technicians)
+async function viewFloor(root) {
+  let todayRows = [], tech = LS.get('bcs_floor_tech') || '', busy = false;
+  const body = h('div');
+  async function sub() { stopView(); await viewListen({ coll: 'production', q: { where: [['date', '==', today()]] } }, v => { todayRows = v.sort((a, b) => String(b.ts).localeCompare(String(a.ts))); }); }
+  const techs = () => S.employees(false);
+  async function plusOne(model, country, btn) {
+    if (!tech) return toast('Select the technician first.', 'warn');
+    if (busy) return; busy = true;
+    try {
+      const line = serviceQueue().lines.find(r => r.modelCode === model && r.country === country && r.remaining > 0);
+      if (!line) throw bad('No open line for this model and country.');
+      await run(btn, () => APP.svc.registerProduction({ demandId: line._id, qty: 1, technician: tech, requestId: uuid() }));
+      toast(`+1 ${(S.model(model) || {}).name || model} · ${cc(country)} (${line.no})`);
+    } catch (x) { toast(friendly(x), 'err', 7000); } finally { busy = false; }
+  }
+  function extraDlg(preModel) {
+    if (!tech) return toast('Select the technician first.', 'warn');
+    const err = errBox(); let country = S.countries()[0];
+    const model = sel('modelCode', S.models(false).map(m => [m.code, `${m.name} (${m.code})`]), preModel || '');
+    const ctryBtns = h('div', { class: 'rowflex' });
+    const drawC = () => fill(ctryBtns, S.countries().map(c => h('button', { type: 'button', class: `floor-c ${c === country ? 'on' : ''}`, onclick: () => { country = c; drawC(); } }, cc(c))));
+    drawC();
+    const qty = h('input', { type: 'number', name: 'qty', min: 1, max: 50, value: 1, class: 'qty' }), comment = h('input', { name: 'comment', placeholder: 'comment' });
+    dialog('Refurbished outside the list', h('div', { class: 'form' },
+      h('div', { class: 'wide small muted' }, `Technician: ${tech}. A cooler that was refurbished although it is not on the request list – booked from faulty to refurbished stock and counted in the KPI.`),
+      field('Cooler model', model, 'wide'), h('div', { class: 'wide' }, h('div', { class: 'small muted', style: 'margin-bottom:4px' }, 'Country'), ctryBtns), field('Quantity', qty), field('Comment', comment), err),
+    (close) => [h('button', { class: 'ghost', onclick: close }, 'Cancel'), h('button', { onclick: async (e) => {
+      try { const r = await run(e.currentTarget, () => APP.svc.registerExtra({ modelCode: model.value, country, qty: Number(qty.value), comment: comment.value, technician: tech, requestId: uuid() }));
+        toast(`${r.no}: +${qty.value} outside the list`); close(); } catch (x) { showErr(err, x); }
+    } }, 'Register')]);
+  }
+  async function load() {
+    if (dialogOpen()) return;
+    const q = serviceQueue(), nb = needByModel(q.lines);
+    const list = todayRows.filter(p => !p.extra).reduce((a, p) => a + p.qty, 0), extra = todayRows.filter(p => p.extra).reduce((a, p) => a + p.qty, 0);
+    const mine = todayRows.filter(p => p.technician === tech).reduce((a, p) => a + p.qty, 0);
+    const people = techs();
+    fill(body,
+      h('div', { class: 'card floor-top' },
+        h('div', { class: 'rowflex', style: 'flex-wrap:wrap;gap:8px' }, h('b', {}, 'Technician:'),
+          people.map(e => h('button', { class: `floor-tech ${e.fullName === tech ? 'on' : ''}`, onclick: () => { tech = e.fullName; try { LS.set('bcs_floor_tech', tech); } catch { /* ignore */ } load(); } }, e.fullName))),
+        h('div', { class: 'floor-stats' },
+          h('div', {}, h('span', {}, 'Done today – from the list'), h('b', {}, list)), h('div', {}, h('span', {}, 'Done today – outside the list'), h('b', {}, extra)),
+          h('div', {}, h('span', {}, 'Total today'), h('b', {}, list + extra)), tech ? h('div', {}, h('span', {}, `${tech} today`), h('b', {}, mine)) : null,
+          h('div', {}, h('span', {}, 'Still to refurbish'), h('b', {}, nb.total)),
+          h('button', { class: 'floor-extra', onclick: () => extraDlg() }, '+ Outside the list'))),
+      nb.rows.length ? h('div', { class: 'floor-grid' }, nb.rows.map(r => h('div', { class: `floor-card ${r.late ? 'late' : ''}` },
+        h('div', { class: 'floor-name' }, r.name), h('div', { class: 'small muted' }, `${r.code} · ${r.type} · ${T('Faulty in Ādaži')}: ${r.faulty}${r.urgent ? T(' · URGENT') : ''}`),
+        nb.countries.filter(c => r.c[c] && r.c[c].qty).map(c => { const x = r.c[c], fa = x.faulty;
+          return h('div', { class: 'floor-row' }, h('div', { class: 'floor-cc' }, cc(c)),
+            h('div', { class: 'floor-q' }, h('b', { class: x.late ? 'late' : '' }, x.qty), h('span', { class: x.late ? 'late' : '' }, T(`by ${dm(x.deadline)}`))),
+            h('button', { class: 'floor-plus', disabled: fa > 0 ? null : 'disabled', title: fa > 0 ? '' : 'No faulty unit of this model available for this country', onclick: (e) => plusOne(r.code, c, e.currentTarget) }, '+1')); }),
+        h('button', { class: 'sm ghost', style: 'margin-top:6px', onclick: () => extraDlg(r.code) }, '+ Outside the list')))) : h('div', { class: 'empty', style: 'font-size:22px' }, 'Nothing approved to refurbish.'),
+      h('div', { class: 'card' }, h('h2', {}, `Registered today (${todayRows.length})`), table([{ label: 'Time', render: r => String(r.ts).slice(11, 16) },
+        { label: 'Cooler model', render: r => (S.model(r.modelCode) || {}).name || r.modelCode }, { label: 'Country', render: r => cc(r.country) }, { label: 'Qty', key: 'qty', num: 1 },
+        { label: 'Line', render: r => (r.extra ? h('span', { class: 'b b-warn' }, 'Outside the list') : r.demandId) }, { label: 'Technician', key: 'technician' }], todayRows, { empty: 'Nothing registered yet today.' })));
+  }
+  fill(root, page('Service floor', 'For the technicians: press +1 for every cooler that is ready, and "+ Outside the list" for coolers refurbished that are not on the request list.'), body);
+  await sub(); APP.refresh = load; await load();
+}
+
+// ================================================================ IMPORT REQUESTS FROM THE PLANNING EXCEL (material × depot × Monday–Friday)
+const WEEKDAY_RE = [/^(mon|pirmd)/i, /^(tue|otrd)/i, /^(wed|trešd|tresd)/i, /^(thu|ceturtd)/i, /^(fri|piektd)/i];
+function cellDate(v) {
+  if (typeof v === 'number' && v > 30000 && v < 80000) { const d = new Date(Date.UTC(1899, 11, 30) + Math.round(v) * 86400000); return d.toISOString().slice(0, 10); }
+  const s = String(v || '').trim(); if (!s) return '';
+  let m = s.match(/^(\d{4})-(\d{2})-(\d{2})/); if (m) return `${m[1]}-${m[2]}-${m[3]}`;
+  m = s.match(/^(\d{1,2})[./](\d{1,2})[./](\d{2,4})$/); if (m) return `${m[3].length === 2 ? `20${m[3]}` : m[3]}-${pad(Number(m[2]))}-${pad(Number(m[1]))}`;
+  m = s.match(/^(\d{1,2})[- ]([A-Za-z]{3})[a-z]*[- ](\d{2,4})$/);
+  if (m) { const mo = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'].indexOf(m[2].toLowerCase()); if (mo >= 0) return `${m[3].length === 2 ? `20${m[3]}` : m[3]}-${pad(mo + 1)}-${pad(Number(m[1]))}`; }
+  return '';
+}
+function importRequestsDlg(defaultWs) {
+  const err = errBox(), area = h('div');
+  const file = h('input', { type: 'file', accept: '.xlsx,.csv,.txt' });
+  const paste = h('textarea', { rows: 6, style: 'width:100%', placeholder: 'or paste the planning table from Excel (rows with Material, Material description, WH, Monday … Friday)' });
+  let rows = [];
+  async function read() {
+    try { rows = file.files[0] ? await readTableFile(file.files[0]) : readDelimited(paste.value); if (rows.length < 2) throw bad('No rows found.'); err.classList.add('hidden'); mapping(); }
+    catch (e) { showErr(err, e); }
+  }
+  function mapping() {
+    // header row = the row with the weekday names
+    let hr = -1, dayCols = [];
+    for (let i = 0; i < Math.min(30, rows.length) && hr < 0; i++) {
+      const cols = WEEKDAY_RE.map(re => rows[i].findIndex(x => typeof x === 'string' && re.test(x.trim())));
+      if (cols.filter(c => c >= 0).length >= 3) { hr = i; dayCols = cols; }
+    }
+    if (hr < 0) throw bad('Could not find the row with the weekdays (Monday … Friday).');
+    const head = rows[hr].map(x => String(x || '').trim());
+    let mi = head.findIndex(x => /^(material|materiāls|code|kods|item)$/i.test(x)); if (mi < 0) mi = head.findIndex(x => /materi|code|kods/i.test(x) && !/descr|aprakst|nosauk/i.test(x));
+    let wi = head.findIndex(x => /^(wh|warehouse|depot|depo|noliktava|sandėlis|ladu)$/i.test(x)); if (wi < 0) wi = head.findIndex(x => /wh|wareh|depo|noliktav/i.test(x));
+    if (mi < 0 || wi < 0) throw bad('Could not find the Material and WH (depot) columns.');
+    // the week: dates above the weekday columns, else the chosen week
+    let monday = '';
+    for (let i = hr - 1; i >= 0 && !monday; i--) for (let k = 0; k < 5 && !monday; k++) { const c = dayCols[k]; if (c < 0) continue; const d = cellDate(rows[i][c]); if (d) monday = addDays(d, -k); }
+    const wsIn = h('input', { type: 'date', value: monday ? weekStartOf(monday) : defaultWs });
+    const purpose = sel('purpose', S.purposes(), S.purposes()[0]);
+    const approve = h('input', { type: 'checkbox', style: 'min-height:auto' });
+    const prev = h('div'), depMap = new Map();
+    let savedDep = {}; try { savedDep = JSON.parse(LS.get('bcs_req_depmap') || '{}'); } catch { savedDep = {}; }
+    const normName = (x) => norm(x);
+    let plan = [];
+    const data = rows.slice(hr + 1).filter(r => r && r[mi] !== '' && r[mi] != null);
+    for (const r of data) {
+      const raw = String(r[wi] ?? '').trim(); if (!raw || depMap.has(raw)) continue;
+      const exact = S.depots().find(d => normName(d.name) === normName(raw));
+      depMap.set(raw, exact ? exact.name : (savedDep[raw] != null && (savedDep[raw] === '' || S.depotNames(true).includes(savedDep[raw])) ? savedDep[raw] : (guessDepot(raw, '') || '')));
+    }
+    async function refresh() {
+      const ws = weekStartOf(wsIn.value || defaultWs), days = weekDays(ws);
+      const unknown = new Map(); plan = [];
+      for (const r of data) {
+        const code = String(r[mi]).trim(); if (!/^\w/.test(code) || /^total/i.test(code)) continue;
+        const md = S.model(code); const raw = String(r[wi] ?? '').trim(), dep = depMap.get(raw);
+        for (let k = 0; k < 5; k++) {
+          const c = dayCols[k]; if (c < 0) continue; const q = Number(String(r[c] ?? '').replace(',', '.'));
+          if (!Number.isFinite(q) || q <= 0) continue;
+          if (!md) { const u = unknown.get(code) || { n: 0, name: String(r[mi + 1] || '') }; u.n += q; unknown.set(code, u); continue; }
+          plan.push({ model: code, name: md.name, raw, depot: dep, date: days[k], qty: Math.round(q) });
+        }
+      }
+      const existing = await APP.store.query('demand', { where: [['week', '==', isoLabel(ws)]] }).catch(() => []);
+      const ex = new Map(existing.filter(d => d.status !== 'Withdrawn').map(d => [`${d.depot}|${d.modelCode}|${d.date}`, d]));
+      for (const p of plan) { const d = ex.get(`${p.depot}|${p.model}|${p.date}`); p.id = d && d.status === 'Requested' ? d._id : null; p.skip = !!(d && d.status !== 'Requested'); p.state = !p.depot ? 'no depot' : p.skip ? `already ${d.status}` : p.id ? `update ${d.requestedQty} → ${p.qty}` : 'new'; }
+      const ok = plan.filter(p => p.depot && !p.skip);
+      const raws = [...depMap.keys()];
+      const dayTot = days.map(d => ok.filter(p => p.date === d).reduce((a, p) => a + p.qty, 0));
+      fill(prev,
+        h('div', { class: 'small', style: 'margin:10px 0 6px' }, `${T('Week')} ${isoLabel(ws)}: ${ok.length} ${T('lines')} · ${ok.reduce((a, p) => a + p.qty, 0)} ${T('units')} · `, days.map((d, i) => `${T(DOW[i])} ${dayTot[i]}`).join(' · ')),
+        h('h3', { style: 'margin:8px 0 4px' }, 'Depots in the file'),
+        table([{ label: 'Depot in file', render: r => r.raw }, { label: 'Depot', render: r => sel('dm', [['', '— skip —'], ...S.depots().map(d => [d.name, `${d.name} (${cc(d.country)})`])], depMap.get(r.raw), { onchange: e => { depMap.set(r.raw, e.target.value); refresh(); } }) },
+          { label: 'Units', render: r => plan.filter(p => p.raw === r.raw).reduce((a, p) => a + p.qty, 0), num: 1 }], raws.map(raw => ({ raw }))),
+        raws.some(r => !depMap.get(r)) ? h('div', { class: 'msg warn', style: 'margin-top:6px' }, 'Depots marked "— skip —" are not imported. A missing depot can be added in Admin › Countries, depots & lists, then read the file again.') : null,
+        unknown.size ? h('div', { class: 'msg warn', style: 'margin-top:6px' }, `${T('Not in the cooler master (skipped)')}: `, [...unknown].map(([c, u]) => `${c} ${u.name} (${u.n})`).join(' · ')) : null,
+        plan.some(p => p.skip) ? h('div', { class: 'small muted', style: 'margin-top:6px' }, `${plan.filter(p => p.skip).length} ${T('lines are already decided in the meeting and are not changed.')}`) : null);
+    }
+    wsIn.addEventListener('change', refresh);
+    fill(area, h('div', { class: 'form', style: 'margin-top:12px' }, field('Week (Monday)', wsIn), field('Purpose', purpose),
+      h('label', { class: 'f wide', style: 'flex-direction:row;gap:8px;align-items:center' }, approve, 'Approve immediately as refurbished (otherwise they come in as "not approved" for the meeting)')),
+    monday ? h('div', { class: 'small muted' }, `${T('Week taken from the dates in the file')}: ${isoLabel(weekStartOf(monday))}`) : null, prev,
+    h('div', { class: 'rowflex', style: 'margin-top:12px' }, h('button', { onclick: async (e) => {
+      const btn = e.currentTarget, ok = plan.filter(p => p.depot && !p.skip);
+      if (!ok.length) return toast('Nothing to import.', 'warn');
+      if (!await confirmBox('Import requests', `Import ${ok.length} request line(s) with ${ok.reduce((a, p) => a + p.qty, 0)} coolers for ${isoLabel(weekStartOf(wsIn.value))}?`, 'Import')) return;
+      try {
+        try { const o = { ...savedDep }; for (const [k, v] of depMap) o[k] = v; LS.set('bcs_req_depmap', JSON.stringify(o)); } catch { /* ignore */ }
+        const ids = [];
+        await run(btn, async () => {
+          const byDep = new Map(); for (const p of ok) { if (!byDep.has(p.depot)) byDep.set(p.depot, []); byDep.get(p.depot).push(p); }
+          for (const [dep, ls] of byDep) ids.push(...await APP.svc.saveRequests(dep, ls.map(p => ({ id: p.id, modelCode: p.model, date: p.date, qty: p.qty, purpose: purpose.value }))));
+          if (approve.checked) await APP.svc.decideMany(ids.map(id => ({ id, decision: 'Approved', mode: 'ref' })));
+        });
+        toast(`Imported ${ids.length} request line(s).`); btn.closest('dialog') && btn.closest('dialog').close();
+      } catch (x) { showErr(err, x); }
+    } }, 'Import requests')));
+    refresh();
+  }
+  dialog('Import requests from Excel', h('div', {}, h('div', { class: 'small muted', style: 'margin-bottom:8px' },
+    'Upload the planning file (Excel .xlsx or CSV) or paste the table: Material, Material description, WH (depot), Monday … Friday. Each number becomes a request for that depot and loading day. Lines that are not approved yet are updated; lines already decided are left unchanged.'),
+  h('div', { class: 'rowflex' }, file, h('button', { class: 'ghost', onclick: () => read().catch(x => showErr(err, x)) }, 'Read')), h('div', { style: 'margin-top:8px' }, paste), err, area), (close) => [h('button', { class: 'ghost', onclick: close }, 'Close')]);
+}
+
 /* ==========================================================================================
    Part 4: the 11 modules.
    ========================================================================================== */
@@ -3363,7 +3598,7 @@ async function viewServiceCenter(root) {
       ], qLines.map(r => ({ ...r, __class: 'sc-row' })), { empty: 'No outstanding demand – all lines are completed.' })),
       h('div', { class: 'card' }, h('div', { class: 'rowflex', style: 'margin-bottom:8px' }, h('h2', { style: 'margin:0' }, `Production registered today (${todayRows.length})`), h('span', { class: 'spacer' }),
         exportBtn(() => REPORTS.production(todayRows, `Production ${dmy(today())}`))),
-      table([{ label: 'Transaction', key: 'no' }, { label: 'Time', render: r => r.ts.slice(11, 16) }, { label: 'Demand', key: 'demandId' }, { label: 'Country', key: 'country' },
+      table([{ label: 'Transaction', key: 'no' }, { label: 'Time', render: r => r.ts.slice(11, 16) }, { label: 'Demand', render: r => (r.extra ? h('span', { class: 'b b-warn' }, 'Outside the list') : r.demandId) }, { label: 'Country', key: 'country' },
         { label: 'Cooler model', render: r => (S.model(r.modelCode) || {}).name || r.modelCode }, { label: 'Qty', key: 'qty', num: 1 }, { label: 'Faulty from', key: 'faultyFrom' },
         { label: 'Technician', key: 'technician' }, { label: 'User', key: 'user' }], todayRows, { empty: 'Nothing registered yet today.' })));
   }
