@@ -1,6 +1,6 @@
 rules_version = '2';
 
-// Baltic Cooler Service Management System – Firestore security rules (v2.4.0 – depots, weekly meeting, dispatch, stock upload, request deadline / closed weeks, depot stock, delete users)
+// Baltic Cooler Service Management System – Firestore security rules (v2.4.0 – depots, weekly meeting, dispatch, stock upload, request deadline / closed weeks, depot stock, delete users, refurbishment outside the list)
 // Paste into Firebase console › Firestore Database › Rules › Publish.
 // Permissions come from the users/{uid} document that the administrator manages in the app.
 service cloud.firestore {
@@ -136,7 +136,11 @@ service cloud.firestore {
             && request.resource.data.qty >= 1 && request.resource.data.qty <= 50
             && request.resource.data.uid == request.auth.uid
             && getAfter(/databases/$(database)/documents/demand/$(request.resource.data.demandId)).data.completed
-               == get(/databases/$(database)/documents/demand/$(request.resource.data.demandId)).data.completed + request.resource.data.qty);
+               == get(/databases/$(database)/documents/demand/$(request.resource.data.demandId)).data.completed + request.resource.data.qty)
+        // refurbished outside the request list (no demand line)
+        || (can('production') && request.resource.data.extra == true && request.resource.data.demandId == ''
+            && request.resource.data.qty is int && request.resource.data.qty >= 1 && request.resource.data.qty <= 50
+            && request.resource.data.uid == request.auth.uid);
       allow update, delete: if false;
     }
 

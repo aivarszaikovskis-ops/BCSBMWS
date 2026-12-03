@@ -348,3 +348,20 @@ Krājumi › **⬆ Inventarizācija (Ādaži)**:
 2. Pārbaudiet salīdzinājumu: sistēmā / saskaitīts / starpība.
 3. **Grāmatot atšķirības.** Katra starpība kļūst par kustību "Inventarizācijas korekcija" ar atsauci INV-GGGGMMDD (redzama Krājumos un Vēsturē). Pārpalikums tiek grāmatots uz "Nepiešķirts", iztrūkums vispirms tiek ņemts no "Nepiešķirts", tad no valstīm.
 Ja atzīmē "Modeļi, kuru nav failā, saskaitīti kā 0", modeļi, kuru failā nav, tiek nolīdzināti uz 0 (tikai skaitītajām kategorijām).
+
+## 14. Pieprasījumu imports no plānošanas Excel (v2.6)
+
+Nedēļas sapulce › **⬆ Importēt pieprasījumus**:
+1. Izvēlieties plānošanas failu (Excel vai CSV) vai ielīmējiet tabulu ar kolonnām **Material, Material description, WH, Monday … Friday**. Rindas virs tabulas (TOTAL LOAD, MAX LOAD, DIFFERENCE) netiek ņemtas vērā; ja virs dienām ir datumi, nedēļa tiek noteikta pēc tiem, citādi to izvēlas.
+2. Pārbaudiet noliktavu piesaisti (WH → sistēmas noliktava). Noliktavu, kuras nav sistēmā (piem., Tartu), var piesaistīt citai vai izlaist; jaunu noliktavu pievieno Administrēšana › Valstis, noliktavas un saraksti. Piesaiste tiek atcerēta.
+3. Pēc izvēles atzīmējiet **"Uzreiz apstiprināt kā saremontētus"**; citādi rindas ienāk kā "nav apstiprināts" sapulcei.
+4. **Importēt pieprasījumus.** Vēl neapstiprinātas rindas tiek atjauninātas (failu var importēt atkārtoti), jau izlemtās netiek mainītas. Materiāli, kuru nav cooleru sarakstā, tiek izlaisti un parādīti sarakstā.
+
+## 15. Servisa darba vieta (v2.6)
+
+Jauns ekrāns **Servisa darba vieta** (tiesība "Servisa centrs – reģistrēt saremontētos") – skārienekrānam vai planšetei servisa centrā:
+- Augšā izvēlas **tehniķi** (izvēle tiek atcerēta šajā ierīcē).
+- Katram modelim ir kartīte ar LV / LT / EE: cik vēl jāsaremontē un līdz kuram datumam. **+1** reģistrē vienu gatavu cooleri pret steidzamāko šī modeļa un valsts rindu (pelēks +1 = nav bojāto krājumā).
+- **+ Ārpus saraksta** – cooleris, kas saremontēts, lai gan nav pieprasījumu sarakstā: izvēlas modeli, valsti un daudzumu. Tas tiek pārgrāmatots no bojātajiem uz saremontētajiem un ieskaitīts KPI, bet neietekmē pieprasījuma rindas.
+- Augšā redzams: šodien gatavi no saraksta / ārpus saraksta / kopā / izvēlētā tehniķa skaits / vēl jāsaremontē. Apakšā – šodienas reģistrāciju saraksts (arī Servisa centra ekrānā ārpus saraksta rindas ir atzīmētas).
+
