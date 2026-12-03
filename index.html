@@ -686,6 +686,9 @@ const LV = {
   "take in now": "ņemt tūlīt", "loading {} {}": "kraušana {} {}", "take in {}": "servisā {}",
   "Technician: {}. Still to refurbish {}, faulty available {}.": "Tehniķis: {}. Vēl jāsaremontē {}, pieejami bojātie {}.", "+{} {} · {}": "+{} {} · {}",
   "Quantity must be a whole number between 1 and {}.": "Daudzumam jābūt veselam skaitlim no 1 līdz {}.",
+  "Still to refurbish {}, faulty available {}.": "Vēl jāsaremontē {}, pieejami bojātie {}.",
+  "A cooler that was refurbished although it is not on the request list – booked from faulty to refurbished stock and counted in the KPI.": "Cooleris, kas saremontēts, lai gan nav pieprasījumu sarakstā – tiek pārgrāmatots no bojātajiem uz saremontētajiem un ieskaitīts KPI.",
+  "{} for {}. Remaining {}, faulty available {}.": "{} valstij {}. Atlikums {}, pieejami bojātie {}.",
 };
 
 /* ==========================================================================================
@@ -701,7 +704,7 @@ const LV = {
 // ------------------------------------------------------------------------------------------
 const FIREBASE_CONFIG = { apiKey: "AIzaSyAZvMdud9u3Z_KfjQy20JeXZhUYwKAzHQQ", authDomain: "bcs-adazi.firebaseapp.com", projectId: "bcs-adazi", storageBucket: "bcs-adazi.firebasestorage.app", messagingSenderId: "439801242168", appId: "1:439801242168:web:9ae4bebd9ae106fb263ccd" };
 const FIREBASE_SDK = '10.12.2';
-const APP_VERSION = '2.6.3';
+const APP_VERSION = '2.6.4';
 const USER_DOMAIN = 'bcs.local'; // usernames without "@" become username@bcs.local in Firebase Auth
 
 // ------------------------------------------------------------------------------------------ constants
@@ -3247,12 +3250,11 @@ function needTable(nb, { onPick, picked } = {}) {
 
 // ================================================================ SERVICE FLOOR (touch screen for the technicians)
 async function viewFloor(root) {
-  let todayRows = [], tech = LS.get('bcs_floor_tech') || '', busy = false;
+  let todayRows = [], busy = false; const tech = APP.me.displayName || APP.me.username;
   const body = h('div');
   async function sub() { stopView(); await viewListen({ coll: 'production', q: { where: [['date', '==', today()]] } }, v => { todayRows = v.sort((a, b) => String(b.ts).localeCompare(String(a.ts))); }); }
   const techs = () => S.employees(false);
   async function plusOne(model, country, btn) {
-    if (!tech) return toast('Select the technician first.', 'warn');
     if (busy) return; busy = true;
     try {
       const line = serviceQueue().lines.find(r => r.modelCode === model && r.country === country && r.remaining > 0);
@@ -3263,7 +3265,6 @@ async function viewFloor(root) {
   }
   // several at once: spread over the open lines of this model and country, most urgent first
   function plusMany(model, country, x) {
-    if (!tech) return toast('Select the technician first.', 'warn');
     const ls = serviceQueue().lines.filter(r => r.modelCode === model && r.country === country && r.remaining > 0);
     const max = Math.min(x.qty, x.faulty);
     if (max < 1) return toast('No faulty unit of this model available for this country', 'warn');
@@ -3272,7 +3273,7 @@ async function viewFloor(root) {
     const quick = h('div', { class: 'rowflex', style: 'gap:8px;flex-wrap:wrap' }, [2, 3, 5, 10, 20].filter(n => n <= max).concat(max > 1 && ![2, 3, 5, 10, 20].includes(max) ? [max] : [])
       .map(n => h('button', { type: 'button', class: 'floor-c', onclick: () => { qty.value = n; } }, String(n))));
     dialog(`${(S.model(model) || {}).name || model} · ${cc(country)}`, h('div', { class: 'form' },
-      h('div', { class: 'wide small muted' }, T(`Technician: ${tech}. Still to refurbish ${x.qty}, faulty available ${x.faulty}.`)),
+      h('div', { class: 'wide small muted' }, T(`Still to refurbish ${x.qty}, faulty available ${x.faulty}.`)),
       h('div', { class: 'wide' }, quick), field(T(`Quantity (1–${max})`), qty, 'wide'), err),
     (close) => [h('button', { class: 'ghost', onclick: close }, 'Cancel'), h('button', { onclick: async (e) => {
       const n = Number(qty.value);
@@ -3289,7 +3290,6 @@ async function viewFloor(root) {
     setTimeout(() => { qty.focus(); qty.select(); }, 50);
   }
   function extraDlg(preModel) {
-    if (!tech) return toast('Select the technician first.', 'warn');
     const err = errBox(); let country = S.countries()[0];
     const model = sel('modelCode', S.models(false).map(m => [m.code, `${m.name} (${m.code})`]), preModel || '');
     const ctryBtns = h('div', { class: 'rowflex' });
@@ -3297,7 +3297,7 @@ async function viewFloor(root) {
     drawC();
     const qty = h('input', { type: 'number', name: 'qty', min: 1, max: 50, value: 1, class: 'qty' }), comment = h('input', { name: 'comment', placeholder: 'comment' });
     dialog('Refurbished outside the list', h('div', { class: 'form' },
-      h('div', { class: 'wide small muted' }, `Technician: ${tech}. A cooler that was refurbished although it is not on the request list – booked from faulty to refurbished stock and counted in the KPI.`),
+      h('div', { class: 'wide small muted' }, 'A cooler that was refurbished although it is not on the request list – booked from faulty to refurbished stock and counted in the KPI.'),
       field('Cooler model', model, 'wide'), h('div', { class: 'wide' }, h('div', { class: 'small muted', style: 'margin-bottom:4px' }, 'Country'), ctryBtns), field('Quantity', qty), field('Comment', comment), err),
     (close) => [h('button', { class: 'ghost', onclick: close }, 'Cancel'), h('button', { onclick: async (e) => {
       try { const r = await run(e.currentTarget, () => APP.svc.registerExtra({ modelCode: model.value, country, qty: Number(qty.value), comment: comment.value, technician: tech, requestId: uuid() }));
@@ -3308,15 +3308,11 @@ async function viewFloor(root) {
     if (dialogOpen()) return;
     const q = serviceQueue(), nb = needByModel(q.lines);
     const list = todayRows.filter(p => !p.extra).reduce((a, p) => a + p.qty, 0), extra = todayRows.filter(p => p.extra).reduce((a, p) => a + p.qty, 0);
-    const mine = todayRows.filter(p => p.technician === tech).reduce((a, p) => a + p.qty, 0);
-    const people = techs();
     fill(body,
       h('div', { class: 'card floor-top' },
-        h('div', { class: 'rowflex', style: 'flex-wrap:wrap;gap:8px' }, h('b', {}, 'Technician:'),
-          people.map(e => h('button', { class: `floor-tech ${e.fullName === tech ? 'on' : ''}`, onclick: () => { tech = e.fullName; try { LS.set('bcs_floor_tech', tech); } catch { /* ignore */ } load(); } }, e.fullName))),
         h('div', { class: 'floor-stats' },
           h('div', {}, h('span', {}, 'Done today – from the list'), h('b', {}, list)), h('div', {}, h('span', {}, 'Done today – outside the list'), h('b', {}, extra)),
-          h('div', {}, h('span', {}, 'Total today'), h('b', {}, list + extra)), tech ? h('div', {}, h('span', {}, `${tech} today`), h('b', {}, mine)) : null,
+          h('div', {}, h('span', {}, 'Total today'), h('b', {}, list + extra)),
           h('div', {}, h('span', {}, 'Still to refurbish'), h('b', {}, nb.total)),
           h('button', { class: 'floor-extra', onclick: () => extraDlg() }, '+ Outside the list'))),
       nb.rows.length ? h('div', { class: 'floor-grid' }, nb.rows.map(r => h('div', { class: `floor-card ${r.late ? 'late' : ''}` },
@@ -3329,7 +3325,7 @@ async function viewFloor(root) {
         h('button', { class: 'sm ghost', style: 'margin-top:6px', onclick: () => extraDlg(r.code) }, '+ Outside the list')))) : h('div', { class: 'empty', style: 'font-size:22px' }, 'Nothing approved to refurbish.'),
       h('div', { class: 'card' }, h('h2', {}, `Registered today (${todayRows.length})`), table([{ label: 'Time', render: r => String(r.ts).slice(11, 16) },
         { label: 'Cooler model', render: r => (S.model(r.modelCode) || {}).name || r.modelCode }, { label: 'Country', render: r => cc(r.country) }, { label: 'Qty', key: 'qty', num: 1 },
-        { label: 'Line', render: r => (r.extra ? h('span', { class: 'b b-warn' }, 'Outside the list') : r.demandId) }, { label: 'Technician', key: 'technician' }], todayRows, { empty: 'Nothing registered yet today.' })));
+        { label: 'Line', render: r => (r.extra ? h('span', { class: 'b b-warn' }, 'Outside the list') : r.demandId) }, { label: 'User', key: 'user' }], todayRows, { empty: 'Nothing registered yet today.' })));
   }
   fill(root, page('Service floor', 'For the technicians: press +1 for every cooler that is ready, and "+ Outside the list" for coolers refurbished that are not on the request list.'), body);
   await sub(); APP.refresh = load; await load();
@@ -3631,7 +3627,7 @@ async function viewServiceCenter(root) {
       needTable(nb, { onPick: (c) => { pick = pick === c ? '' : c; load(); }, picked: pick })),
       h('div', { class: 'card' }, h('div', { class: 'rowflex', style: 'margin-bottom:12px' }, h('h2', { style: 'margin:0' }, pick ? `Refurbishment queue – ${(S.model(pick) || {}).name || pick}` : 'Refurbishment queue'),
         pick ? h('button', { class: 'sm ghost', onclick: () => { pick = ''; load(); } }, 'Show all models') : null, h('span', { class: 'spacer' }),
-        can('production') ? field('Technician', techSel) : null),
+        null),
       table([
         { label: 'Ready by', render: r => h('div', {}, h('b', { style: r.late ? 'color:var(--red)' : '' }, dmy(r.deadline)), r.late ? h('div', {}, statusBadge('LATE')) : null) },
         { label: 'Loading', hide: 'sm', render: r => h('div', { class: 'small' }, dmy(r.date)) },
@@ -3649,23 +3645,21 @@ async function viewServiceCenter(root) {
         exportBtn(() => REPORTS.production(todayRows, `Production ${dmy(today())}`))),
       table([{ label: 'Transaction', key: 'no' }, { label: 'Time', render: r => r.ts.slice(11, 16) }, { label: 'Demand', render: r => (r.extra ? h('span', { class: 'b b-warn' }, 'Outside the list') : r.demandId) }, { label: 'Country', key: 'country' },
         { label: 'Cooler model', render: r => (S.model(r.modelCode) || {}).name || r.modelCode }, { label: 'Qty', key: 'qty', num: 1 }, { label: 'Faulty from', key: 'faultyFrom' },
-        { label: 'Technician', key: 'technician' }, { label: 'User', key: 'user' }], todayRows, { empty: 'Nothing registered yet today.' })));
+        { label: 'User', key: 'user' }], todayRows, { empty: 'Nothing registered yet today.' })));
   }
   async function refurbish(r, qty, btn) {
-    if (!tech) return toast('Select the technician first.', 'warn');
     busy.add(r.no); if (btn) btn.disabled = true;
-    try { const res = await APP.svc.registerProduction({ demandId: r.no, qty, technician: tech, requestId: uuid() }); toast(`${res.no}: +${qty} ${r.modelName} for ${r.country} registered.`); }
+    try { const res = await APP.svc.registerProduction({ demandId: r.no, qty, technician: APP.me.displayName || APP.me.username, requestId: uuid() }); toast(`${res.no}: +${qty} ${r.modelName} for ${r.country} registered.`); }
     catch (e) { toast(friendly(e), 'err', 6000); }
     finally { busy.delete(r.no); await load(); }
   }
   function refurbishN(r) {
-    if (!tech) return toast('Select the technician first.', 'warn');
     const max = Math.min(50, r.remaining, r.faultyAvailable);
     const inp = h('input', { type: 'number', min: 1, max, step: 1, value: Math.min(2, max) }); const err = errBox();
-    dialog(`Register several – ${r.no}`, h('div', { class: 'form' }, h('div', { class: 'wide small muted' }, `${r.modelName} for ${r.country}. Remaining ${r.remaining}, faulty available ${r.faultyAvailable}. Technician: ${tech}.`),
+    dialog(`Register several – ${r.no}`, h('div', { class: 'form' }, h('div', { class: 'wide small muted' }, `${r.modelName} for ${r.country}. Remaining ${r.remaining}, faulty available ${r.faultyAvailable}.`),
       field(`Quantity (1–${max})`, inp), err), (close) => [h('button', { class: 'ghost', onclick: close }, 'Cancel'), h('button', { onclick: async (e) => {
       const q = Number(inp.value);
-      try { const res = await run(e.currentTarget, () => APP.svc.registerProduction({ demandId: r.no, qty: q, technician: tech, requestId: uuid() })); toast(`${res.no}: +${q} ${r.modelName} for ${r.country} registered.`); close(); }
+      try { const res = await run(e.currentTarget, () => APP.svc.registerProduction({ demandId: r.no, qty: q, technician: APP.me.displayName || APP.me.username, requestId: uuid() })); toast(`${res.no}: +${q} ${r.modelName} for ${r.country} registered.`); close(); }
       catch (x) { showErr(err, x); }
     } }, 'Register')]);
   }
