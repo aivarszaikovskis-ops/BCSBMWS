@@ -258,6 +258,7 @@ input:disabled, select:disabled, textarea:disabled { opacity: .55; cursor: not-a
 .tv-dcell.none { background: transparent; color: #c9d0dc; font-size: clamp(16px, 1.4vw, 36px); }
 .tv-late-h { color: #ff9b9b; } .tv-today-h { color: #ffe27a; }
 .tv-days .tv-model { font-size: clamp(16px, 1.45vw, 36px); line-height: 1.15; }
+.tv-sub { font-size: clamp(9px, .7vw, 16px); font-weight: 600; opacity: .8; text-transform: none; margin-top: 2px; }
 
 </style>
 </head>
@@ -676,6 +677,8 @@ const LV = {
   "Nothing to import.": "Nav ko importēt.", "Import {} request line(s) with {} coolers for {}?": "Importēt {} pieprasījuma rindas ar {} cooleriem nedēļai {}?", "Imported {} request line(s).": "Importētas {} pieprasījuma rindas.",
   "LATER": "VĒLĀK", "TODAY": "ŠODIEN", "COOLER MODEL · MUST BE READY BY": "COOLERA MODELIS · JĀBŪT GATAVAM LĪDZ", "Service Centre · Ready by day": "Servisa centrs · Gatavība pa dienām",
   "Show by day": "Rādīt pa dienām", "MON": "P", "TUE": "O", "WED": "T", "THU": "C", "FRI": "PK",
+  "Service Centre · Take into service by day": "Servisa centrs · Kad jāpaņem servisā", "COOLER MODEL · TAKE INTO SERVICE ON": "COOLERA MODELIS · JĀPAŅEM SERVISĀ",
+  "take in now": "ņemt tūlīt", "loading {} {}": "kraušana {} {}", "take in {}": "servisā {}",
 };
 
 /* ==========================================================================================
@@ -691,7 +694,7 @@ const LV = {
 // ------------------------------------------------------------------------------------------
 const FIREBASE_CONFIG = { apiKey: "AIzaSyAZvMdud9u3Z_KfjQy20JeXZhUYwKAzHQQ", authDomain: "bcs-adazi.firebaseapp.com", projectId: "bcs-adazi", storageBucket: "bcs-adazi.firebasestorage.app", messagingSenderId: "439801242168", appId: "1:439801242168:web:9ae4bebd9ae106fb263ccd" };
 const FIREBASE_SDK = '10.12.2';
-const APP_VERSION = '2.6.1';
+const APP_VERSION = '2.6.2';
 const USER_DOMAIN = 'bcs.local'; // usernames without "@" become username@bcs.local in Firebase Auth
 
 // ------------------------------------------------------------------------------------------ constants
@@ -3286,7 +3289,7 @@ async function viewFloor(root) {
         h('div', { class: 'floor-name' }, r.name), h('div', { class: 'small muted' }, `${r.code} · ${r.type} · ${T('Faulty in Ādaži')}: ${r.faulty}${r.urgent ? T(' · URGENT') : ''}`),
         nb.countries.filter(c => r.c[c] && r.c[c].qty).map(c => { const x = r.c[c], fa = x.faulty;
           return h('div', { class: 'floor-row' }, h('div', { class: 'floor-cc' }, cc(c)),
-            h('div', { class: 'floor-q' }, h('b', { class: x.late ? 'late' : '' }, x.qty), h('span', { class: x.late ? 'late' : '' }, T(`by ${dm(x.deadline)}`))),
+            h('div', { class: 'floor-q' }, h('b', { class: x.late ? 'late' : '' }, x.qty), h('span', { class: x.late ? 'late' : '' }, x.late ? T('take in now') : T(`take in ${dm(x.deadline)}`))),
             h('button', { class: 'floor-plus', disabled: fa > 0 ? null : 'disabled', title: fa > 0 ? '' : 'No faulty unit of this model available for this country', onclick: (e) => plusOne(r.code, c, e.currentTarget) }, '+1')); }),
         h('button', { class: 'sm ghost', style: 'margin-top:6px', onclick: () => extraDlg(r.code) }, '+ Outside the list')))) : h('div', { class: 'empty', style: 'font-size:22px' }, 'Nothing approved to refurbish.'),
       h('div', { class: 'card' }, h('h2', {}, `Registered today (${todayRows.length})`), table([{ label: 'Time', render: r => String(r.ts).slice(11, 16) },
@@ -4313,7 +4316,7 @@ async function viewTV() {
   const wrap = h('div', { class: 'tv-wrap' }); fill($root, wrap);
   const MODES = ['days', 'model', 'lines'];
   let mode = MODES.includes(LS.get('bcs_tv_mode2')) ? LS.get('bcs_tv_mode2') : 'days';
-  const MODE_TITLE = { days: 'Service Centre · Ready by day', model: 'Service Centre · Need by model and country', lines: 'Service Centre · Refurbishment queue' };
+  const MODE_TITLE = { days: 'Service Centre · Take into service by day', model: 'Service Centre · Need by model and country', lines: 'Service Centre · Refurbishment queue' };
   const MODE_LINK = { days: 'Show by model and country', model: 'Show individual lines', lines: 'Show by day' };
   async function load() {
     const d = serviceQueue(), t = d.totals, nb = needByModel(d.lines);
@@ -4336,11 +4339,14 @@ async function viewTV() {
       const rowsD = nb.rows.map(m => { const ls = d.lines.filter(r => r.modelCode === m.code && r.remaining > 0); const o = { m, cells: {} }; for (const k of keys) o.cells[k] = cell(ls.filter(r => colOf(r) === k)); return o; })
         .filter(o => keys.some(k => o.cells[k]));
       const used = keys.filter(k => k !== 'late' && k !== 'later' || rowsD.some(o => o.cells[k]));
-      const dayLabel = (k) => (k === 'late' ? T('LATE') : k === 'later' ? T('LATER') : `${T(['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][parseDate(k).getDay()]).toUpperCase()} ${dm(k)}${k === t0 ? ` · ${T('TODAY')}` : ''}`);
+      const loadDay = (k) => { let x = k; for (let i = 0; i < Math.max(0, Number(S.settings().prepDays) || 0); i++) x = nextWorkday(x); return x; };
+      const wd = (k) => T(['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][parseDate(k).getDay()]);
+      const dayLabel = (k) => (k === 'late' ? h('div', {}, T('LATE'), h('div', { class: 'tv-sub' }, T('take in now'))) : k === 'later' ? T('LATER')
+        : h('div', {}, `${wd(k).toUpperCase()} ${dm(k)}${k === t0 ? ` · ${T('TODAY')}` : ''}`, h('div', { class: 'tv-sub' }, T(`loading ${wd(loadDay(k))} ${dm(loadDay(k))}`))));
       const colTot = (k) => rowsD.reduce((a, o) => a + (o.cells[k] ? o.cells[k].q : 0), 0);
       fill(wrap, head,
         h('div', { class: 'tv-days', style: `--nd:${used.length}` },
-          h('div', { class: 'tv-cols' }, h('div', {}, 'COOLER MODEL · MUST BE READY BY'), ...used.map(k => h('div', { class: `center ${k === 'late' ? 'tv-late-h' : ''} ${k === t0 ? 'tv-today-h' : ''}` }, dayLabel(k))), h('div', { class: 'center' }, 'TOTAL')),
+          h('div', { class: 'tv-cols' }, h('div', {}, 'COOLER MODEL · TAKE INTO SERVICE ON'), ...used.map(k => h('div', { class: `center ${k === 'late' ? 'tv-late-h' : ''} ${k === t0 ? 'tv-today-h' : ''}` }, dayLabel(k))), h('div', { class: 'center' }, 'TOTAL')),
           rowsD.length ? rowsD.map(o => h('div', { class: 'tv-row' },
             h('div', {}, h('div', { class: 'tv-model' }, o.m.name), h('div', { class: 'tv-code' }, `${o.m.code} · ${o.m.type}  ·  ${T('Faulty in Ādaži')}: ${o.m.faulty}`)),
             ...used.map(k => { const c = o.cells[k]; return c ? h('div', { class: `tv-dcell ${k === 'late' ? 'late' : ''} ${k === t0 ? 'today' : ''}` }, h('b', {}, c.q), h('span', {}, c.byC.map(([cn, q]) => `${cc(cn)} ${q}`).join(' · '))) : h('div', { class: 'tv-dcell none' }, '–'); }),
