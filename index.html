@@ -259,6 +259,11 @@ input:disabled, select:disabled, textarea:disabled { opacity: .55; cursor: not-a
 .tv-late-h { color: #ff9b9b; } .tv-today-h { color: #ffe27a; }
 .tv-days .tv-model { font-size: clamp(16px, 1.45vw, 36px); line-height: 1.15; }
 .tv-sub { font-size: clamp(9px, .7vw, 16px); font-weight: 600; opacity: .8; text-transform: none; margin-top: 2px; }
+.floor-row { grid-template-columns: 44px 1fr 150px; }
+.floor-btns { display: grid; grid-template-columns: 1fr 60px; gap: 6px; }
+.floor-plusn { min-height: 56px; font-size: 18px; font-weight: 800; background: #fff; color: var(--green, #2e9e4f); border: 2px solid var(--green, #2e9e4f); border-radius: 12px; }
+.floor-plusn:disabled { color: #c9d0dc; border-color: #e1e5ec; }
+.floor-num { font-size: 32px; font-weight: 800; min-height: 64px; text-align: center; }
 
 </style>
 </head>
@@ -679,6 +684,8 @@ const LV = {
   "Show by day": "Rādīt pa dienām", "MON": "P", "TUE": "O", "WED": "T", "THU": "C", "FRI": "PK",
   "Service Centre · Take into service by day": "Servisa centrs · Kad jāpaņem servisā", "COOLER MODEL · TAKE INTO SERVICE ON": "COOLERA MODELIS · JĀPAŅEM SERVISĀ",
   "take in now": "ņemt tūlīt", "loading {} {}": "kraušana {} {}", "take in {}": "servisā {}",
+  "Technician: {}. Still to refurbish {}, faulty available {}.": "Tehniķis: {}. Vēl jāsaremontē {}, pieejami bojātie {}.", "+{} {} · {}": "+{} {} · {}",
+  "Quantity must be a whole number between 1 and {}.": "Daudzumam jābūt veselam skaitlim no 1 līdz {}.",
 };
 
 /* ==========================================================================================
@@ -694,7 +701,7 @@ const LV = {
 // ------------------------------------------------------------------------------------------
 const FIREBASE_CONFIG = { apiKey: "AIzaSyAZvMdud9u3Z_KfjQy20JeXZhUYwKAzHQQ", authDomain: "bcs-adazi.firebaseapp.com", projectId: "bcs-adazi", storageBucket: "bcs-adazi.firebasestorage.app", messagingSenderId: "439801242168", appId: "1:439801242168:web:9ae4bebd9ae106fb263ccd" };
 const FIREBASE_SDK = '10.12.2';
-const APP_VERSION = '2.6.2';
+const APP_VERSION = '2.6.3';
 const USER_DOMAIN = 'bcs.local'; // usernames without "@" become username@bcs.local in Firebase Auth
 
 // ------------------------------------------------------------------------------------------ constants
@@ -3254,6 +3261,33 @@ async function viewFloor(root) {
       toast(`+1 ${(S.model(model) || {}).name || model} · ${cc(country)} (${line.no})`);
     } catch (x) { toast(friendly(x), 'err', 7000); } finally { busy = false; }
   }
+  // several at once: spread over the open lines of this model and country, most urgent first
+  function plusMany(model, country, x) {
+    if (!tech) return toast('Select the technician first.', 'warn');
+    const ls = serviceQueue().lines.filter(r => r.modelCode === model && r.country === country && r.remaining > 0);
+    const max = Math.min(x.qty, x.faulty);
+    if (max < 1) return toast('No faulty unit of this model available for this country', 'warn');
+    const err = errBox();
+    const qty = h('input', { type: 'number', min: 1, max, value: Math.min(2, max), class: 'floor-num' });
+    const quick = h('div', { class: 'rowflex', style: 'gap:8px;flex-wrap:wrap' }, [2, 3, 5, 10, 20].filter(n => n <= max).concat(max > 1 && ![2, 3, 5, 10, 20].includes(max) ? [max] : [])
+      .map(n => h('button', { type: 'button', class: 'floor-c', onclick: () => { qty.value = n; } }, String(n))));
+    dialog(`${(S.model(model) || {}).name || model} · ${cc(country)}`, h('div', { class: 'form' },
+      h('div', { class: 'wide small muted' }, T(`Technician: ${tech}. Still to refurbish ${x.qty}, faulty available ${x.faulty}.`)),
+      h('div', { class: 'wide' }, quick), field(T(`Quantity (1–${max})`), qty, 'wide'), err),
+    (close) => [h('button', { class: 'ghost', onclick: close }, 'Cancel'), h('button', { onclick: async (e) => {
+      const n = Number(qty.value);
+      if (!Number.isInteger(n) || n < 1 || n > max) return showErr(err, bad(`Quantity must be a whole number between 1 and ${max}.`));
+      let left = n, done = 0;
+      try {
+        await run(e.currentTarget, async () => {
+          for (const r of ls) { if (!left) break; const q = Math.min(left, r.remaining);
+            await APP.svc.registerProduction({ demandId: r._id, qty: q, technician: tech, requestId: uuid() }); left -= q; done += q; }
+        });
+        toast(`+${done} ${(S.model(model) || {}).name || model} · ${cc(country)}`); close();
+      } catch (x2) { if (done) toast(`+${done} ${(S.model(model) || {}).name || model} · ${cc(country)}`); showErr(err, x2); }
+    } }, 'Register')]);
+    setTimeout(() => { qty.focus(); qty.select(); }, 50);
+  }
   function extraDlg(preModel) {
     if (!tech) return toast('Select the technician first.', 'warn');
     const err = errBox(); let country = S.countries()[0];
@@ -3290,7 +3324,8 @@ async function viewFloor(root) {
         nb.countries.filter(c => r.c[c] && r.c[c].qty).map(c => { const x = r.c[c], fa = x.faulty;
           return h('div', { class: 'floor-row' }, h('div', { class: 'floor-cc' }, cc(c)),
             h('div', { class: 'floor-q' }, h('b', { class: x.late ? 'late' : '' }, x.qty), h('span', { class: x.late ? 'late' : '' }, x.late ? T('take in now') : T(`take in ${dm(x.deadline)}`))),
-            h('button', { class: 'floor-plus', disabled: fa > 0 ? null : 'disabled', title: fa > 0 ? '' : 'No faulty unit of this model available for this country', onclick: (e) => plusOne(r.code, c, e.currentTarget) }, '+1')); }),
+            h('div', { class: 'floor-btns' }, h('button', { class: 'floor-plus', disabled: fa > 0 ? null : 'disabled', title: fa > 0 ? '' : 'No faulty unit of this model available for this country', onclick: (e) => plusOne(r.code, c, e.currentTarget) }, '+1'),
+              h('button', { class: 'floor-plusn', disabled: fa > 1 && x.qty > 1 ? null : 'disabled', title: 'Register several refurbished coolers at once', onclick: () => plusMany(r.code, c, { qty: x.qty, faulty: fa }) }, '+N'))); }),
         h('button', { class: 'sm ghost', style: 'margin-top:6px', onclick: () => extraDlg(r.code) }, '+ Outside the list')))) : h('div', { class: 'empty', style: 'font-size:22px' }, 'Nothing approved to refurbish.'),
       h('div', { class: 'card' }, h('h2', {}, `Registered today (${todayRows.length})`), table([{ label: 'Time', render: r => String(r.ts).slice(11, 16) },
         { label: 'Cooler model', render: r => (S.model(r.modelCode) || {}).name || r.modelCode }, { label: 'Country', render: r => cc(r.country) }, { label: 'Qty', key: 'qty', num: 1 },
