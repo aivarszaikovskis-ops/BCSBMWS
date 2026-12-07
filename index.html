@@ -265,6 +265,14 @@ input:disabled, select:disabled, textarea:disabled { opacity: .55; cursor: not-a
 .floor-plusn:disabled { color: #c9d0dc; border-color: #e1e5ec; }
 .floor-num { font-size: 32px; font-weight: 800; min-height: 64px; text-align: center; }
 
+
+/* outside the list – many models */
+.floor-search { font-size: 18px; min-height: 48px; flex: 1; min-width: 240px; }
+.xl-list { max-height: 55vh; overflow: auto; border: 1px solid var(--line); border-radius: 10px; }
+.xl-table { width: 100%; border-collapse: collapse; } .xl-table th { position: sticky; top: 0; background: var(--soft); z-index: 1; }
+.xl-table td, .xl-table th { padding: 6px 8px; border-bottom: 1px solid var(--line); }
+.xl-table tr.xl-on td { background: #eaf7ee; }
+.xl-qty { width: 72px; font-size: 18px; text-align: center; min-height: 42px; }
 </style>
 </head>
 <body>
@@ -689,6 +697,11 @@ const LV = {
   "Still to refurbish {}, faulty available {}.": "Vēl jāsaremontē {}, pieejami bojātie {}.",
   "A cooler that was refurbished although it is not on the request list – booked from faulty to refurbished stock and counted in the KPI.": "Cooleris, kas saremontēts, lai gan nav pieprasījumu sarakstā – tiek pārgrāmatots no bojātajiem uz saremontētajiem un ieskaitīts KPI.",
   "{} for {}. Remaining {}, faulty available {}.": "{} valstij {}. Atlikums {}, pieejami bojātie {}.",
+  "Search model name or code…": "Meklēt modeli pēc nosaukuma vai koda…", "Selected: {} positions, {} coolers": "Izvēlēts: {} pozīcijas, {} cooleri",
+  "Enter quantities for one or more models.": "Ievadiet daudzumus vienam vai vairākiem modeļiem.", "Faulty available: {}": "Pieejami bojātie: {}", "faulty {}": "bojāti {}", "no faulty": "nav bojāto",
+  "No models match the search.": "Meklēšanai neatbilst neviens modelis.", "Showing 80 of {} – narrow the search.": "Rādīti 80 no {} – precizējiet meklēšanu.", "Only entered": "Tikai ievadītie",
+  "Coolers refurbished although they are not on the request list – booked from faulty to refurbished stock and counted in the KPI. Search, enter the quantities per country for one or more models, then register all at once.": "Cooleri, kas saremontēti, lai gan nav pieprasījumu sarakstā – tiek pārgrāmatoti no bojātajiem uz saremontētajiem un ieskaitīti KPI. Atrodiet modeļus, ievadiet daudzumus pa valstīm vienam vai vairākiem modeļiem un reģistrējiet visu uzreiz.",
+  "Register all": "Reģistrēt visu", "Registered outside the list: {} coolers ({} positions).": "Reģistrēts ārpus saraksta: {} cooleri ({} pozīcijas).",
 };
 
 /* ==========================================================================================
@@ -704,7 +717,7 @@ const LV = {
 // ------------------------------------------------------------------------------------------
 const FIREBASE_CONFIG = { apiKey: "AIzaSyAZvMdud9u3Z_KfjQy20JeXZhUYwKAzHQQ", authDomain: "bcs-adazi.firebaseapp.com", projectId: "bcs-adazi", storageBucket: "bcs-adazi.firebasestorage.app", messagingSenderId: "439801242168", appId: "1:439801242168:web:9ae4bebd9ae106fb263ccd" };
 const FIREBASE_SDK = '10.12.2';
-const APP_VERSION = '2.6.4';
+const APP_VERSION = '2.6.5';
 const USER_DOMAIN = 'bcs.local'; // usernames without "@" become username@bcs.local in Firebase Auth
 
 // ------------------------------------------------------------------------------------------ constants
@@ -3289,20 +3302,55 @@ async function viewFloor(root) {
     } }, 'Register')]);
     setTimeout(() => { qty.focus(); qty.select(); }, 50);
   }
+  // Several models at once, with search, quantities for every country.
   function extraDlg(preModel) {
-    const err = errBox(); let country = S.countries()[0];
-    const model = sel('modelCode', S.models(false).map(m => [m.code, `${m.name} (${m.code})`]), preModel || '');
-    const ctryBtns = h('div', { class: 'rowflex' });
-    const drawC = () => fill(ctryBtns, S.countries().map(c => h('button', { type: 'button', class: `floor-c ${c === country ? 'on' : ''}`, onclick: () => { country = c; drawC(); } }, cc(c))));
-    drawC();
-    const qty = h('input', { type: 'number', name: 'qty', min: 1, max: 50, value: 1, class: 'qty' }), comment = h('input', { name: 'comment', placeholder: 'comment' });
-    dialog('Refurbished outside the list', h('div', { class: 'form' },
-      h('div', { class: 'wide small muted' }, 'A cooler that was refurbished although it is not on the request list – booked from faulty to refurbished stock and counted in the KPI.'),
-      field('Cooler model', model, 'wide'), h('div', { class: 'wide' }, h('div', { class: 'small muted', style: 'margin-bottom:4px' }, 'Country'), ctryBtns), field('Quantity', qty), field('Comment', comment), err),
+    const err = errBox(), vals = new Map(); // `${code}|${country}` -> qty
+    const ctrys = S.countries();
+    const search = h('input', { type: 'search', placeholder: 'Search model name or code…', class: 'floor-search', value: '' });
+    const onlyEntered = h('input', { type: 'checkbox', style: 'min-height:auto' });
+    const listBox = h('div', { class: 'xl-list' }), sumBox = h('div', { class: 'small', style: 'margin-top:8px' }), comment = h('input', { name: 'comment', placeholder: 'comment' });
+    const total = () => [...vals.values()].reduce((a, q) => a + q, 0);
+    const drawSum = () => { const n = [...vals.values()].filter(q => q > 0).length;
+      fill(sumBox, n ? h('b', {}, T(`Selected: ${n} positions, ${total()} coolers`)) : h('span', { class: 'muted' }, 'Enter quantities for one or more models.')); };
+    function draw() {
+      const q = norm(search.value);
+      const ms = S.models(false).filter(m => (!q || norm(`${m.name} ${m.code}`).includes(q)) && (!onlyEntered.checked || ctrys.some(c => vals.get(`${m.code}|${c}`) > 0)));
+      fill(listBox, ms.length ? h('table', { class: 'xl-table' },
+        h('thead', {}, h('tr', {}, h('th', {}, 'Cooler model'), ...ctrys.map(c => h('th', { class: 'num' }, cc(c))))),
+        h('tbody', {}, ms.slice(0, 80).map(m => h('tr', { class: ctrys.some(c => vals.get(`${m.code}|${c}`) > 0) ? 'xl-on' : '' },
+          h('td', {}, h('b', {}, m.name), h('div', { class: 'small muted' }, `${m.code} · ${m.type}`)),
+          ...ctrys.map(c => { const k = `${m.code}|${c}`, fa = S.faultyAvailable(m.code, c);
+            return h('td', { class: 'num' }, h('input', { class: 'qty xl-qty', type: 'number', min: 0, max: Math.min(50, fa), step: 1, value: vals.get(k) || '', placeholder: '0',
+              title: T(`Faulty available: ${fa}`), disabled: fa > 0 ? null : 'disabled',
+              oninput: (e) => { const v = Math.max(0, Math.floor(Number(e.target.value) || 0)); if (v) vals.set(k, v); else vals.delete(k); e.target.closest('tr').classList.toggle('xl-on', ctrys.some(cn => vals.get(`${m.code}|${cn}`) > 0)); drawSum(); } }),
+            h('div', { class: 'small muted' }, fa ? T(`faulty ${fa}`) : T('no faulty'))); }))))) : h('div', { class: 'empty' }, 'No models match the search.'),
+        ms.length > 80 ? h('div', { class: 'small muted' }, T(`Showing 80 of ${ms.length} – narrow the search.`)) : null);
+    }
+    search.addEventListener('input', draw); onlyEntered.addEventListener('change', draw);
+    if (preModel) { const m = S.model(preModel); if (m) search.value = m.code; }
+    draw(); drawSum();
+    dialog('Refurbished outside the list', h('div', {},
+      h('div', { class: 'small muted', style: 'margin-bottom:8px' }, 'Coolers refurbished although they are not on the request list – booked from faulty to refurbished stock and counted in the KPI. Search, enter the quantities per country for one or more models, then register all at once.'),
+      h('div', { class: 'rowflex', style: 'margin-bottom:8px' }, search, h('label', { class: 'small', style: 'display:flex;gap:6px;align-items:center' }, onlyEntered, 'Only entered')),
+      listBox, sumBox, h('div', { style: 'margin-top:8px' }, field('Comment', comment)), err),
     (close) => [h('button', { class: 'ghost', onclick: close }, 'Cancel'), h('button', { onclick: async (e) => {
-      try { const r = await run(e.currentTarget, () => APP.svc.registerExtra({ modelCode: model.value, country, qty: Number(qty.value), comment: comment.value, technician: tech, requestId: uuid() }));
-        toast(`${r.no}: +${qty.value} outside the list`); close(); } catch (x) { showErr(err, x); }
-    } }, 'Register')]);
+      const items = [...vals].filter(([, q]) => q > 0).map(([k, q]) => { const [code, country] = k.split('|'); return { code, country, q }; });
+      if (!items.length) return showErr(err, bad('Enter quantities for one or more models.'));
+      const done = []; const btn = e.currentTarget;
+      try {
+        await run(btn, async () => {
+          for (const it of items) {
+            await APP.svc.registerExtra({ modelCode: it.code, country: it.country, qty: it.q, comment: comment.value, technician: tech, requestId: uuid() });
+            done.push(it); vals.delete(`${it.code}|${it.country}`);
+          }
+        });
+        toast(T(`Registered outside the list: ${done.reduce((a, x) => a + x.q, 0)} coolers (${done.length} positions).`)); close();
+      } catch (x) {
+        if (done.length) toast(T(`Registered outside the list: ${done.reduce((a, x) => a + x.q, 0)} coolers (${done.length} positions).`));
+        draw(); drawSum(); showErr(err, x);
+      }
+    } }, 'Register all')]);
+    setTimeout(() => search.focus(), 50);
   }
   async function load() {
     if (dialogOpen()) return;
