@@ -15,7 +15,7 @@ A web app for the Culligan Baltics refurbishment centre in Ādaži. It covers de
 1. Open the repository, then go to **Settings › Pages**.
 2. Under **Source**, choose **Deploy from a branch**.
 3. Choose **Branch: main**, folder **/ (root)**, and press **Save**.
-4. Under **Custom domain** the address is `bcms.azdigital.lv` (from the `CNAME` file). Tick **Enforce HTTPS**.
-5. After 1–2 minutes the app is available at `https://bcms.azdigital.lv/`. The old address `https://aivarszaikovskis-ops.github.io/BCSBMWS/` redirects there.
+4. Leave **Custom domain** empty.
+5. After 1–2 minutes the app is available at `https://aivarszaikovskis-ops.github.io/BCSBMWS/`.
 
 To change the app, upload a new `index.html`. The site updates within a few minutes.
