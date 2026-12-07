@@ -1,6 +1,6 @@
 rules_version = '2';
 
-// Baltic Cooler Service Management System – Firestore security rules (v2.4.0 – depots, weekly meeting, dispatch, stock upload, request deadline / closed weeks, depot stock, delete users, refurbishment outside the list)
+// Baltic Cooler Service Management System – Firestore security rules (v2.7.0 – depots, weekly meeting, dispatch, stock upload, request deadline / closed weeks, depot stock, delete users, refurbishment outside the list, scrap)
 // Paste into Firebase console › Firestore Database › Rules › Publish.
 // Permissions come from the users/{uid} document that the administrator manages in the app.
 service cloud.firestore {
@@ -162,6 +162,14 @@ service cloud.firestore {
         || (canAny(['production', 'inventory', 'transfers', 'trucks', 'dispatch'])
             && request.resource.data.uid == request.auth.uid
             && request.resource.data.qty is int);
+      allow update, delete: if false;
+    }
+
+    // ---------------------------------------------------------------- faulty coolers written off in the service centre (append-only)
+    match /scrap/{id} {
+      allow read: if canAny(['production', 'inventory', 'history', 'management']);
+      allow create: if isAdmin() || (canAny(['production', 'inventory']) && request.resource.data.uid == request.auth.uid
+        && request.resource.data.qty is int && request.resource.data.qty >= 1 && request.resource.data.qty <= 50);
       allow update, delete: if false;
     }
 

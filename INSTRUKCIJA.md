@@ -364,4 +364,6 @@ Jauns ekrāns **Servisa darba vieta** (tiesība "Servisa centrs – reģistrēt 
 - Katram modelim ir kartīte ar LV / LT / EE: cik vēl jāsaremontē un līdz kuram datumam. **+1** reģistrē vienu gatavu cooleri pret steidzamāko šī modeļa un valsts rindu (pelēks +1 = nav bojāto krājumā).
 - **+ Ārpus saraksta** – cooleris, kas saremontēts, lai gan nav pieprasījumu sarakstā: izvēlas modeli, valsti un daudzumu. Tas tiek pārgrāmatots no bojātajiem uz saremontētajiem un ieskaitīts KPI, bet neietekmē pieprasījuma rindas.
 - Augšā redzams: šodien gatavi no saraksta / ārpus saraksta / kopā / izvēlētā tehniķa skaits / vēl jāsaremontē. Apakšā – šodienas reģistrāciju saraksts (arī Servisa centra ekrānā ārpus saraksta rindas ir atzīmētas).
+- **+ Ārpus saraksta** (v2.6.5): atveras saraksts ar meklēšanu – var atrast vairākus modeļus un katram ievadīt daudzumu LV / LT / EE, tad **Reģistrēt visu**. Zem katra lauka redzams pieejamo bojāto skaits.
+- **− Norakstīts** (v2.7): bojātie cooleri, kas paņemti servisā, bet tiek norakstīti. Tāpat ar meklēšanu un LV / LT / EE daudzumiem, iemeslu var ierakstīt komentārā. Tie tiek noņemti no bojāto krājuma (kustība "Norakstīšana", atsauce SCR-…), **netiek** skaitīti kā saremontēti un neietekmē pieprasījuma rindas. Augšā redzams "Šodien norakstīti", ieraksti – šodienas sarakstā ar sarkanu atzīmi un Krājumu kustību vēsturē.
 
