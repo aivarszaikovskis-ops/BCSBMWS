@@ -273,6 +273,11 @@ input:disabled, select:disabled, textarea:disabled { opacity: .55; cursor: not-a
 .xl-table td, .xl-table th { padding: 6px 8px; border-bottom: 1px solid var(--line); }
 .xl-table tr.xl-on td { background: #eaf7ee; }
 .xl-qty { width: 72px; font-size: 18px; text-align: center; min-height: 42px; }
+
+.floor-actions { margin-left: auto; display: flex; gap: 10px; flex-wrap: wrap; }
+.floor-actions .floor-extra { margin-left: 0; }
+.floor-scrap { min-height: 56px; padding: 10px 22px; font-size: 18px; font-weight: 800; background: #fff; color: var(--red); border: 2px solid var(--red); border-radius: 12px; }
+.floor-scrapstat b { color: var(--red) !important; }
 </style>
 </head>
 <body>
@@ -702,6 +707,10 @@ const LV = {
   "No models match the search.": "Meklēšanai neatbilst neviens modelis.", "Showing 80 of {} – narrow the search.": "Rādīti 80 no {} – precizējiet meklēšanu.", "Only entered": "Tikai ievadītie",
   "Coolers refurbished although they are not on the request list – booked from faulty to refurbished stock and counted in the KPI. Search, enter the quantities per country for one or more models, then register all at once.": "Cooleri, kas saremontēti, lai gan nav pieprasījumu sarakstā – tiek pārgrāmatoti no bojātajiem uz saremontētajiem un ieskaitīti KPI. Atrodiet modeļus, ievadiet daudzumus pa valstīm vienam vai vairākiem modeļiem un reģistrējiet visu uzreiz.",
   "Register all": "Reģistrēt visu", "Registered outside the list: {} coolers ({} positions).": "Reģistrēts ārpus saraksta: {} cooleri ({} pozīcijas).",
+  "Faulty coolers written off": "Norakstītie bojātie cooleri", "Written off": "Norakstīts", "− Written off": "− Norakstīts", "Written off today": "Šodien norakstīti", "Write off all": "Norakstīt visu",
+  "Faulty coolers that were taken into the service centre but go to write-off (scrap). They leave the faulty stock and are not counted as refurbished. Search, enter the quantities per country, then register all at once.": "Bojātie cooleri, kas paņemti servisā, bet tiek norakstīti. Tie tiek noņemti no bojāto krājuma un netiek skaitīti kā saremontēti. Atrodiet modeļus, ievadiet daudzumus pa valstīm un reģistrējiet visu uzreiz.",
+  "Reason (optional)": "Iemesls (nav obligāts)", "Written off: {} coolers ({} positions).": "Norakstīti: {} cooleri ({} pozīcijas).", "scrap": "norakstīšana", "written off in the service centre": "norakstīts servisa centrā",
+  "For the technicians: press +1 for every cooler that is ready, \"+ Outside the list\" for coolers refurbished that are not on the request list, and \"− Written off\" for faulty coolers that go to scrap.": "Tehniķiem: spiediet +1 par katru gatavo cooleri, \"+ Ārpus saraksta\" par saremontētiem cooleriem, kuru nav pieprasījumu sarakstā, un \"− Norakstīts\" par bojātiem cooleriem, kas tiek norakstīti.",
 };
 
 /* ==========================================================================================
@@ -717,7 +726,7 @@ const LV = {
 // ------------------------------------------------------------------------------------------
 const FIREBASE_CONFIG = { apiKey: "AIzaSyAZvMdud9u3Z_KfjQy20JeXZhUYwKAzHQQ", authDomain: "bcs-adazi.firebaseapp.com", projectId: "bcs-adazi", storageBucket: "bcs-adazi.firebasestorage.app", messagingSenderId: "439801242168", appId: "1:439801242168:web:9ae4bebd9ae106fb263ccd" };
 const FIREBASE_SDK = '10.12.2';
-const APP_VERSION = '2.6.5';
+const APP_VERSION = '2.7.0';
 const USER_DOMAIN = 'bcs.local'; // usernames without "@" become username@bcs.local in Firebase Auth
 
 // ------------------------------------------------------------------------------------------ constants
@@ -788,7 +797,7 @@ const DEFAULT_EMPLOYEES = [
 ];
 const DEFAULT_BONUS_LEVELS = [[1, 0.20], [2, 0.30], [3, 0.35], [4, 0.40], [5, 0.45], [6, 0.55]];
 const COLLECTIONS = ['config', 'users', 'models', 'employees', 'demand', 'production', 'hours', 'stock', 'movements', 'transfers',
-  'weekly', 'plans', 'counters', 'audit', 'bonus', 'trucks', 'stocksnaps'];
+  'weekly', 'plans', 'counters', 'audit', 'bonus', 'trucks', 'stocksnaps', 'scrap'];
 
 // ------------------------------------------------------------------------------------------ date helpers (local dates YYYY-MM-DD)
 const pad = (n, l = 2) => String(n).padStart(l, '0');
@@ -1803,6 +1812,33 @@ function createServices(store, session) {
     });
   }
 
+  // Faulty cooler taken into the service centre but written off (scrap) – leaves the faulty stock, not counted as refurbished.
+  async function registerScrap(b, o) {
+    const ctx = ctxOf(o);
+    const qty = b.qty == null ? 1 : Number(b.qty);
+    if (!Number.isInteger(qty) || qty <= 0 || qty > 50) throw bad('Quantity must be a whole number between 1 and 50.');
+    const md = S.model(b.modelCode); if (!md) throw bad('Select a cooler model.');
+    if (!S.allCountries().includes(b.country)) throw bad('Select a valid country.');
+    const requestId = String(b.requestId || uuid()).replace(/\//g, '_');
+    return tx(async t => {
+      const ts = ctx.at || nowTs(), date = ts.slice(0, 10);
+      const dup = await t.get(`scrap/${requestId}`);
+      if (dup) throw conflict(`Duplicate submission – already registered as ${dup.no}.`, 'DUPLICATE');
+      const fm = S.material(md.code);
+      const own = await stockRead(t, fm, b.country, 'Faulty'), pool = await stockRead(t, fm, UNALLOC, 'Faulty');
+      if (own + pool < qty) throw conflict(`No faulty ${md.name} available for ${b.country} (country ${own}, unallocated ${pool}).`, 'NO_FAULTY_STOCK');
+      const fromOwn = Math.min(own, qty), fromPool = qty - fromOwn;
+      const no = await nextNo(t, 'scrap', 'SCR-', 6);
+      const base = { model: fm, cat: 'Faulty', movType: 'Scrap / write-off', docRef: no, source: 'scrap', date, comment: b.comment || 'written off in the service centre' };
+      if (fromOwn) await stockMove(t, ctx, { ...base, alloc: b.country, qty: -fromOwn });
+      if (fromPool) await stockMove(t, ctx, { ...base, alloc: UNALLOC, qty: -fromPool });
+      t.set(`scrap/${requestId}`, { no, ts, date, week: isoLabel(date), modelCode: md.code, type: md.type, country: b.country, qty,
+        faultyFrom: fromPool === 0 ? b.country : (fromOwn === 0 ? UNALLOC : `${b.country} ${fromOwn} + ${UNALLOC} ${fromPool}`), reason: b.comment || '', uid: ctx.uid, user: ctx.user, createdAt: nowTs() });
+      audit(t, ctx, 'Service Center', 'scrap', no, { model: md.code, country: b.country, qty });
+      return { no };
+    });
+  }
+
   // ---------------------------------------------------------------- work hours
   function validateHours(b, isNew) {
     const s = S.settings();
@@ -2152,7 +2188,7 @@ function createServices(store, session) {
     });
   }
 
-  return { registerExtra, deleteUser, stockCount, setWeekClosed, decideMany, saveStockSnapshot, importModels, saveRequests, decideLine, saveTruck, cancelTruck, assignLines, loadLines, saveDayFte, createDemand, changeDemandQty, updateDemand, registerProduction, createHours, updateHours, createMovement, createTransfer, setTransferStatus,
+  return { registerScrap, registerExtra, deleteUser, stockCount, setWeekClosed, decideMany, saveStockSnapshot, importModels, saveRequests, decideLine, saveTruck, cancelTruck, assignLines, loadLines, saveDayFte, createDemand, changeDemandQty, updateDemand, registerProduction, createHours, updateHours, createMovement, createTransfer, setTransferStatus,
     savePlan, saveEmployee, saveModel, saveSettings, saveUser, setOwnFlags, setLevelRate, addLevel, setEmployeeLevel, setBonusApproval, bootstrapDatabase };
 }
 
@@ -3263,9 +3299,10 @@ function needTable(nb, { onPick, picked } = {}) {
 
 // ================================================================ SERVICE FLOOR (touch screen for the technicians)
 async function viewFloor(root) {
-  let todayRows = [], busy = false; const tech = APP.me.displayName || APP.me.username;
+  let todayRows = [], scrapRows = [], busy = false; const tech = APP.me.displayName || APP.me.username;
   const body = h('div');
-  async function sub() { stopView(); await viewListen({ coll: 'production', q: { where: [['date', '==', today()]] } }, v => { todayRows = v.sort((a, b) => String(b.ts).localeCompare(String(a.ts))); }); }
+  async function sub() { stopView(); await Promise.all([viewListen({ coll: 'production', q: { where: [['date', '==', today()]] } }, v => { todayRows = v.sort((a, b) => String(b.ts).localeCompare(String(a.ts))); }),
+    viewListen({ coll: 'scrap', q: { where: [['date', '==', today()]] } }, v => { scrapRows = v; })]); }
   const techs = () => S.employees(false);
   async function plusOne(model, country, btn) {
     if (busy) return; busy = true;
@@ -3303,7 +3340,8 @@ async function viewFloor(root) {
     setTimeout(() => { qty.focus(); qty.select(); }, 50);
   }
   // Several models at once, with search, quantities for every country.
-  function extraDlg(preModel) {
+  function extraDlg(preModel, mode) {
+    const scrapMode = mode === 'scrap';
     const err = errBox(), vals = new Map(); // `${code}|${country}` -> qty
     const ctrys = S.countries();
     const search = h('input', { type: 'search', placeholder: 'Search model name or code…', class: 'floor-search', value: '' });
@@ -3329,10 +3367,10 @@ async function viewFloor(root) {
     search.addEventListener('input', draw); onlyEntered.addEventListener('change', draw);
     if (preModel) { const m = S.model(preModel); if (m) search.value = m.code; }
     draw(); drawSum();
-    dialog('Refurbished outside the list', h('div', {},
-      h('div', { class: 'small muted', style: 'margin-bottom:8px' }, 'Coolers refurbished although they are not on the request list – booked from faulty to refurbished stock and counted in the KPI. Search, enter the quantities per country for one or more models, then register all at once.'),
+    dialog(scrapMode ? 'Faulty coolers written off' : 'Refurbished outside the list', h('div', {},
+      h('div', { class: 'small muted', style: 'margin-bottom:8px' }, scrapMode ? 'Faulty coolers that were taken into the service centre but go to write-off (scrap). They leave the faulty stock and are not counted as refurbished. Search, enter the quantities per country, then register all at once.' : 'Coolers refurbished although they are not on the request list – booked from faulty to refurbished stock and counted in the KPI. Search, enter the quantities per country for one or more models, then register all at once.'),
       h('div', { class: 'rowflex', style: 'margin-bottom:8px' }, search, h('label', { class: 'small', style: 'display:flex;gap:6px;align-items:center' }, onlyEntered, 'Only entered')),
-      listBox, sumBox, h('div', { style: 'margin-top:8px' }, field('Comment', comment)), err),
+      listBox, sumBox, h('div', { style: 'margin-top:8px' }, field(scrapMode ? 'Reason (optional)' : 'Comment', comment)), err),
     (close) => [h('button', { class: 'ghost', onclick: close }, 'Cancel'), h('button', { onclick: async (e) => {
       const items = [...vals].filter(([, q]) => q > 0).map(([k, q]) => { const [code, country] = k.split('|'); return { code, country, q }; });
       if (!items.length) return showErr(err, bad('Enter quantities for one or more models.'));
@@ -3340,16 +3378,16 @@ async function viewFloor(root) {
       try {
         await run(btn, async () => {
           for (const it of items) {
-            await APP.svc.registerExtra({ modelCode: it.code, country: it.country, qty: it.q, comment: comment.value, technician: tech, requestId: uuid() });
+            await APP.svc[scrapMode ? 'registerScrap' : 'registerExtra']({ modelCode: it.code, country: it.country, qty: it.q, comment: comment.value, technician: tech, requestId: uuid() });
             done.push(it); vals.delete(`${it.code}|${it.country}`);
           }
         });
-        toast(T(`Registered outside the list: ${done.reduce((a, x) => a + x.q, 0)} coolers (${done.length} positions).`)); close();
+        toast(scrapMode ? T(`Written off: ${done.reduce((a, x) => a + x.q, 0)} coolers (${done.length} positions).`) : T(`Registered outside the list: ${done.reduce((a, x) => a + x.q, 0)} coolers (${done.length} positions).`)); close();
       } catch (x) {
         if (done.length) toast(T(`Registered outside the list: ${done.reduce((a, x) => a + x.q, 0)} coolers (${done.length} positions).`));
         draw(); drawSum(); showErr(err, x);
       }
-    } }, 'Register all')]);
+    } }, scrapMode ? 'Write off all' : 'Register all')]);
     setTimeout(() => search.focus(), 50);
   }
   async function load() {
@@ -3362,7 +3400,9 @@ async function viewFloor(root) {
           h('div', {}, h('span', {}, 'Done today – from the list'), h('b', {}, list)), h('div', {}, h('span', {}, 'Done today – outside the list'), h('b', {}, extra)),
           h('div', {}, h('span', {}, 'Total today'), h('b', {}, list + extra)),
           h('div', {}, h('span', {}, 'Still to refurbish'), h('b', {}, nb.total)),
-          h('button', { class: 'floor-extra', onclick: () => extraDlg() }, '+ Outside the list'))),
+          h('div', { class: 'floor-scrapstat' }, h('span', {}, 'Written off today'), h('b', {}, scrapRows.reduce((a, r) => a + r.qty, 0))),
+          h('div', { class: 'floor-actions' }, h('button', { class: 'floor-extra', onclick: () => extraDlg() }, '+ Outside the list'),
+            h('button', { class: 'floor-scrap', onclick: () => extraDlg(null, 'scrap') }, '− Written off')))),
       nb.rows.length ? h('div', { class: 'floor-grid' }, nb.rows.map(r => h('div', { class: `floor-card ${r.late ? 'late' : ''}` },
         h('div', { class: 'floor-name' }, r.name), h('div', { class: 'small muted' }, `${r.code} · ${r.type} · ${T('Faulty in Ādaži')}: ${r.faulty}${r.urgent ? T(' · URGENT') : ''}`),
         nb.countries.filter(c => r.c[c] && r.c[c].qty).map(c => { const x = r.c[c], fa = x.faulty;
@@ -3371,11 +3411,13 @@ async function viewFloor(root) {
             h('div', { class: 'floor-btns' }, h('button', { class: 'floor-plus', disabled: fa > 0 ? null : 'disabled', title: fa > 0 ? '' : 'No faulty unit of this model available for this country', onclick: (e) => plusOne(r.code, c, e.currentTarget) }, '+1'),
               h('button', { class: 'floor-plusn', disabled: fa > 1 && x.qty > 1 ? null : 'disabled', title: 'Register several refurbished coolers at once', onclick: () => plusMany(r.code, c, { qty: x.qty, faulty: fa }) }, '+N'))); }),
         h('button', { class: 'sm ghost', style: 'margin-top:6px', onclick: () => extraDlg(r.code) }, '+ Outside the list')))) : h('div', { class: 'empty', style: 'font-size:22px' }, 'Nothing approved to refurbish.'),
-      h('div', { class: 'card' }, h('h2', {}, `Registered today (${todayRows.length})`), table([{ label: 'Time', render: r => String(r.ts).slice(11, 16) },
+      h('div', { class: 'card' }, h('h2', {}, `Registered today (${todayRows.length + scrapRows.length})`), table([{ label: 'Time', render: r => String(r.ts).slice(11, 16) },
         { label: 'Cooler model', render: r => (S.model(r.modelCode) || {}).name || r.modelCode }, { label: 'Country', render: r => cc(r.country) }, { label: 'Qty', key: 'qty', num: 1 },
-        { label: 'Line', render: r => (r.extra ? h('span', { class: 'b b-warn' }, 'Outside the list') : r.demandId) }, { label: 'User', key: 'user' }], todayRows, { empty: 'Nothing registered yet today.' })));
+        { label: 'Line', render: r => (r.scrapped ? h('span', { class: 'b b-bad' }, 'Written off') : r.extra ? h('span', { class: 'b b-warn' }, 'Outside the list') : r.demandId) },
+        { label: 'Comment', render: r => r.reason || r.comment || '' }, { label: 'User', key: 'user' }],
+      [...todayRows, ...scrapRows.map(r => ({ ...r, scrapped: true }))].sort((a, b) => String(b.ts).localeCompare(String(a.ts))), { empty: 'Nothing registered yet today.' })));
   }
-  fill(root, page('Service floor', 'For the technicians: press +1 for every cooler that is ready, and "+ Outside the list" for coolers refurbished that are not on the request list.'), body);
+  fill(root, page('Service floor', 'For the technicians: press +1 for every cooler that is ready, "+ Outside the list" for coolers refurbished that are not on the request list, and "− Written off" for faulty coolers that go to scrap.'), body);
   await sub(); APP.refresh = load; await load();
 }
 

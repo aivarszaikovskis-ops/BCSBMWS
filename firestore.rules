@@ -1,7 +1,8 @@
 rules_version = '2';
 
-// Baltic Cooler Service Management System – Firestore security rules (v2.7.0 – depots, weekly meeting, dispatch, stock upload, request deadline / closed weeks, depot stock, delete users, refurbishment outside the list, scrap)
+// Baltic Cooler Service Management System – Firestore security rules (v2.4.0 – depots, weekly meeting, dispatch, stock upload, request deadline / closed weeks, depot stock, delete users, refurbishment outside the list)
 // Paste into Firebase console › Firestore Database › Rules › Publish.
+// This file also contains the Cooler Inventory rules (inv_* collections) at the end — keep that block when you update these rules.
 // Permissions come from the users/{uid} document that the administrator manages in the app.
 service cloud.firestore {
   match /databases/{database}/documents {
@@ -217,5 +218,103 @@ service cloud.firestore {
       allow create, update: if isAdmin() || bootstrapping();
       allow delete: if false;
     }
+
+    // ================================================================ COOLER INVENTORY (inv_* collections)
+    // Roles: admin (everything), country (one country), manager (one warehouse), worker (scans in one warehouse).
+    // Profiles live in inv_users and are separate from the CS BMS users collection.
+    function invMePath() { return /databases/$(database)/documents/inv_users/$(request.auth.uid); }
+    function invMe() { return get(invMePath()).data; }
+    function invActive() { return request.auth != null && exists(invMePath()) && invMe().active == true; }
+    function invRole() { return invMe().role; }
+    function invIsAdmin() { return invActive() && invRole() == 'admin'; }
+    function invWhCountry(w) { return get(/databases/$(database)/documents/inv_warehouses/$(w)).data.country; }
+    function invInMyWh(w) { return invActive() && invMe().warehouse == w; }
+    function invCanManage(w) {
+      return invActive() && (
+        (invRole() == 'manager' && invMe().warehouse == w) ||
+        invRole() == 'admin' ||
+        (invRole() == 'country' && invWhCountry(w) == invMe().country));
+    }
+    function invCanSee(w) { return invInMyWh(w) || invCanManage(w); }
+    function invValidProfile(d) {
+      return d.keys().hasAll(['username', 'name', 'role', 'country', 'warehouse', 'active'])
+        && d.role in ['admin', 'country', 'manager', 'worker']
+        && d.country in ['', 'LV', 'EE', 'LT']
+        && d.active is bool
+        && (d.role == 'admin' || d.country != '')
+        && (d.role in ['admin', 'country'] || (d.warehouse != '' && invWhCountry(d.warehouse) == d.country));
+    }
+    function invMayHandle(d) {
+      return invValidProfile(d) && (
+        invIsAdmin() ||
+        (invActive() && invRole() == 'country' && d.country == invMe().country && d.role in ['manager', 'worker']) ||
+        (invActive() && invRole() == 'manager' && d.warehouse == invMe().warehouse && d.role == 'worker'));
+    }
+    function invBootstrapping() {
+      return request.auth != null && !exists(/databases/$(database)/documents/inv_config/admin)
+        && getAfter(/databases/$(database)/documents/inv_config/admin).data.uid == request.auth.uid;
+    }
+
+    match /inv_config/admin {
+      allow get: if true;
+      allow create: if request.auth != null && request.resource.data.uid == request.auth.uid;
+      allow update, delete: if false;
+    }
+
+    match /inv_usernames/{name} {
+      allow get: if true;
+      allow list, delete: if false;
+      allow create: if (invBootstrapping() && request.resource.data.uid == request.auth.uid)
+        || invMayHandle(getAfter(/databases/$(database)/documents/inv_users/$(request.resource.data.uid)).data);
+      allow update: if invMayHandle(get(/databases/$(database)/documents/inv_users/$(resource.data.uid)).data)
+        && invMayHandle(getAfter(/databases/$(database)/documents/inv_users/$(request.resource.data.uid)).data);
+    }
+
+    match /inv_users/{uid} {
+      allow get: if request.auth != null && request.auth.uid == uid;
+      allow read: if invActive() && (
+        invRole() == 'admin' ||
+        (invRole() == 'country' && resource.data.country == invMe().country) ||
+        (invRole() == 'manager' && resource.data.warehouse == invMe().warehouse));
+      allow create: if (invBootstrapping() && request.auth.uid == uid && request.resource.data.role == 'admin'
+                         && invValidProfile(request.resource.data))
+        || invMayHandle(request.resource.data);
+      allow update: if (invMayHandle(resource.data) && invMayHandle(request.resource.data))
+        || (request.auth != null && request.auth.uid == uid && resource.data.active == true
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['lang']));
+      allow delete: if false;
+    }
+
+    match /inv_warehouses/{w} {
+      allow read: if invActive();
+      allow create, delete: if invIsAdmin();
+      allow update: if invIsAdmin() || (invCanManage(w) && request.resource.data.diff(resource.data).affectedKeys()
+        .hasOnly(['current', 'currentName', 'currentStatus', 'count', 'listAt']));
+
+      match /periods/{p} {
+        allow read: if invCanSee(w);
+        allow create, update: if invCanManage(w);
+        allow delete: if false;
+
+        match /chunks/{c} {
+          allow read: if invCanSee(w);
+          allow write: if invCanManage(w);
+        }
+        match /scans/{s} {
+          allow read: if invCanSee(w);
+          allow create: if invCanSee(w)
+            && request.resource.data.uid == request.auth.uid
+            && get(/databases/$(database)/documents/inv_warehouses/$(w)/periods/$(p)).data.status == 'open';
+          allow update: if invCanSee(w)
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['dup', 'lastDupAt', 'lastDupWho']);
+          allow delete: if invCanManage(w) || (invCanSee(w) && resource.data.uid == request.auth.uid);
+        }
+        match /counters/{u} {
+          allow read: if invCanSee(w);
+          allow write: if (invCanSee(w) && u == request.auth.uid) || invCanManage(w);
+        }
+      }
+    }
+    // ================================================================ END COOLER INVENTORY
   }
 }
