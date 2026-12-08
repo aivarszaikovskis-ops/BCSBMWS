@@ -278,6 +278,15 @@ input:disabled, select:disabled, textarea:disabled { opacity: .55; cursor: not-a
 .floor-actions .floor-extra { margin-left: 0; }
 .floor-scrap { min-height: 56px; padding: 10px 22px; font-size: 18px; font-weight: 800; background: #fff; color: var(--red); border: 2px solid var(--red); border-radius: 12px; }
 .floor-scrapstat b { color: var(--red) !important; }
+
+/* two zones */
+.floor-zones { display: flex; gap: 10px; margin-bottom: 12px; flex-wrap: wrap; }
+.floor-zone { flex: 1; min-width: 260px; min-height: 60px; font-size: 18px; font-weight: 800; background: #fff; color: var(--indigo); border: 2px solid var(--line); border-radius: 14px; }
+.floor-zone.on { background: var(--indigo); color: #fff; border-color: var(--indigo); }
+.floor-pa { min-height: 56px; padding: 10px 18px; font-size: 16px; font-weight: 800; background: #fff; color: var(--indigo); border: 2px solid var(--indigo); border-radius: 12px; }
+.floor-scan input { flex: 1; min-width: 260px; font-size: 22px; min-height: 56px; font-weight: 700; letter-spacing: .5px; }
+.scan-log { margin-top: 8px; font-size: 15px; } .scan-log .ok { color: var(--green, #2e9e4f); } .scan-log .bad { color: var(--red); font-weight: 700; }
+.floor-q span + span { display: block; }
 </style>
 </head>
 <body>
@@ -711,6 +720,38 @@ const LV = {
   "Faulty coolers that were taken into the service centre but go to write-off (scrap). They leave the faulty stock and are not counted as refurbished. Search, enter the quantities per country, then register all at once.": "Bojātie cooleri, kas paņemti servisā, bet tiek norakstīti. Tie tiek noņemti no bojāto krājuma un netiek skaitīti kā saremontēti. Atrodiet modeļus, ievadiet daudzumus pa valstīm un reģistrējiet visu uzreiz.",
   "Reason (optional)": "Iemesls (nav obligāts)", "Written off: {} coolers ({} positions).": "Norakstīti: {} cooleri ({} pozīcijas).", "scrap": "norakstīšana", "written off in the service centre": "norakstīts servisa centrā",
   "For the technicians: press +1 for every cooler that is ready, \"+ Outside the list\" for coolers refurbished that are not on the request list, and \"− Written off\" for faulty coolers that go to scrap.": "Tehniķiem: spiediet +1 par katru gatavo cooleri, \"+ Ārpus saraksta\" par saremontētiem cooleriem, kuru nav pieprasījumu sarakstā, un \"− Norakstīts\" par bojātiem cooleriem, kas tiek norakstīti.",
+  // two zones
+  "In work": "Darbā", "Taken into service": "Paņemts servisā", "Dirty zone – take into service": "Netīrā zona – paņemt servisā", "Clean zone – finished / handed over": "Tīrā zona – gatavs / nodots",
+  "Taken in today": "Šodien paņemti", "Still to take in": "Vēl jāpaņem", "Late to take in": "Nokavēts paņemt", "In work now": "Darbā tagad", "Still to finish": "Vēl jāpabeidz",
+  "Finished today – from the list": "Šodien gatavi – no saraksta", "Finished today – outside the list": "Šodien gatavi – ārpus saraksta", "⬆ Power Apps scans": "⬆ Power Apps skenējumi",
+  "Scan serial number:": "Skenēt sērijas numuru:", "scan or type the serial number and press Enter": "noskenējiet vai ierakstiet sērijas numuru un spiediet Enter", "serial list: {}": "sērijas nr. sarakstā: {}",
+  "Taken in": "Paņemts", "Finished": "Gatavs", "Take into service": "Paņemt servisā", "Still to take in {}, faulty available {}.": "Vēl jāpaņem {}, pieejami bojātie {}.", "Still to finish {}, in work {}.": "Vēl jāpabeidz {}, darbā {}.",
+  "Nothing in work or faulty for this model and country": "Šim modelim un valstij nav ne darbā, ne bojāto", "Nothing available": "Nav pieejams", "Register several at once": "Reģistrēt vairākus uzreiz",
+  "Coolers finished although they are not on the request list – booked to refurbished stock (from in work, else from faulty) and counted in the KPI.": "Cooleri, kas pabeigti, lai gan nav pieprasījumu sarakstā – tiek grāmatoti kā saremontēti (no darbā, citādi no bojātajiem) un ieskaitīti KPI.",
+  "Taken into service outside the list": "Paņemts servisā ārpus saraksta", "Faulty coolers taken into service although they are not on the request list – booked from faulty to in work.": "Bojātie cooleri, kas paņemti servisā, lai gan nav pieprasījumu sarakstā – tiek pārgrāmatoti no bojātajiem uz darbā.",
+  "Faulty coolers that go to write-off (scrap) before they were taken into service. They leave the faulty stock and are not counted as refurbished.": "Bojātie cooleri, kas tiek norakstīti, pirms tie paņemti servisā. Tie tiek noņemti no bojāto krājuma un netiek skaitīti kā saremontēti.",
+  "Written off from work": "Norakstīts no darbā esošajiem", "Coolers that were taken into service but go to write-off. They leave \"In work\"; the request line gets the cooler back as \"still to take in\".": "Cooleri, kas paņemti servisā, bet tiek norakstīti. Tie tiek noņemti no \"Darbā\"; pieprasījuma rindai šis cooleris atkal jāpaņem servisā.",
+  "available {}": "pieejami {}", "none": "nav", "Registered: {} coolers ({} positions).": "Reģistrēti: {} cooleri ({} pozīcijas).",
+  "no country in the serial number": "sērijas numurā nav valsts", "serial number not in the serial list – use +1 on the model card": "sērijas numurs nav sarakstā – izmantojiet +1 uz modeļa kartītes",
+  "Not on the request list": "Nav pieprasījumu sarakstā", "{} · {} is not needed on the request list. Take it into service outside the list?": "{} · {} pieprasījumu sarakstā nav vajadzīgs. Paņemt servisā ārpus saraksta?", "Take in": "Paņemt",
+  "not taken in": "nav paņemts", "already scanned today": "šodien jau noskenēts", "Nothing to take into service.": "Nav ko paņemt servisā.", "Event": "Notikums", "Serial": "Sērijas nr.",
+  "take in now": "ņemt tūlīt", "finish now": "pabeigt tūlīt", "ready {}": "gatavs {}", "in work {}": "darbā {}", "take in {}": "servisā {}",
+  "Dirty zone: take the faulty coolers into service (scan or +1). Clean zone: coolers finished and handed to the warehouse (+1 or Power Apps scans). Both zones can write off.": "Netīrā zona: bojāto cooleru paņemšana servisā (skenējot vai +1). Tīrā zona: gatavie cooleri, kas nodoti noliktavai (+1 vai Power Apps skenējumi). Abās zonās var norakstīt.",
+  "Dirty zone · Take into service": "Netīrā zona · Jāpaņem servisā", "Clean zone · Finish and hand over": "Tīrā zona · Jāpabeidz un jānodod", "Show the clean zone": "Rādīt tīro zonu", "Show the dirty zone": "Rādīt netīro zonu",
+  "COOLER MODEL · MUST BE READY ON": "COOLERA MODELIS · JĀBŪT GATAVAM", "Take into service before ready (working days, dirty zone)": "Paņemt servisā pirms gatavības (darba dienas, netīrā zona)",
+  "Save the serial numbers for scanning in the service centre (serial → model)": "Saglabāt sērijas numurus skenēšanai servisa centrā (sērijas nr. → modelis)", "Serial list saved: {} coolers.": "Sērijas numuru saraksts saglabāts: {} cooleri.",
+  "No serial numbers to save.": "Nav sērijas numuru, ko saglabāt.", "serial list": "sērijas numuru saraksts", "Only {} unit(s) still to take in for {}.": "Rindai {1} vēl jāpaņem tikai {0} gab.", "Only {} {} in work for {}.": "Valstij {2} darbā ir tikai {0} {1}.",
+  "written off in the clean zone": "norakstīts tīrajā zonā",
+  // Power Apps import
+  "Import Power Apps scans (clean zone)": "Power Apps skenējumu imports (tīrā zona)", "or paste the Power Apps table (CoolerSerial, ServiceLevel, Status, Type, Timestamp, __PowerAppsId__)": "vai ielīmējiet Power Apps tabulu (CoolerSerial, ServiceLevel, Status, Type, Timestamp, __PowerAppsId__)",
+  "Could not find the CoolerSerial and Status columns.": "Neatradu CoolerSerial un Status kolonnas.", "Finished (Refurbished)": "Gatavi (Refurbished)", "Written off (To Scrap)": "Norakstīti (To Scrap)", "Already imported": "Jau importēti",
+  "Serial not recognised": "Sērijas nr. nav atpazīts", "By day (finished / written off)": "Pa dienām (gatavi / norakstīti)", "No country in the serial (skipped)": "Sērijas numurā nav valsts (izlaists)",
+  "These serial numbers are not in the serial list (upload the Ādaži stock list with serial numbers in Inventory › Stock count). Choose a model per type, or leave them out:": "Šo sērijas numuru nav sarakstā (augšupielādējiet Ādažu krājumu sarakstu ar sērijas numuriem: Krājumi › Inventarizācija). Izvēlieties modeli katram tipam vai izlaidiet:",
+  "— leave out —": "— izlaist —", "Import {} scans": "Importēt {} skenējumus", "Not imported": "Neimportēti",
+  "Imported: {} finished against request lines, {} outside the list, {} written off, {} already imported.": "Importēts: {} gatavi pret pieprasījuma rindām, {} ārpus saraksta, {} norakstīti, {} jau bija importēti.",
+  "Imported: {} finished, {} written off.": "Importēts: {} gatavi, {} norakstīti.",
+  "Upload the Power Apps Excel (or paste the table). Every \"Refurbished\" scan is a cooler finished and handed to the warehouse – it is counted against the most urgent request line of its model and country (or outside the list); \"To Scrap\" is written off. The model comes from the serial list, the country from the serial. Scans that were already imported are skipped, so the same file can be uploaded again.": "Augšupielādējiet Power Apps Excel (vai ielīmējiet tabulu). Katrs \"Refurbished\" skenējums ir gatavs un noliktavai nodots cooleris – tas tiek ieskaitīts steidzamākajā sava modeļa un valsts pieprasījuma rindā (vai ārpus saraksta); \"To Scrap\" tiek norakstīts. Modeli nosaka sērijas numuru saraksts, valsti – sērijas numurs. Jau importētie skenējumi tiek izlaisti, tāpēc to pašu failu var augšupielādēt atkārtoti.",
+  "Power Apps scan": "Power Apps skenējums", "Power Apps: To Scrap": "Power Apps: To Scrap",
 };
 
 /* ==========================================================================================
@@ -726,15 +767,15 @@ const LV = {
 // ------------------------------------------------------------------------------------------
 const FIREBASE_CONFIG = { apiKey: "AIzaSyAZvMdud9u3Z_KfjQy20JeXZhUYwKAzHQQ", authDomain: "bcs-adazi.firebaseapp.com", projectId: "bcs-adazi", storageBucket: "bcs-adazi.firebasestorage.app", messagingSenderId: "439801242168", appId: "1:439801242168:web:9ae4bebd9ae106fb263ccd" };
 const FIREBASE_SDK = '10.12.2';
-const APP_VERSION = '2.7.0';
+const APP_VERSION = '2.8.0';
 const USER_DOMAIN = 'bcs.local'; // usernames without "@" become username@bcs.local in Firebase Auth
 
 // ------------------------------------------------------------------------------------------ constants
 const UNALLOC = 'Unallocated';
 const PRIORITIES = ['Urgent', 'Attention', 'Normal'];
 const PRIO_RANK = { Urgent: 1, Attention: 2, Normal: 3 };
-const CATEGORIES = ['Available', 'Refurbished', 'Faulty', 'Reserved', 'In Transfer'];
-const MOV_CATEGORIES = ['Faulty', 'Refurbished', 'Available', 'Reserved'];
+const CATEGORIES = ['Available', 'Refurbished', 'In work', 'Faulty', 'Reserved', 'In Transfer'];
+const MOV_CATEGORIES = ['Faulty', 'In work', 'Refurbished', 'Available', 'Reserved'];
 const MOV_TYPES = {
   'Opening balance': { sign: +1 },
   'Receipt - faulty return': { sign: +1, cats: ['Faulty'] },
@@ -774,7 +815,7 @@ const DEFAULT_SETTINGS = {
   countries: [{ name: 'Latvia', active: true }, { name: 'Lithuania', active: true }, { name: 'Estonia', active: true }],
   activities: ['Refurbishment', 'Warehouse / Picking', 'Loading / Distribution', 'Cleaning / Workshop', 'Training', 'Technical / Repairs', 'Administration', 'Other'],
   // planning & loading
-  prepDays: 1, dayFte: 6, trackNewStock: false, cutoffDow: 4, cutoffTime: '12:00',
+  prepDays: 1, takeInDays: 1, dayFte: 6, trackNewStock: false, cutoffDow: 4, cutoffTime: '12:00',
   slots: ['Morning', 'Midday', 'Evening'],
   purposes: ['Stock', 'Tender', 'Installation', 'Technical'],
   depots: [
@@ -797,7 +838,7 @@ const DEFAULT_EMPLOYEES = [
 ];
 const DEFAULT_BONUS_LEVELS = [[1, 0.20], [2, 0.30], [3, 0.35], [4, 0.40], [5, 0.45], [6, 0.55]];
 const COLLECTIONS = ['config', 'users', 'models', 'employees', 'demand', 'production', 'hours', 'stock', 'movements', 'transfers',
-  'weekly', 'plans', 'counters', 'audit', 'bonus', 'trucks', 'stocksnaps', 'scrap'];
+  'weekly', 'plans', 'counters', 'audit', 'bonus', 'trucks', 'stocksnaps', 'scrap', 'takein', 'serials'];
 
 // ------------------------------------------------------------------------------------------ date helpers (local dates YYYY-MM-DD)
 const pad = (n, l = 2) => String(n).padStart(l, '0');
@@ -1294,7 +1335,7 @@ async function readTableFile(file) {
 
 // ------------------------------------------------------------------------------------------ live cache (kept current by listeners)
 const C = {
-  settings: null, models: [], employees: [], stock: new Map(), openDemand: [], weekly: new Map(), users: [], bonusCfg: null, bonusAssign: {},
+  settings: null, models: [], employees: [], stock: new Map(), openDemand: [], weekly: new Map(), serials: null, serialsAt: '', users: [], bonusCfg: null, bonusAssign: {},
   transfers: [], bootstrap: null, trucks: [],
 };
 const sid = (model, alloc, cat) => `${model}__${alloc}__${cat}`.replace(/\//g, '_');
@@ -1319,6 +1360,7 @@ const S = {
     const closed = !!(plan && plan.closed), passed = !!cutoff && now >= cutoff;
     return { week: isoLabel(ws), cutoff, passed, closed, closedBy: plan && plan.closedBy, closedAt: plan && plan.closedAt, depotOpen: !closed && !passed };
   },
+  serialModel(sn) { const x = String(sn || '').toUpperCase().replace(/[^A-Z0-9]/g, ''); return (C.serials && C.serials.get(x)) || ''; },
   material(code) { const m = S.model(code); return (m && m.base) || code; },
   myDepots() { const me = (typeof APP !== 'undefined' && APP.me) || {}; return me.role === 'depot' ? (me.depots && me.depots.length ? me.depots : (me.depot ? [me.depot] : [])) : S.depotNames(); },
   depotCountry(name) { const d = S.settings().depots.find(x => x.name === name); return d ? d.country : ''; },
@@ -1346,6 +1388,12 @@ function enrichDemand(d, ref = today()) {
   r.approvedTotal = r.required + r.approvedNew; r.sentTotal = r.sentRef + r.sentNew;
   r.deadline = workdaysBefore(r.date, Number(S.settings().prepDays) || 0);
   r.late = st === 'Approved' && r.remaining > 0 && r.deadline < ref;
+  // two zones: dirty zone takes the faulty cooler into service, clean zone finishes it
+  r.takenIn = Math.min(r.required, Math.max(d.takenIn || 0, r.completed));
+  r.toTakeIn = st === 'Approved' ? Math.max(0, r.required - r.takenIn) : 0;
+  r.inWork = st === 'Approved' ? Math.max(0, r.takenIn - r.completed) : 0;
+  r.takeInBy = workdaysBefore(r.deadline, Number(S.settings().takeInDays) || 0);
+  r.takeLate = r.toTakeIn > 0 && r.takeInBy < ref;
   r.isoWeek = isoLabel(r.date);
   r.view = st === 'Requested' ? 'Not approved' : st === 'Approved' ? (r.remaining === 0 ? 'Ready' : 'Approved')
     : st === 'Loaded' ? (r.sentTotal >= r.approvedTotal ? 'Sent' : (r.sentTotal === 0 ? 'Not sent' : 'Partly sent')) : st;
@@ -1760,25 +1808,87 @@ function createServices(store, session) {
       if (remaining <= 0) throw conflict(`${d.no} is already completed – no remaining demand.`, 'NO_REMAINING_DEMAND');
       if (qty > remaining) throw conflict(`Only ${remaining} unit(s) remain for ${d.no}.`, 'EXCEEDS_DEMAND');
       const fm = S.material(d.modelCode);
-      const own = await stockRead(t, fm, d.country, 'Faulty'), pool = await stockRead(t, fm, UNALLOC, 'Faulty');
-      if (own + pool < qty) throw conflict(`No faulty ${m.name} available for ${d.country} (country ${own}, unallocated ${pool}).`, 'NO_FAULTY_STOCK');
-      const fromOwn = Math.min(own, qty), fromPool = qty - fromOwn;
+      // finished coolers come from "In work" (taken into service in the dirty zone) first, then straight from faulty stock
+      const wip = await stockRead(t, d.modelCode, d.country, 'In work');
+      const fromWip = Math.min(wip, qty), rest = qty - fromWip;
+      const own = rest ? await stockRead(t, fm, d.country, 'Faulty') : 0, pool = rest ? await stockRead(t, fm, UNALLOC, 'Faulty') : 0;
+      if (own + pool < rest) throw conflict(`No faulty ${m.name} available for ${d.country} (country ${own}, unallocated ${pool}).`, 'NO_FAULTY_STOCK');
+      const fromOwn = Math.min(own, rest), fromPool = rest - fromOwn;
       const no = await nextNo(t, 'production', 'PRD-', 6);
-      const faultyFrom = fromPool === 0 ? d.country : (fromOwn === 0 ? UNALLOC : `${d.country} ${fromOwn} + ${UNALLOC} ${fromPool}`);
+      const faultyFrom = [fromWip ? `In work ${fromWip}` : '', fromOwn ? `${d.country} ${fromOwn}` : '', fromPool ? `${UNALLOC} ${fromPool}` : ''].filter(Boolean).join(' + ');
       const [wp, w] = await weekDoc(t, date);
       const base = { model: d.modelCode, movType: 'Refurbishment', docRef: no, source: 'production', date };
+      if (fromWip) await stockMove(t, ctx, { ...base, alloc: d.country, cat: 'In work', qty: -fromWip });
       if (fromOwn) await stockMove(t, ctx, { ...base, model: fm, alloc: d.country, cat: 'Faulty', qty: -fromOwn, comment: fm !== d.modelCode ? `refurbished as ${d.modelCode}` : undefined });
       if (fromPool) await stockMove(t, ctx, { ...base, model: fm, alloc: UNALLOC, cat: 'Faulty', qty: -fromPool, comment: fm !== d.modelCode ? `refurbished as ${d.modelCode}` : undefined });
       await stockMove(t, ctx, { ...base, alloc: d.country, cat: 'Refurbished', qty });
-      d.completed += qty; d.open = d.completed < d.required; d.updatedAt = ts;
+      d.completed += qty; d.takenIn = Math.max(d.takenIn || 0, d.completed); d.open = d.completed < d.required; d.updatedAt = ts;
       putDemand(t, d);
       const day = dayOf(w, date), k = `${d.country}|${d.modelCode}`; day.u[k] = (day.u[k] || 0) + qty; w.prod += qty; t.set(wp, w);
       const rec = { no, ts, date, week: isoLabel(date), demandId: d.no, modelCode: d.modelCode, type: m.type, country: d.country, qty, faultyFrom,
-        technician: b.technician || ctx.user, uid: ctx.uid, user: ctx.user, createdAt: nowTs() };
+        technician: b.technician || ctx.user, uid: ctx.uid, user: ctx.user, createdAt: nowTs(), serial: b.serial || '', source: b.source || '' };
       t.set(`production/${requestId}`, rec);
       audit(t, ctx, 'Service Center', 'production', no, { demand: d.no, model: d.modelCode, country: d.country, qty, faulty_from: faultyFrom });
       return { no, remaining: d.required - d.completed };
     });
+  }
+
+  // Dirty zone: a faulty cooler is taken into service (Faulty -> In work). With a demand line, or outside the list (no line).
+  async function registerTakeIn(b, o) {
+    const ctx = ctxOf(o);
+    const qty = b.qty == null ? 1 : Number(b.qty);
+    if (!Number.isInteger(qty) || qty <= 0 || qty > 50) throw bad('Quantity must be a whole number between 1 and 50.');
+    const requestId = String(b.requestId || uuid()).replace(/\//g, '_');
+    return tx(async t => {
+      const ts = ctx.at || nowTs(), date = ts.slice(0, 10);
+      const dup = await t.get(`takein/${requestId}`);
+      if (dup) throw conflict(`Duplicate submission – already registered as ${dup.no}.`, 'DUPLICATE');
+      let d = null, model = b.modelCode, country = b.country;
+      if (b.demandId) {
+        d = await t.get(`demand/${b.demandId}`);
+        if (!d) throw bad('Unknown demand line.', 'NOT_FOUND');
+        if (d.status && d.status !== 'Approved') throw conflict(`${d.no} is not an approved, open line (${d.status}).`, 'NOT_APPROVED');
+        const ti = Math.max(d.takenIn || 0, d.completed || 0);
+        if (ti + qty > d.required) throw conflict(`Only ${d.required - ti} unit(s) still to take in for ${d.no}.`, 'EXCEEDS_DEMAND');
+        model = d.modelCode; country = d.country;
+        d.takenIn = ti + qty; d.updatedAt = ts; putDemand(t, d);
+      }
+      const md = S.model(model); if (!md) throw bad('Select a cooler model.');
+      if (!S.allCountries().includes(country)) throw bad('Select a valid country.');
+      const fm = S.material(model);
+      const own = await stockRead(t, fm, country, 'Faulty'), pool = await stockRead(t, fm, UNALLOC, 'Faulty');
+      if (own + pool < qty) throw conflict(`No faulty ${md.name} available for ${country} (country ${own}, unallocated ${pool}).`, 'NO_FAULTY_STOCK');
+      const fromOwn = Math.min(own, qty), fromPool = qty - fromOwn;
+      const no = await nextNo(t, 'takein', 'TIN-', 6);
+      const base = { movType: 'Taken into service', docRef: no, source: 'takein', date };
+      if (fromOwn) await stockMove(t, ctx, { ...base, model: fm, alloc: country, cat: 'Faulty', qty: -fromOwn });
+      if (fromPool) await stockMove(t, ctx, { ...base, model: fm, alloc: UNALLOC, cat: 'Faulty', qty: -fromPool });
+      await stockMove(t, ctx, { ...base, model, alloc: country, cat: 'In work', qty });
+      const [wp, w] = await weekDoc(t, date); const day = dayOf(w, date); day.t = day.t || {}; const k = `${country}|${model}`; day.t[k] = (day.t[k] || 0) + qty; t.set(wp, w);
+      t.set(`takein/${requestId}`, { no, ts, date, week: isoLabel(date), demandId: d ? d.no : '', extra: !d, modelCode: model, type: md.type, country, qty,
+        serial: b.serial || '', source: b.source || '', uid: ctx.uid, user: ctx.user, createdAt: nowTs() });
+      return { no, demandId: d ? d.no : '' };
+    });
+  }
+  // Serial number -> material code list (from the Ādaži stock list), used to recognise scanned coolers.
+  async function saveSerials(map, meta, o) {
+    const ctx = ctxOf(o), entries = Object.entries(map);
+    if (!entries.length) throw bad('No serial numbers to save.');
+    const per = 7000, chunks = Math.ceil(entries.length / per);
+    for (let i = 0; i < chunks; i++) {
+      await tx(async t => { t.set(`serials/c${i}`, { map: Object.fromEntries(entries.slice(i * per, (i + 1) * per)) }); });
+    }
+    await tx(async t => { t.set('serials/meta', { chunks, count: entries.length, at: nowTs(), by: ctx.user, source: meta.source || '' }); audit(t, ctx, 'Inventory', 'serial list', `${entries.length} serials`, { source: meta.source || '' }); });
+    C.serials = null;
+    return entries.length;
+  }
+  async function loadSerials(force) {
+    if (C.serials && !force) return C.serials;
+    const meta = await APP.store.get('serials/meta').catch(() => null);
+    const m = new Map();
+    if (meta) for (let i = 0; i < meta.chunks; i++) { const c = await APP.store.get(`serials/c${i}`).catch(() => null); if (c && c.map) for (const [k, v] of Object.entries(c.map)) m.set(k, v); }
+    C.serials = m; C.serialsAt = meta ? meta.at : '';
+    return m;
   }
 
   // Refurbished cooler that is not on any request line ("outside the list"): same stock and KPI booking, no demand line.
@@ -1794,19 +1904,21 @@ function createServices(store, session) {
       const dup = await t.get(`production/${requestId}`);
       if (dup) throw conflict(`Duplicate submission – already registered as ${dup.no}.`, 'DUPLICATE');
       const fm = S.material(md.code);
-      const own = await stockRead(t, fm, b.country, 'Faulty'), pool = await stockRead(t, fm, UNALLOC, 'Faulty');
-      if (own + pool < qty) throw conflict(`No faulty ${md.name} available for ${b.country} (country ${own}, unallocated ${pool}).`, 'NO_FAULTY_STOCK');
-      const fromOwn = Math.min(own, qty), fromPool = qty - fromOwn;
+      const wip = await stockRead(t, md.code, b.country, 'In work'), fromWip = Math.min(wip, qty), rest = qty - fromWip;
+      const own = rest ? await stockRead(t, fm, b.country, 'Faulty') : 0, pool = rest ? await stockRead(t, fm, UNALLOC, 'Faulty') : 0;
+      if (own + pool < rest) throw conflict(`No faulty ${md.name} available for ${b.country} (country ${own}, unallocated ${pool}).`, 'NO_FAULTY_STOCK');
+      const fromOwn = Math.min(own, rest), fromPool = rest - fromOwn;
       const no = await nextNo(t, 'production', 'PRD-', 6);
-      const faultyFrom = fromPool === 0 ? b.country : (fromOwn === 0 ? UNALLOC : `${b.country} ${fromOwn} + ${UNALLOC} ${fromPool}`);
+      const faultyFrom = [fromWip ? `In work ${fromWip}` : '', fromOwn ? `${b.country} ${fromOwn}` : '', fromPool ? `${UNALLOC} ${fromPool}` : ''].filter(Boolean).join(' + ');
       const [wp, w] = await weekDoc(t, date);
       const base = { model: md.code, movType: 'Refurbishment', docRef: no, source: 'production', date, comment: 'outside the list' };
+      if (fromWip) await stockMove(t, ctx, { ...base, alloc: b.country, cat: 'In work', qty: -fromWip });
       if (fromOwn) await stockMove(t, ctx, { ...base, model: fm, alloc: b.country, cat: 'Faulty', qty: -fromOwn });
       if (fromPool) await stockMove(t, ctx, { ...base, model: fm, alloc: UNALLOC, cat: 'Faulty', qty: -fromPool });
       await stockMove(t, ctx, { ...base, alloc: b.country, cat: 'Refurbished', qty });
       const day = dayOf(w, date), k = `${b.country}|${md.code}`; day.u[k] = (day.u[k] || 0) + qty; w.prod += qty; t.set(wp, w);
       t.set(`production/${requestId}`, { no, ts, date, week: isoLabel(date), demandId: '', extra: true, modelCode: md.code, type: md.type, country: b.country, qty, faultyFrom,
-        technician: b.technician || ctx.user, uid: ctx.uid, user: ctx.user, comment: b.comment || '', createdAt: nowTs() });
+        technician: b.technician || ctx.user, uid: ctx.uid, user: ctx.user, comment: b.comment || '', createdAt: nowTs(), serial: b.serial || '', source: b.source || '' });
       audit(t, ctx, 'Service Center', 'production outside the list', no, { model: md.code, country: b.country, qty, faulty_from: faultyFrom });
       return { no };
     });
@@ -1825,6 +1937,24 @@ function createServices(store, session) {
       const dup = await t.get(`scrap/${requestId}`);
       if (dup) throw conflict(`Duplicate submission – already registered as ${dup.no}.`, 'DUPLICATE');
       const fm = S.material(md.code);
+      const stage = b.stage === 'work' ? 'work' : 'faulty';
+      if (stage === 'work') {
+        const wip = await stockRead(t, md.code, b.country, 'In work');
+        if (wip < qty) throw conflict(`Only ${wip} ${md.name} in work for ${b.country}.`, 'NO_WIP');
+        const no = await nextNo(t, 'scrap', 'SCR-', 6);
+        await stockMove(t, ctx, { model: md.code, cat: 'In work', alloc: b.country, qty: -qty, movType: 'Scrap / write-off', docRef: no, source: 'scrap', date, comment: b.comment || 'written off in the clean zone' });
+        // the line that had taken this cooler in needs a new one
+        let left = qty;
+        for (const id of (b.lineIds || [])) {
+          if (!left) break; const d = await t.get(`demand/${id}`); if (!d) continue;
+          const ti = Math.max(d.takenIn || 0, d.completed || 0), back = Math.min(left, ti - (d.completed || 0)); if (back <= 0) continue;
+          d.takenIn = ti - back; d.updatedAt = ts; putDemand(t, d); left -= back;
+        }
+        t.set(`scrap/${requestId}`, { no, ts, date, week: isoLabel(date), stage, modelCode: md.code, type: md.type, country: b.country, qty, faultyFrom: 'In work', reason: b.comment || '',
+          uid: ctx.uid, user: ctx.user, createdAt: nowTs(), serial: b.serial || '', source: b.source || '' });
+        audit(t, ctx, 'Service Center', 'scrap', no, { model: md.code, country: b.country, qty, stage });
+        return { no };
+      }
       const own = await stockRead(t, fm, b.country, 'Faulty'), pool = await stockRead(t, fm, UNALLOC, 'Faulty');
       if (own + pool < qty) throw conflict(`No faulty ${md.name} available for ${b.country} (country ${own}, unallocated ${pool}).`, 'NO_FAULTY_STOCK');
       const fromOwn = Math.min(own, qty), fromPool = qty - fromOwn;
@@ -1833,7 +1963,8 @@ function createServices(store, session) {
       if (fromOwn) await stockMove(t, ctx, { ...base, alloc: b.country, qty: -fromOwn });
       if (fromPool) await stockMove(t, ctx, { ...base, alloc: UNALLOC, qty: -fromPool });
       t.set(`scrap/${requestId}`, { no, ts, date, week: isoLabel(date), modelCode: md.code, type: md.type, country: b.country, qty,
-        faultyFrom: fromPool === 0 ? b.country : (fromOwn === 0 ? UNALLOC : `${b.country} ${fromOwn} + ${UNALLOC} ${fromPool}`), reason: b.comment || '', uid: ctx.uid, user: ctx.user, createdAt: nowTs() });
+        faultyFrom: fromPool === 0 ? b.country : (fromOwn === 0 ? UNALLOC : `${b.country} ${fromOwn} + ${UNALLOC} ${fromPool}`), reason: b.comment || '', uid: ctx.uid, user: ctx.user, createdAt: nowTs(),
+        stage, serial: b.serial || '', source: b.source || '' });
       audit(t, ctx, 'Service Center', 'scrap', no, { model: md.code, country: b.country, qty });
       return { no };
     });
@@ -2033,7 +2164,7 @@ function createServices(store, session) {
   }
   async function saveSettings(patch, o) {
     const ctx = ctxOf(o);
-    const lim = { hrsPerFte: [1, 24], kpiTarget: [0.1, 3], kpiAbove: [0.1, 3], bonusKpi: [0.1, 3], stdDay: [1, 16], prepDays: [0, 10], dayFte: [0, 50] };
+    const lim = { hrsPerFte: [1, 24], kpiTarget: [0.1, 3], kpiAbove: [0.1, 3], bonusKpi: [0.1, 3], stdDay: [1, 16], prepDays: [0, 10], takeInDays: [0, 10], dayFte: [0, 50] };
     return tx(async t => {
       const old = { ...DEFAULT_SETTINGS, ...((await t.get('config/settings')) || {}) };
       const s = { ...old };
@@ -2188,7 +2319,7 @@ function createServices(store, session) {
     });
   }
 
-  return { registerScrap, registerExtra, deleteUser, stockCount, setWeekClosed, decideMany, saveStockSnapshot, importModels, saveRequests, decideLine, saveTruck, cancelTruck, assignLines, loadLines, saveDayFte, createDemand, changeDemandQty, updateDemand, registerProduction, createHours, updateHours, createMovement, createTransfer, setTransferStatus,
+  return { registerTakeIn, saveSerials, loadSerials, registerScrap, registerExtra, deleteUser, stockCount, setWeekClosed, decideMany, saveStockSnapshot, importModels, saveRequests, decideLine, saveTruck, cancelTruck, assignLines, loadLines, saveDayFte, createDemand, changeDemandQty, updateDemand, registerProduction, createHours, updateHours, createMovement, createTransfer, setTransferStatus,
     savePlan, saveEmployee, saveModel, saveSettings, saveUser, setOwnFlags, setLevelRate, addLevel, setEmployeeLevel, setBonusApproval, bootstrapDatabase };
 }
 
@@ -2244,16 +2375,19 @@ function serviceQueue(ref = today()) {
     ready: rows.filter(r => r.faultyAvailable > 0).length, waiting: rows.filter(r => r.faultyAvailable <= 0).length, late: rows.filter(r => r.late).length, producedToday } };
 }
 // Open refurbishment need per cooler model, split by country (one row per model; used by the TV, Service Center and planning).
-function needByModel(lines) {
+function needByModel(lines, opt = {}) {
   const ctrys = S.countries(), map = new Map();
-  for (const r of lines) {
+  const qOf = opt.qty || (r => r.remaining), dOf = opt.deadline || (r => r.deadline), lOf = opt.late || (r => r.late);
+  for (const r0 of lines) {
+    const q0 = qOf(r0); if (!(q0 > 0)) continue;
+    const r = { ...r0, remaining: q0, deadline: dOf(r0), late: lOf(r0) };
     if (!map.has(r.modelCode)) {
       const m = S.model(r.modelCode) || {}, fm = S.material(r.modelCode);
       map.set(r.modelCode, { code: r.modelCode, name: r.modelName, type: r.type, c: {}, total: 0, lines: 0, late: false, deadline: '9999-12-31', urgent: false,
         faulty: S.stockAllocations().reduce((a, x) => a + S.stockOf(fm, x, 'Faulty'), 0), base: m.base || '' });
     }
     const o = map.get(r.modelCode), k = r.country;
-    const c = o.c[k] || (o.c[k] = { qty: 0, deadline: '9999-12-31', late: false, lines: 0, faulty: S.faultyAvailable(r.modelCode, k) });
+    const c = o.c[k] || (o.c[k] = { qty: 0, deadline: '9999-12-31', late: false, lines: 0, faulty: S.faultyAvailable(r.modelCode, k), inWork: S.stockOf(r.modelCode, k, 'In work') });
     c.qty += r.remaining; c.lines++; if (r.deadline < c.deadline) c.deadline = r.deadline; if (r.late) c.late = true;
     o.total += r.remaining; o.lines++; if (r.deadline < o.deadline) o.deadline = r.deadline; if (r.late) o.late = true; if (r.priority === 'Urgent') o.urgent = true;
   }
@@ -3297,59 +3431,175 @@ function needTable(nb, { onPick, picked } = {}) {
   return t;
 }
 
-// ================================================================ SERVICE FLOOR (touch screen for the technicians)
+// ================================================================ SERVICE FLOOR – dirty zone (take into service) and clean zone (finish)
+const parseScanTs = (v) => {
+  if (typeof v === 'number' && v > 30000) { const ms = Math.round((v - 25569) * 86400000); const d = new Date(ms); return d.toISOString().slice(0, 19); }
+  const s = String(v || '').trim(); let m = s.match(/^(\d{1,2})[./-](\d{1,2})[./-](\d{4})[ T]+(\d{1,2}):(\d{2})(?::(\d{2}))?/);
+  if (m) return `${m[3]}-${pad(Number(m[2]))}-${pad(Number(m[1]))}T${pad(Number(m[4]))}:${m[5]}:${m[6] || '00'}`;
+  m = s.match(/^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})(?::(\d{2}))?/); if (m) return `${m[1]}-${m[2]}-${m[3]}T${m[4]}:${m[5]}:${m[6] || '00'}`;
+  return '';
+};
+const snNorm = (v) => String(v || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+// Model of a scanned serial: from the serial list (material code), one of the active models with that material.
+function modelOfSerial(sn) {
+  const mat = S.serialModel(sn); if (!mat) return '';
+  const ms = S.models(false).filter(m => m.code === mat || m.base === mat);
+  return (ms.find(m => m.code === mat) || ms[0] || {}).code || '';
+}
+// Power Apps scans (clean zone): Refurbished = finished and handed to the warehouse, To Scrap = written off.
+async function paImportDlg() {
+  const err = errBox(), area = h('div');
+  const file = h('input', { type: 'file', accept: '.xlsx,.csv,.txt' });
+  const paste = h('textarea', { rows: 5, style: 'width:100%', placeholder: 'or paste the Power Apps table (CoolerSerial, ServiceLevel, Status, Type, Timestamp, __PowerAppsId__)' });
+  let rows = [];
+  async function read() {
+    try {
+      await APP.svc.loadSerials();
+      rows = file.files[0] ? await readTableFile(file.files[0]) : readDelimited(paste.value);
+      if (rows.length < 2) throw bad('No rows found.'); err.classList.add('hidden'); await prepare();
+    } catch (e) { showErr(err, e); }
+  }
+  async function prepare() {
+    let hr = rows.findIndex(r => r.some(x => /coolerserial|serial/i.test(String(x))) && r.some(x => /status/i.test(String(x))));
+    if (hr < 0) throw bad('Could not find the CoolerSerial and Status columns.');
+    const head = rows[hr].map(x => String(x || '').trim().toLowerCase());
+    const col = (re) => head.findIndex(x => re.test(x));
+    const ci = { sn: col(/serial/), st: col(/^status/), ty: col(/^type/), ts: col(/time|date|laiks/), id: col(/powerappsid|^id$/), lv: col(/level/) };
+    const scans = [];
+    for (const r of rows.slice(hr + 1)) {
+      const sn = snNorm(r[ci.sn]); if (!sn) continue;
+      const st = String(r[ci.st] || '').trim(), kind = /scrap|norakst/i.test(st) ? 'scrap' : /refurb|ready|gatav/i.test(st) ? 'done' : '';
+      const ts = parseScanTs(r[ci.ts]) || nowTs();
+      const id = ci.id >= 0 && r[ci.id] ? String(r[ci.id]).trim() : `${sn}_${ts}`;
+      scans.push({ sn, kind, status: st, type: String(r[ci.ty] || '').trim(), ts, id: `pa_${id.replace(/[^A-Za-z0-9_-]/g, '')}`, level: r[ci.lv], country: serialCountry(sn), model: modelOfSerial(sn) });
+    }
+    if (!scans.length) throw bad('No rows found.');
+    scans.sort((a, b) => a.ts.localeCompare(b.ts));
+    const from = scans[0].ts.slice(0, 10);
+    const [prodEx, scrapEx] = await Promise.all([APP.store.query('production', { where: [['date', '>=', from]] }).catch(() => []), APP.store.query('scrap', { where: [['date', '>=', from]] }).catch(() => [])]);
+    const seen = new Set([...prodEx, ...scrapEx].map(x => x._id));
+    for (const s of scans) s.dup = seen.has(s.id);
+    const unknownTypes = [...new Set(scans.filter(s => !s.dup && s.kind && !s.model).map(s => s.type || '?'))];
+    const typeModel = new Map(); // fallback model for unknown serials, per type
+    const box = h('div');
+    function draw() {
+      for (const s of scans) if (!s.model) s.useModel = typeModel.get(s.type || '?') || '';
+      const todo = scans.filter(s => !s.dup && s.kind && (s.model || s.useModel) && s.country);
+      const done = todo.filter(s => s.kind === 'done'), scr = todo.filter(s => s.kind === 'scrap');
+      const unk = scans.filter(s => !s.dup && s.kind && !(s.model || s.useModel)), noC = scans.filter(s => !s.dup && s.kind && !s.country);
+      const byDay = [...new Set(todo.map(s => s.ts.slice(0, 10)))].map(dd => `${dmy(dd)}: ${todo.filter(s => s.ts.startsWith(dd) && s.kind === 'done').length} / ${todo.filter(s => s.ts.startsWith(dd) && s.kind === 'scrap').length}`);
+      fill(box,
+        h('div', { class: 'floor-stats', style: 'margin:10px 0' },
+          h('div', {}, h('span', {}, 'Finished (Refurbished)'), h('b', {}, done.length)), h('div', {}, h('span', {}, 'Written off (To Scrap)'), h('b', {}, scr.length)),
+          h('div', {}, h('span', {}, 'Already imported'), h('b', {}, scans.filter(s => s.dup).length)), h('div', {}, h('span', {}, 'Serial not recognised'), h('b', { style: unk.length ? 'color:var(--red)' : '' }, unk.length))),
+        byDay.length ? h('div', { class: 'small muted' }, `${T('By day (finished / written off)')}: ${byDay.join(' · ')}`) : null,
+        noC.length ? h('div', { class: 'msg warn', style: 'margin-top:6px' }, `${T('No country in the serial (skipped)')}: ${noC.map(s => s.sn).join(', ')}`) : null,
+        unknownTypes.length ? h('div', { class: 'msg warn', style: 'margin-top:8px' },
+          h('div', {}, T('These serial numbers are not in the serial list (upload the Ādaži stock list with serial numbers in Inventory › Stock count). Choose a model per type, or leave them out:')),
+          ...unknownTypes.map(ty => h('div', { class: 'rowflex', style: 'margin-top:6px' }, h('b', {}, `${ty} (${scans.filter(s => !s.dup && s.kind && !s.model && (s.type || '?') === ty).length})`),
+            sel('tm', [['', '— leave out —'], ...S.models(false).filter(m => !ty || ty === '?' || m.type === ty).map(m => [m.code, `${m.name} (${m.code})`])], typeModel.get(ty) || '', { onchange: (e) => { typeModel.set(ty, e.target.value); draw(); } })))) : null,
+        h('div', { class: 'rowflex', style: 'margin-top:12px' }, h('button', { disabled: todo.length ? null : 'disabled', onclick: (e) => run(e.currentTarget, () => go(todo)) }, T(`Import ${todo.length} scans`))));
+    }
+    async function go(todo) {
+      const lines = serviceQueue().lines.map(r => ({ ...r })), wip = new Map(), res = { done: 0, extra: 0, scrap: 0, dup: 0, fail: [] };
+      const wipOf = (m, c) => { const k = `${m}|${c}`; if (!wip.has(k)) wip.set(k, S.stockOf(m, c, 'In work')); return wip.get(k); };
+      for (const s of todo) {
+        const model = s.model || s.useModel, o = { at: s.ts };
+        try {
+          if (s.kind === 'done') {
+            const cand = lines.filter(r => r.modelCode === model && r.country === s.country && r.remaining > 0).sort((a, b) => (b.inWork > 0) - (a.inWork > 0) || a.deadline.localeCompare(b.deadline));
+            if (cand[0]) { await APP.svc.registerProduction({ demandId: cand[0]._id, qty: 1, requestId: s.id, serial: s.sn, source: 'powerapps' }, o); cand[0].remaining--; if (cand[0].inWork > 0) cand[0].inWork--; res.done++; }
+            else { await APP.svc.registerExtra({ modelCode: model, country: s.country, qty: 1, requestId: s.id, serial: s.sn, source: 'powerapps', comment: 'Power Apps scan' }, o); res.extra++; }
+            const k = `${model}|${s.country}`; if (wipOf(model, s.country) > 0) wip.set(k, wip.get(k) - 1);
+          } else {
+            const fromWork = wipOf(model, s.country) > 0;
+            const lineIds = lines.filter(r => r.modelCode === model && r.country === s.country && r.inWork > 0).sort((a, b) => a.deadline.localeCompare(b.deadline)).map(r => r._id);
+            await APP.svc.registerScrap({ modelCode: model, country: s.country, qty: 1, stage: fromWork ? 'work' : 'faulty', lineIds, requestId: s.id, serial: s.sn, source: 'powerapps', comment: 'Power Apps: To Scrap' }, o);
+            if (fromWork) { wip.set(`${model}|${s.country}`, wip.get(`${model}|${s.country}`) - 1); const l = lines.find(r => r._id === lineIds[0]); if (l) l.inWork--; }
+            res.scrap++;
+          }
+        } catch (x) { if (x.code === 'DUPLICATE') res.dup++; else res.fail.push(`${s.sn}: ${friendly(x)}`); }
+      }
+      fill(box, h('div', { class: res.fail.length ? 'msg warn' : 'msg ok' },
+        h('div', {}, T(`Imported: ${res.done} finished against request lines, ${res.extra} outside the list, ${res.scrap} written off, ${res.dup} already imported.`)),
+        res.fail.length ? h('div', { style: 'margin-top:6px' }, `${T('Not imported')} (${res.fail.length}): `, res.fail.slice(0, 20).join(' · ')) : null));
+      toast(T(`Imported: ${res.done + res.extra} finished, ${res.scrap} written off.`));
+    }
+    fill(area, box); draw();
+  }
+  dialog('Import Power Apps scans (clean zone)', h('div', {}, h('div', { class: 'small muted', style: 'margin-bottom:8px' },
+    'Upload the Power Apps Excel (or paste the table). Every "Refurbished" scan is a cooler finished and handed to the warehouse – it is counted against the most urgent request line of its model and country (or outside the list); "To Scrap" is written off. The model comes from the serial list, the country from the serial. Scans that were already imported are skipped, so the same file can be uploaded again.'),
+  h('div', { class: 'rowflex' }, file, h('button', { class: 'ghost', onclick: read }, 'Read')), h('div', { style: 'margin-top:8px' }, paste), err, area), (close) => [h('button', { class: 'ghost', onclick: close }, 'Close')]);
+}
+
 async function viewFloor(root) {
-  let todayRows = [], scrapRows = [], busy = false; const tech = APP.me.displayName || APP.me.username;
+  let prodRows = [], scrapRows = [], takeRows = [], busy = false, zone = LS.get('bcs_floor_zone') === 'clean' ? 'clean' : 'dirty';
+  const tech = APP.me.displayName || APP.me.username, scanLog = [];
   const body = h('div');
-  async function sub() { stopView(); await Promise.all([viewListen({ coll: 'production', q: { where: [['date', '==', today()]] } }, v => { todayRows = v.sort((a, b) => String(b.ts).localeCompare(String(a.ts))); }),
-    viewListen({ coll: 'scrap', q: { where: [['date', '==', today()]] } }, v => { scrapRows = v; })]); }
-  const techs = () => S.employees(false);
+  async function sub() {
+    stopView();
+    await Promise.all([viewListen({ coll: 'production', q: { where: [['date', '==', today()]] } }, v => { prodRows = v; }),
+      viewListen({ coll: 'scrap', q: { where: [['date', '==', today()]] } }, v => { scrapRows = v; }),
+      viewListen({ coll: 'takein', q: { where: [['date', '==', today()]] } }, v => { takeRows = v; })]);
+    APP.svc.loadSerials().catch(() => null);
+  }
+  const mname = (m) => (S.model(m) || {}).name || m;
+  // ---- dirty zone: take into service
+  const takeLines = (model, country) => serviceQueue().lines.filter(r => r.modelCode === model && r.country === country && r.toTakeIn > 0).sort((a, b) => a.takeInBy.localeCompare(b.takeInBy) || a.deadline.localeCompare(b.deadline));
+  async function takeIn(model, country, qty, extra = {}) {
+    let left = qty, done = 0;
+    for (const r of takeLines(model, country)) { if (!left) break; const q = Math.min(left, r.toTakeIn);
+      await APP.svc.registerTakeIn({ demandId: r._id, qty: q, requestId: extra.requestId && q === qty ? extra.requestId : uuid(), serial: extra.serial || '', source: extra.source || '' }); left -= q; done += q; }
+    return { done, left };
+  }
+  // ---- clean zone: finish
+  const finishLines = (model, country) => serviceQueue().lines.filter(r => r.modelCode === model && r.country === country && r.remaining > 0).sort((a, b) => (b.inWork > 0) - (a.inWork > 0) || a.deadline.localeCompare(b.deadline));
+  async function finish(model, country, qty) {
+    let left = qty, done = 0;
+    for (const r of finishLines(model, country)) { if (!left) break; const q = Math.min(left, r.remaining);
+      await APP.svc.registerProduction({ demandId: r._id, qty: q, technician: tech, requestId: uuid() }); left -= q; done += q; }
+    return { done, left };
+  }
   async function plusOne(model, country, btn) {
     if (busy) return; busy = true;
     try {
-      const line = serviceQueue().lines.find(r => r.modelCode === model && r.country === country && r.remaining > 0);
-      if (!line) throw bad('No open line for this model and country.');
-      await run(btn, () => APP.svc.registerProduction({ demandId: line._id, qty: 1, technician: tech, requestId: uuid() }));
-      toast(`+1 ${(S.model(model) || {}).name || model} · ${cc(country)} (${line.no})`);
+      const r = zone === 'dirty' ? await run(btn, () => takeIn(model, country, 1)) : await run(btn, () => finish(model, country, 1));
+      if (!r.done) throw bad('No open line for this model and country.');
+      toast(`${zone === 'dirty' ? T('Taken in') : T('Finished')}: +1 ${mname(model)} · ${cc(country)}`);
     } catch (x) { toast(friendly(x), 'err', 7000); } finally { busy = false; }
   }
-  // several at once: spread over the open lines of this model and country, most urgent first
   function plusMany(model, country, x) {
-    const ls = serviceQueue().lines.filter(r => r.modelCode === model && r.country === country && r.remaining > 0);
-    const max = Math.min(x.qty, x.faulty);
-    if (max < 1) return toast('No faulty unit of this model available for this country', 'warn');
+    const max = Math.min(x.qty, x.avail);
+    if (max < 1) return toast(zone === 'dirty' ? 'No faulty unit of this model available for this country' : 'Nothing in work or faulty for this model and country', 'warn');
     const err = errBox();
     const qty = h('input', { type: 'number', min: 1, max, value: Math.min(2, max), class: 'floor-num' });
     const quick = h('div', { class: 'rowflex', style: 'gap:8px;flex-wrap:wrap' }, [2, 3, 5, 10, 20].filter(n => n <= max).concat(max > 1 && ![2, 3, 5, 10, 20].includes(max) ? [max] : [])
       .map(n => h('button', { type: 'button', class: 'floor-c', onclick: () => { qty.value = n; } }, String(n))));
-    dialog(`${(S.model(model) || {}).name || model} · ${cc(country)}`, h('div', { class: 'form' },
-      h('div', { class: 'wide small muted' }, T(`Still to refurbish ${x.qty}, faulty available ${x.faulty}.`)),
+    dialog(`${zone === 'dirty' ? T('Take into service') : T('Finished')} · ${mname(model)} · ${cc(country)}`, h('div', { class: 'form' },
+      h('div', { class: 'wide small muted' }, zone === 'dirty' ? T(`Still to take in ${x.qty}, faulty available ${x.avail}.`) : T(`Still to finish ${x.qty}, in work ${x.inWork}.`)),
       h('div', { class: 'wide' }, quick), field(T(`Quantity (1–${max})`), qty, 'wide'), err),
     (close) => [h('button', { class: 'ghost', onclick: close }, 'Cancel'), h('button', { onclick: async (e) => {
       const n = Number(qty.value);
       if (!Number.isInteger(n) || n < 1 || n > max) return showErr(err, bad(`Quantity must be a whole number between 1 and ${max}.`));
-      let left = n, done = 0;
-      try {
-        await run(e.currentTarget, async () => {
-          for (const r of ls) { if (!left) break; const q = Math.min(left, r.remaining);
-            await APP.svc.registerProduction({ demandId: r._id, qty: q, technician: tech, requestId: uuid() }); left -= q; done += q; }
-        });
-        toast(`+${done} ${(S.model(model) || {}).name || model} · ${cc(country)}`); close();
-      } catch (x2) { if (done) toast(`+${done} ${(S.model(model) || {}).name || model} · ${cc(country)}`); showErr(err, x2); }
+      try { const r = await run(e.currentTarget, () => (zone === 'dirty' ? takeIn(model, country, n) : finish(model, country, n)));
+        toast(`${zone === 'dirty' ? T('Taken in') : T('Finished')}: +${r.done} ${mname(model)} · ${cc(country)}`); close(); } catch (x2) { showErr(err, x2); }
     } }, 'Register')]);
     setTimeout(() => { qty.focus(); qty.select(); }, 50);
   }
-  // Several models at once, with search, quantities for every country.
-  function extraDlg(preModel, mode) {
-    const scrapMode = mode === 'scrap';
-    const err = errBox(), vals = new Map(); // `${code}|${country}` -> qty
-    const ctrys = S.countries();
-    const search = h('input', { type: 'search', placeholder: 'Search model name or code…', class: 'floor-search', value: '' });
+  // ---- several models at once (search, LV / LT / EE): outside the list, take in outside the list, write off
+  function multiDlg(mode, preModel) {
+    const CFG = {
+      extra: { title: 'Refurbished outside the list', info: 'Coolers finished although they are not on the request list – booked to refurbished stock (from in work, else from faulty) and counted in the KPI.', avail: (m, c) => S.stockOf(m, c, 'In work') + S.faultyAvailable(m, c), btn: 'Register all' },
+      takeextra: { title: 'Taken into service outside the list', info: 'Faulty coolers taken into service although they are not on the request list – booked from faulty to in work.', avail: (m, c) => S.faultyAvailable(m, c), btn: 'Register all' },
+      scrap: { title: 'Faulty coolers written off', info: 'Faulty coolers that go to write-off (scrap) before they were taken into service. They leave the faulty stock and are not counted as refurbished.', avail: (m, c) => S.faultyAvailable(m, c), btn: 'Write off all' },
+      scrapw: { title: 'Written off from work', info: 'Coolers that were taken into service but go to write-off. They leave "In work"; the request line gets the cooler back as "still to take in".', avail: (m, c) => S.stockOf(m, c, 'In work'), btn: 'Write off all' },
+    }[mode];
+    const err = errBox(), vals = new Map(), ctrys = S.countries();
+    const search = h('input', { type: 'search', placeholder: 'Search model name or code…', class: 'floor-search' });
     const onlyEntered = h('input', { type: 'checkbox', style: 'min-height:auto' });
     const listBox = h('div', { class: 'xl-list' }), sumBox = h('div', { class: 'small', style: 'margin-top:8px' }), comment = h('input', { name: 'comment', placeholder: 'comment' });
     const total = () => [...vals.values()].reduce((a, q) => a + q, 0);
-    const drawSum = () => { const n = [...vals.values()].filter(q => q > 0).length;
-      fill(sumBox, n ? h('b', {}, T(`Selected: ${n} positions, ${total()} coolers`)) : h('span', { class: 'muted' }, 'Enter quantities for one or more models.')); };
+    const drawSum = () => { const n = [...vals.values()].filter(q => q > 0).length; fill(sumBox, n ? h('b', {}, T(`Selected: ${n} positions, ${total()} coolers`)) : h('span', { class: 'muted' }, 'Enter quantities for one or more models.')); };
     function draw() {
       const q = norm(search.value);
       const ms = S.models(false).filter(m => (!q || norm(`${m.name} ${m.code}`).includes(q)) && (!onlyEntered.checked || ctrys.some(c => vals.get(`${m.code}|${c}`) > 0)));
@@ -3357,67 +3607,102 @@ async function viewFloor(root) {
         h('thead', {}, h('tr', {}, h('th', {}, 'Cooler model'), ...ctrys.map(c => h('th', { class: 'num' }, cc(c))))),
         h('tbody', {}, ms.slice(0, 80).map(m => h('tr', { class: ctrys.some(c => vals.get(`${m.code}|${c}`) > 0) ? 'xl-on' : '' },
           h('td', {}, h('b', {}, m.name), h('div', { class: 'small muted' }, `${m.code} · ${m.type}`)),
-          ...ctrys.map(c => { const k = `${m.code}|${c}`, fa = S.faultyAvailable(m.code, c);
-            return h('td', { class: 'num' }, h('input', { class: 'qty xl-qty', type: 'number', min: 0, max: Math.min(50, fa), step: 1, value: vals.get(k) || '', placeholder: '0',
-              title: T(`Faulty available: ${fa}`), disabled: fa > 0 ? null : 'disabled',
+          ...ctrys.map(c => { const k = `${m.code}|${c}`, av = CFG.avail(m.code, c);
+            return h('td', { class: 'num' }, h('input', { class: 'qty xl-qty', type: 'number', min: 0, max: Math.min(50, av), step: 1, value: vals.get(k) || '', placeholder: '0', disabled: av > 0 ? null : 'disabled',
               oninput: (e) => { const v = Math.max(0, Math.floor(Number(e.target.value) || 0)); if (v) vals.set(k, v); else vals.delete(k); e.target.closest('tr').classList.toggle('xl-on', ctrys.some(cn => vals.get(`${m.code}|${cn}`) > 0)); drawSum(); } }),
-            h('div', { class: 'small muted' }, fa ? T(`faulty ${fa}`) : T('no faulty'))); }))))) : h('div', { class: 'empty' }, 'No models match the search.'),
+            h('div', { class: 'small muted' }, av ? T(`available ${av}`) : T('none'))); }))))) : h('div', { class: 'empty' }, 'No models match the search.'),
         ms.length > 80 ? h('div', { class: 'small muted' }, T(`Showing 80 of ${ms.length} – narrow the search.`)) : null);
     }
     search.addEventListener('input', draw); onlyEntered.addEventListener('change', draw);
     if (preModel) { const m = S.model(preModel); if (m) search.value = m.code; }
     draw(); drawSum();
-    dialog(scrapMode ? 'Faulty coolers written off' : 'Refurbished outside the list', h('div', {},
-      h('div', { class: 'small muted', style: 'margin-bottom:8px' }, scrapMode ? 'Faulty coolers that were taken into the service centre but go to write-off (scrap). They leave the faulty stock and are not counted as refurbished. Search, enter the quantities per country, then register all at once.' : 'Coolers refurbished although they are not on the request list – booked from faulty to refurbished stock and counted in the KPI. Search, enter the quantities per country for one or more models, then register all at once.'),
+    dialog(CFG.title, h('div', {}, h('div', { class: 'small muted', style: 'margin-bottom:8px' }, CFG.info),
       h('div', { class: 'rowflex', style: 'margin-bottom:8px' }, search, h('label', { class: 'small', style: 'display:flex;gap:6px;align-items:center' }, onlyEntered, 'Only entered')),
-      listBox, sumBox, h('div', { style: 'margin-top:8px' }, field(scrapMode ? 'Reason (optional)' : 'Comment', comment)), err),
+      listBox, sumBox, h('div', { style: 'margin-top:8px' }, field(mode.startsWith('scrap') ? 'Reason (optional)' : 'Comment', comment)), err),
     (close) => [h('button', { class: 'ghost', onclick: close }, 'Cancel'), h('button', { onclick: async (e) => {
       const items = [...vals].filter(([, q]) => q > 0).map(([k, q]) => { const [code, country] = k.split('|'); return { code, country, q }; });
       if (!items.length) return showErr(err, bad('Enter quantities for one or more models.'));
-      const done = []; const btn = e.currentTarget;
+      const done = [];
       try {
-        await run(btn, async () => {
+        await run(e.currentTarget, async () => {
           for (const it of items) {
-            await APP.svc[scrapMode ? 'registerScrap' : 'registerExtra']({ modelCode: it.code, country: it.country, qty: it.q, comment: comment.value, technician: tech, requestId: uuid() });
+            const b = { modelCode: it.code, country: it.country, qty: it.q, comment: comment.value, technician: tech, requestId: uuid() };
+            if (mode === 'extra') await APP.svc.registerExtra(b);
+            else if (mode === 'takeextra') await APP.svc.registerTakeIn(b);
+            else if (mode === 'scrap') await APP.svc.registerScrap({ ...b, stage: 'faulty' });
+            else await APP.svc.registerScrap({ ...b, stage: 'work', lineIds: serviceQueue().lines.filter(r => r.modelCode === it.code && r.country === it.country && r.inWork > 0).sort((a, z) => a.deadline.localeCompare(z.deadline)).map(r => r._id) });
             done.push(it); vals.delete(`${it.code}|${it.country}`);
           }
         });
-        toast(scrapMode ? T(`Written off: ${done.reduce((a, x) => a + x.q, 0)} coolers (${done.length} positions).`) : T(`Registered outside the list: ${done.reduce((a, x) => a + x.q, 0)} coolers (${done.length} positions).`)); close();
-      } catch (x) {
-        if (done.length) toast(T(`Registered outside the list: ${done.reduce((a, x) => a + x.q, 0)} coolers (${done.length} positions).`));
-        draw(); drawSum(); showErr(err, x);
-      }
-    } }, scrapMode ? 'Write off all' : 'Register all')]);
+        toast(T(`Registered: ${done.reduce((a, x) => a + x.q, 0)} coolers (${done.length} positions).`)); close();
+      } catch (x) { if (done.length) toast(T(`Registered: ${done.reduce((a, x) => a + x.q, 0)} coolers (${done.length} positions).`)); draw(); drawSum(); showErr(err, x); }
+    } }, CFG.btn)]);
     setTimeout(() => search.focus(), 50);
+  }
+  // ---- scanning in the dirty zone (handheld scanner or keyboard): serial -> model and country -> take in
+  async function onScan(raw, input) {
+    const sn = snNorm(raw); if (!sn) return;
+    const country = serialCountry(sn);
+    const log = (ok, text) => { scanLog.unshift({ ok, text: `${String(nowTs()).slice(11, 16)} ${sn} – ${text}` }); scanLog.length = Math.min(scanLog.length, 10); load(); setTimeout(() => { const i = document.querySelector('.floor-scan input'); if (i) i.focus(); }, 30); };
+    if (!country) return log(false, T('no country in the serial number'));
+    await APP.svc.loadSerials();
+    const model = modelOfSerial(sn);
+    if (!model) return log(false, T('serial number not in the serial list – use +1 on the model card'));
+    try {
+      const r = await takeIn(model, country, 1, { requestId: `ti_${sn}_${today()}`, serial: sn, source: 'scan' });
+      if (r.done) return log(true, `${mname(model)} · ${cc(country)}`);
+      if (!await confirmBox('Not on the request list', T(`${mname(model)} · ${cc(country)} is not needed on the request list. Take it into service outside the list?`), 'Take in')) return log(false, T('not taken in'));
+      await APP.svc.registerTakeIn({ modelCode: model, country, qty: 1, requestId: `ti_${sn}_${today()}`, serial: sn, source: 'scan' });
+      log(true, `${mname(model)} · ${cc(country)} · ${T('outside the list')}`);
+    } catch (x) { log(false, x.code === 'DUPLICATE' ? T('already scanned today') : friendly(x)); }
   }
   async function load() {
     if (dialogOpen()) return;
-    const q = serviceQueue(), nb = needByModel(q.lines);
-    const list = todayRows.filter(p => !p.extra).reduce((a, p) => a + p.qty, 0), extra = todayRows.filter(p => p.extra).reduce((a, p) => a + p.qty, 0);
-    fill(body,
-      h('div', { class: 'card floor-top' },
-        h('div', { class: 'floor-stats' },
-          h('div', {}, h('span', {}, 'Done today – from the list'), h('b', {}, list)), h('div', {}, h('span', {}, 'Done today – outside the list'), h('b', {}, extra)),
-          h('div', {}, h('span', {}, 'Total today'), h('b', {}, list + extra)),
-          h('div', {}, h('span', {}, 'Still to refurbish'), h('b', {}, nb.total)),
-          h('div', { class: 'floor-scrapstat' }, h('span', {}, 'Written off today'), h('b', {}, scrapRows.reduce((a, r) => a + r.qty, 0))),
-          h('div', { class: 'floor-actions' }, h('button', { class: 'floor-extra', onclick: () => extraDlg() }, '+ Outside the list'),
-            h('button', { class: 'floor-scrap', onclick: () => extraDlg(null, 'scrap') }, '− Written off')))),
+    const q = serviceQueue(), dirty = zone === 'dirty';
+    const nb = dirty ? needByModel(q.lines, { qty: r => r.toTakeIn, deadline: r => r.takeInBy, late: r => r.takeLate }) : needByModel(q.lines);
+    const sum = (rows, f = () => true) => rows.filter(f).reduce((a, r) => a + r.qty, 0);
+    const wipTotal = S.models().reduce((a, m) => a + S.stockAllocations().reduce((x, c) => x + S.stockOf(m.code, c, 'In work'), 0), 0);
+    const zoneBtns = h('div', { class: 'floor-zones' }, [['dirty', 'Dirty zone – take into service'], ['clean', 'Clean zone – finished / handed over']].map(([z, l]) =>
+      h('button', { class: `floor-zone ${zone === z ? 'on' : ''}`, onclick: () => { zone = z; try { LS.set('bcs_floor_zone', z); } catch { /* ignore */ } load(); } }, l)));
+    const stats = dirty ? [
+      h('div', {}, h('span', {}, 'Taken in today'), h('b', {}, sum(takeRows))), h('div', {}, h('span', {}, 'Still to take in'), h('b', {}, nb.total)),
+      h('div', {}, h('span', {}, 'Late to take in'), h('b', { style: 'color:var(--red)' }, q.lines.filter(r => r.takeLate).reduce((a, r) => a + r.toTakeIn, 0))),
+      h('div', {}, h('span', {}, 'In work now'), h('b', {}, wipTotal)), h('div', { class: 'floor-scrapstat' }, h('span', {}, 'Written off today'), h('b', {}, sum(scrapRows))),
+      h('div', { class: 'floor-actions' }, h('button', { class: 'floor-extra', onclick: () => multiDlg('takeextra') }, '+ Outside the list'), h('button', { class: 'floor-scrap', onclick: () => multiDlg('scrap') }, '− Written off'))]
+      : [
+        h('div', {}, h('span', {}, 'Finished today – from the list'), h('b', {}, sum(prodRows, r => !r.extra))), h('div', {}, h('span', {}, 'Finished today – outside the list'), h('b', {}, sum(prodRows, r => r.extra))),
+        h('div', {}, h('span', {}, 'In work now'), h('b', {}, wipTotal)), h('div', {}, h('span', {}, 'Still to finish'), h('b', {}, nb.total)),
+        h('div', { class: 'floor-scrapstat' }, h('span', {}, 'Written off today'), h('b', {}, sum(scrapRows))),
+        h('div', { class: 'floor-actions' }, h('button', { class: 'floor-pa', onclick: () => paImportDlg() }, '⬆ Power Apps scans'), h('button', { class: 'floor-extra', onclick: () => multiDlg('extra') }, '+ Outside the list'),
+          h('button', { class: 'floor-scrap', onclick: () => multiDlg('scrapw') }, '− Written off'))];
+    const scanBox = dirty ? h('div', { class: 'card floor-scan' }, h('div', { class: 'rowflex', style: 'gap:10px' }, h('b', {}, 'Scan serial number:'),
+      h('input', { type: 'text', autocomplete: 'off', placeholder: 'scan or type the serial number and press Enter', onkeydown: (e) => { if (e.key === 'Enter') { const v = e.target.value; e.target.value = ''; onScan(v, e.target); } } }),
+      h('span', { class: 'small muted' }, C.serials ? T(`serial list: ${C.serials.size}`) : '')),
+    scanLog.length ? h('div', { class: 'scan-log' }, scanLog.map(x => h('div', { class: x.ok ? 'ok' : 'bad' }, `${x.ok ? '✓' : '✗'} ${x.text}`))) : null) : null;
+    const todayAll = [...takeRows.map(r => ({ ...r, kind: 'take' })), ...prodRows.map(r => ({ ...r, kind: 'done' })), ...scrapRows.map(r => ({ ...r, kind: 'scrap' }))].sort((a, b) => String(b.ts).localeCompare(String(a.ts)));
+    fill(body, zoneBtns,
+      h('div', { class: 'card floor-top' }, h('div', { class: 'floor-stats' }, stats)), scanBox,
       nb.rows.length ? h('div', { class: 'floor-grid' }, nb.rows.map(r => h('div', { class: `floor-card ${r.late ? 'late' : ''}` },
-        h('div', { class: 'floor-name' }, r.name), h('div', { class: 'small muted' }, `${r.code} · ${r.type} · ${T('Faulty in Ādaži')}: ${r.faulty}${r.urgent ? T(' · URGENT') : ''}`),
-        nb.countries.filter(c => r.c[c] && r.c[c].qty).map(c => { const x = r.c[c], fa = x.faulty;
+        h('div', { class: 'floor-name' }, r.name), h('div', { class: 'small muted' }, `${r.code} · ${r.type} · ${dirty ? `${T('Faulty in Ādaži')}: ${r.faulty}` : `${T('In work')}: ${nb.countries.reduce((a, c) => a + S.stockOf(r.code, c, 'In work'), 0)}`}${r.urgent ? T(' · URGENT') : ''}`),
+        nb.countries.filter(c => r.c[c] && r.c[c].qty).map(c => { const x = r.c[c], wip = S.stockOf(r.code, c, 'In work'), av = dirty ? x.faulty : wip + x.faulty;
           return h('div', { class: 'floor-row' }, h('div', { class: 'floor-cc' }, cc(c)),
-            h('div', { class: 'floor-q' }, h('b', { class: x.late ? 'late' : '' }, x.qty), h('span', { class: x.late ? 'late' : '' }, x.late ? T('take in now') : T(`take in ${dm(x.deadline)}`))),
-            h('div', { class: 'floor-btns' }, h('button', { class: 'floor-plus', disabled: fa > 0 ? null : 'disabled', title: fa > 0 ? '' : 'No faulty unit of this model available for this country', onclick: (e) => plusOne(r.code, c, e.currentTarget) }, '+1'),
-              h('button', { class: 'floor-plusn', disabled: fa > 1 && x.qty > 1 ? null : 'disabled', title: 'Register several refurbished coolers at once', onclick: () => plusMany(r.code, c, { qty: x.qty, faulty: fa }) }, '+N'))); }),
-        h('button', { class: 'sm ghost', style: 'margin-top:6px', onclick: () => extraDlg(r.code) }, '+ Outside the list')))) : h('div', { class: 'empty', style: 'font-size:22px' }, 'Nothing approved to refurbish.'),
-      h('div', { class: 'card' }, h('h2', {}, `Registered today (${todayRows.length + scrapRows.length})`), table([{ label: 'Time', render: r => String(r.ts).slice(11, 16) },
-        { label: 'Cooler model', render: r => (S.model(r.modelCode) || {}).name || r.modelCode }, { label: 'Country', render: r => cc(r.country) }, { label: 'Qty', key: 'qty', num: 1 },
-        { label: 'Line', render: r => (r.scrapped ? h('span', { class: 'b b-bad' }, 'Written off') : r.extra ? h('span', { class: 'b b-warn' }, 'Outside the list') : r.demandId) },
-        { label: 'Comment', render: r => r.reason || r.comment || '' }, { label: 'User', key: 'user' }],
-      [...todayRows, ...scrapRows.map(r => ({ ...r, scrapped: true }))].sort((a, b) => String(b.ts).localeCompare(String(a.ts))), { empty: 'Nothing registered yet today.' })));
+            h('div', { class: 'floor-q' }, h('b', { class: x.late ? 'late' : '' }, x.qty),
+              h('span', { class: x.late ? 'late' : '' }, dirty ? (x.late ? T('take in now') : T(`take in ${dm(x.deadline)}`)) : (x.late ? T('finish now') : T(`ready ${dm(x.deadline)}`))),
+              !dirty ? h('span', {}, T(`in work ${wip}`)) : null),
+            h('div', { class: 'floor-btns' }, h('button', { class: 'floor-plus', disabled: av > 0 ? null : 'disabled', title: av > 0 ? '' : 'Nothing available', onclick: (e) => plusOne(r.code, c, e.currentTarget) }, '+1'),
+              h('button', { class: 'floor-plusn', disabled: av > 1 && x.qty > 1 ? null : 'disabled', title: 'Register several at once', onclick: () => plusMany(r.code, c, { qty: x.qty, avail: av, inWork: wip }) }, '+N'))); }),
+        h('button', { class: 'sm ghost', style: 'margin-top:6px', onclick: () => multiDlg(dirty ? 'takeextra' : 'extra', r.code) }, '+ Outside the list')))) : h('div', { class: 'empty', style: 'font-size:22px' }, dirty ? 'Nothing to take into service.' : 'Nothing approved to refurbish.'),
+      h('div', { class: 'card' }, h('h2', {}, `Registered today (${todayAll.length})`), table([{ label: 'Time', render: r => String(r.ts).slice(11, 16) },
+        { label: 'Event', render: r => (r.kind === 'take' ? h('span', { class: 'b b-info' }, 'Taken into service') : r.kind === 'scrap' ? h('span', { class: 'b b-bad' }, 'Written off') : h('span', { class: 'b b-ok' }, 'Finished')) },
+        { label: 'Cooler model', render: r => mname(r.modelCode) }, { label: 'Country', render: r => cc(r.country) }, { label: 'Qty', key: 'qty', num: 1 },
+        { label: 'Line', render: r => (r.extra ? h('span', { class: 'b b-warn' }, 'Outside the list') : r.demandId || '') }, { label: 'Serial', render: r => r.serial || '' },
+        { label: 'Comment', render: r => r.reason || r.comment || (r.source === 'powerapps' ? 'Power Apps' : '') }, { label: 'User', key: 'user' }], todayAll, { empty: 'Nothing registered yet today.' })));
+    if (dirty) setTimeout(() => { const i = document.querySelector('.floor-scan input'); if (i && !dialogOpen() && document.activeElement === document.body) i.focus(); }, 30);
   }
-  fill(root, page('Service floor', 'For the technicians: press +1 for every cooler that is ready, "+ Outside the list" for coolers refurbished that are not on the request list, and "− Written off" for faulty coolers that go to scrap.'), body);
+  // refresh when a dialog closes (updates that arrived while it was open were skipped)
+  const onClose = () => { if (APP.refresh === load) setTimeout(load, 60); else document.removeEventListener('close', onClose, true); };
+  document.addEventListener('close', onClose, true);
+  fill(root, page('Service floor', 'Dirty zone: take the faulty coolers into service (scan or +1). Clean zone: coolers finished and handed to the warehouse (+1 or Power Apps scans). Both zones can write off.'), body);
   await sub(); APP.refresh = load; await load();
 }
 
@@ -3854,6 +4139,7 @@ function stockCountDlg() {
     }
     const fixed = sel('fc', MOV_CATEGORIES.map(c => [c, c]), 'Faulty'), date = h('input', { type: 'date', value: today() });
     const zero = h('input', { type: 'checkbox', style: 'min-height:auto' });
+    const saveSn = h('input', { type: 'checkbox', checked: serialGuess >= 0 ? 'checked' : null, style: 'min-height:auto' });
     const prev = h('div'); let plan = [];
     function refresh() {
       if (sm.value === '') { fill(prev, h('div', { class: 'small muted' }, 'Choose the material code column.')); return; }
@@ -3906,9 +4192,18 @@ function stockCountDlg() {
     so.addEventListener('change', () => { locMap.clear(); refresh(); });
     fill(area, h('div', { class: 'form', style: 'margin-top:12px' }, field('Material code column', sm), field('Quantity column', sq), field('Category column (optional)', sc),
       field('Country / allocation', so), field('Category when there is no category column', fixed), field('Count date', date),
-      h('label', { class: 'f wide', style: 'flex-direction:row;gap:8px;align-items:center' }, zero, 'Models not in the file were counted as 0 (for the counted categories)')), locBox, prev,
+      h('label', { class: 'f wide', style: 'flex-direction:row;gap:8px;align-items:center' }, zero, 'Models not in the file were counted as 0 (for the counted categories)'),
+      serialGuess >= 0 ? h('label', { class: 'f wide', style: 'flex-direction:row;gap:8px;align-items:center' }, saveSn, 'Save the serial numbers for scanning in the service centre (serial → model)') : null), locBox, prev,
     h('div', { class: 'rowflex', style: 'margin-top:12px' }, h('button', { onclick: async (e) => {
       const btn = e.currentTarget, ch = plan.filter(p => p.diff);
+      if (serialGuess >= 0 && saveSn.checked) {
+        try {
+          const mi = Number(sm.value), known = new Set(S.models().flatMap(m => [m.code, m.base].filter(Boolean))), map = {};
+          for (const r of data()) { const sn = snNorm(r[serialGuess]), m = String(r[mi]).trim(); if (sn && known.has(m)) map[sn] = m; }
+          const n = await run(btn, () => APP.svc.saveSerials(map, { source: file.files[0] ? file.files[0].name : 'pasted' }));
+          toast(T(`Serial list saved: ${n} coolers.`));
+        } catch (x) { return showErr(err, x); }
+      }
       if (!ch.length) return toast('No differences – nothing to book.', 'warn');
       if (!await confirmBox('Stock count', `Book ${ch.length} stock count adjustment(s) dated ${dmy(date.value)}? This changes the Ādaži stock.`, 'Book adjustments')) return;
       try { if (so.value[0] === 'l') { const o = { ...savedLoc }; for (const [l, c] of locMap) o[l] = c; try { LS.set('bcs_count_locmap', JSON.stringify(o)); } catch { /* ignore */ } }
@@ -4143,6 +4438,7 @@ async function viewAdmin(root) {
         field('Bonus eligibility – minimum weekly KPI (%)', h('input', { type: 'number', name: 'bonusKpi', value: Math.round(s.bonusKpi * 100), step: 1 })),
         field('Standard working day (h)', h('input', { type: 'number', name: 'stdDay', value: s.stdDay, step: 0.5 })),
         field('Preparation time before loading (working days)', h('input', { type: 'number', name: 'prepDays', value: s.prepDays, step: 1, min: 0 })),
+        field('Take into service before ready (working days, dirty zone)', h('input', { type: 'number', name: 'takeInDays', value: s.takeInDays ?? 1, step: 1, min: 0 })),
         field('Refurbishment FTE per working day (standard)', h('input', { type: 'number', name: 'dayFte', value: s.dayFte, step: 0.5, min: 0 })),
         field('Request deadline – day of the previous week', sel('cutoffDow', [['0', 'No deadline'], ['1', 'Monday'], ['2', 'Tuesday'], ['3', 'Wednesday'], ['4', 'Thursday'], ['5', 'Friday'], ['6', 'Saturday'], ['7', 'Sunday']], String(s.cutoffDow ?? 0))),
         field('Request deadline – time', h('input', { type: 'time', name: 'cutoffTime', value: s.cutoffTime || '12:00' })),
@@ -4433,44 +4729,47 @@ async function viewBonus(root) {
 async function viewTV() {
   document.body.classList.add('tv');
   const wrap = h('div', { class: 'tv-wrap' }); fill($root, wrap);
-  const MODES = ['days', 'model', 'lines'];
-  let mode = MODES.includes(LS.get('bcs_tv_mode2')) ? LS.get('bcs_tv_mode2') : 'days';
-  const MODE_TITLE = { days: 'Service Centre · Take into service by day', model: 'Service Centre · Need by model and country', lines: 'Service Centre · Refurbishment queue' };
-  const MODE_LINK = { days: 'Show by model and country', model: 'Show individual lines', lines: 'Show by day' };
+  const MODES = ['take', 'days', 'model', 'lines'];
+  let mode = MODES.includes(LS.get('bcs_tv_mode3')) ? LS.get('bcs_tv_mode3') : 'take';
+  const MODE_TITLE = { take: 'Dirty zone · Take into service', days: 'Clean zone · Finish and hand over', model: 'Service Centre · Need by model and country', lines: 'Service Centre · Refurbishment queue' };
+  const MODE_LINK = { take: 'Show the clean zone', days: 'Show by model and country', model: 'Show individual lines', lines: 'Show the dirty zone' };
   async function load() {
     const d = serviceQueue(), t = d.totals, nb = needByModel(d.lines);
-    const modeLink = h('a', { href: '#', class: 'tv-mode', onclick: (e) => { e.preventDefault(); mode = MODES[(MODES.indexOf(mode) + 1) % MODES.length]; try { LS.set('bcs_tv_mode2', mode); } catch { /* ignore */ } load(); } }, MODE_LINK[mode]);
+    const modeLink = h('a', { href: '#', class: 'tv-mode', onclick: (e) => { e.preventDefault(); mode = MODES[(MODES.indexOf(mode) + 1) % MODES.length]; try { LS.set('bcs_tv_mode3', mode); } catch { /* ignore */ } load(); } }, MODE_LINK[mode]);
     const head = h('div', { class: 'tv-head' }, logoImg(), h('h1', {}, MODE_TITLE[mode]),
       h('div', { class: 'tv-stats' }, h('span', {}, 'To refurbish', h('b', {}, t.outstanding)),
         ...nb.countries.map(c => h('span', {}, cc(c), h('b', {}, nb.totals[c] || 0))), h('span', {}, 'Late', h('b', {}, t.late)), h('span', {}, 'Done today', h('b', {}, t.producedToday))));
     const foot = h('div', { class: 'tv-foot' }, h('span', {}, `Updated ${dmyt(nowTs())} · updates instantly on every change`, modeLink),
       APP.me.role === 'tv' ? h('a', { href: '#', onclick: (e) => { e.preventDefault(); APP.auth.signOut(); } }, 'Sign out') : h('a', { href: `#/${defaultRoute() === 'tv' ? 'service-center' : defaultRoute()}` }, 'Exit TV mode'));
-    if (mode === 'days') {
-      // columns = "ready by" days: overdue, the next 6 working days, later; rows = cooler models
+    if (mode === 'days' || mode === 'take') {
+      // columns = days: overdue, the next 6 working days, later; rows = cooler models
+      // dirty zone: day to take into service (ready-by − take-in days), quantity still to take in; clean zone: ready-by day, quantity still to finish
+      const take = mode === 'take', Q = take ? (r) => r.toTakeIn : (r) => r.remaining, DL = take ? (r) => r.takeInBy : (r) => r.deadline;
+      const nbz = needByModel(d.lines, { qty: Q, deadline: DL, late: take ? (r) => r.takeLate : (r) => r.late });
       const t0 = today(), cols = []; let dd = isWeekend(t0) ? nextWorkday(t0) : t0;
       for (let i = 0; i < 6; i++) { cols.push(dd); dd = nextWorkday(dd); }
       const last = cols[cols.length - 1];
-      const colOf = (r) => (r.deadline < t0 ? 'late' : r.deadline > last ? 'later' : cols.includes(r.deadline) ? r.deadline : cols.find(c => c >= r.deadline) || 'later');
+      const colOf = (r) => { const x = DL(r); return x < t0 ? 'late' : x > last ? 'later' : cols.includes(x) ? x : cols.find(c => c >= x) || 'later'; };
       const keys = ['late', ...cols, 'later'];
-      const cell = (ls) => { const q = ls.reduce((a, r) => a + r.remaining, 0); if (!q) return null;
-        const byC = nb.countries.map(c => [c, ls.filter(r => r.country === c).reduce((a, r) => a + r.remaining, 0)]).filter(x => x[1]);
+      const cell = (ls) => { const q = ls.reduce((a, r) => a + Q(r), 0); if (!q) return null;
+        const byC = nbz.countries.map(c => [c, ls.filter(r => r.country === c).reduce((a, r) => a + Q(r), 0)]).filter(x => x[1]);
         return { q, byC }; };
-      const rowsD = nb.rows.map(m => { const ls = d.lines.filter(r => r.modelCode === m.code && r.remaining > 0); const o = { m, cells: {} }; for (const k of keys) o.cells[k] = cell(ls.filter(r => colOf(r) === k)); return o; })
+      const rowsD = nbz.rows.map(m => { const ls = d.lines.filter(r => r.modelCode === m.code && Q(r) > 0); const o = { m, cells: {} }; for (const k of keys) o.cells[k] = cell(ls.filter(r => colOf(r) === k)); return o; })
         .filter(o => keys.some(k => o.cells[k]));
       const used = keys.filter(k => k !== 'late' && k !== 'later' || rowsD.some(o => o.cells[k]));
-      const loadDay = (k) => { let x = k; for (let i = 0; i < Math.max(0, Number(S.settings().prepDays) || 0); i++) x = nextWorkday(x); return x; };
+      const loadDay = (k) => { let x = k; const n = (Number(S.settings().prepDays) || 0) + (take ? Number(S.settings().takeInDays) || 0 : 0); for (let i = 0; i < Math.max(0, n); i++) x = nextWorkday(x); return x; };
       const wd = (k) => T(['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][parseDate(k).getDay()]);
-      const dayLabel = (k) => (k === 'late' ? h('div', {}, T('LATE'), h('div', { class: 'tv-sub' }, T('take in now'))) : k === 'later' ? T('LATER')
+      const dayLabel = (k) => (k === 'late' ? h('div', {}, T('LATE'), h('div', { class: 'tv-sub' }, take ? T('take in now') : T('finish now'))) : k === 'later' ? T('LATER')
         : h('div', {}, `${wd(k).toUpperCase()} ${dm(k)}${k === t0 ? ` · ${T('TODAY')}` : ''}`, h('div', { class: 'tv-sub' }, T(`loading ${wd(loadDay(k))} ${dm(loadDay(k))}`))));
       const colTot = (k) => rowsD.reduce((a, o) => a + (o.cells[k] ? o.cells[k].q : 0), 0);
       fill(wrap, head,
         h('div', { class: 'tv-days', style: `--nd:${used.length}` },
-          h('div', { class: 'tv-cols' }, h('div', {}, 'COOLER MODEL · TAKE INTO SERVICE ON'), ...used.map(k => h('div', { class: `center ${k === 'late' ? 'tv-late-h' : ''} ${k === t0 ? 'tv-today-h' : ''}` }, dayLabel(k))), h('div', { class: 'center' }, 'TOTAL')),
+          h('div', { class: 'tv-cols' }, h('div', {}, take ? 'COOLER MODEL · TAKE INTO SERVICE ON' : 'COOLER MODEL · MUST BE READY ON'), ...used.map(k => h('div', { class: `center ${k === 'late' ? 'tv-late-h' : ''} ${k === t0 ? 'tv-today-h' : ''}` }, dayLabel(k))), h('div', { class: 'center' }, 'TOTAL')),
           rowsD.length ? rowsD.map(o => h('div', { class: 'tv-row' },
-            h('div', {}, h('div', { class: 'tv-model' }, o.m.name), h('div', { class: 'tv-code' }, `${o.m.code} · ${o.m.type}  ·  ${T('Faulty in Ādaži')}: ${o.m.faulty}`)),
+            h('div', {}, h('div', { class: 'tv-model' }, o.m.name), h('div', { class: 'tv-code' }, take ? `${o.m.code} · ${o.m.type}  ·  ${T('Faulty in Ādaži')}: ${o.m.faulty}` : `${o.m.code} · ${o.m.type}  ·  ${T('In work')}: ${S.countries().reduce((a, c) => a + S.stockOf(o.m.code, c, 'In work'), 0)}`)),
             ...used.map(k => { const c = o.cells[k]; return c ? h('div', { class: `tv-dcell ${k === 'late' ? 'late' : ''} ${k === t0 ? 'today' : ''}` }, h('b', {}, c.q), h('span', {}, c.byC.map(([cn, q]) => `${cc(cn)} ${q}`).join(' · '))) : h('div', { class: 'tv-dcell none' }, '–'); }),
             h('div', { class: 'tv-total' }, o.m.total))) : h('div', { class: 'empty', style: 'font-size:28px' }, 'All demand completed.'),
-          rowsD.length ? h('div', { class: 'tv-row tv-sum' }, h('div', { class: 'tv-country' }, 'TOTAL'), ...used.map(k => h('div', { class: `tv-dcell ${k === 'late' ? 'late' : ''}` }, h('b', {}, colTot(k) || '–'))), h('div', { class: 'tv-total' }, nb.total)) : null),
+          rowsD.length ? h('div', { class: 'tv-row tv-sum' }, h('div', { class: 'tv-country' }, 'TOTAL'), ...used.map(k => h('div', { class: `tv-dcell ${k === 'late' ? 'late' : ''}` }, h('b', {}, colTot(k) || '–'))), h('div', { class: 'tv-total' }, nbz.total)) : null),
         foot);
       return;
     }
