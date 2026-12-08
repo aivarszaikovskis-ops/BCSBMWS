@@ -104,9 +104,12 @@ service cloud.firestore {
             && request.resource.data.required is int
             && request.resource.data.required >= resource.data.completed)
         || (can('production')
-            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['completed', 'open', 'updatedAt', 'week'])
-            && request.resource.data.completed > resource.data.completed
-            && request.resource.data.completed <= resource.data.required)
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['completed', 'open', 'updatedAt', 'week', 'takenIn'])
+            && request.resource.data.completed >= resource.data.completed
+            && request.resource.data.completed <= resource.data.required
+            && request.resource.data.get('takenIn', 0) is int
+            && request.resource.data.get('takenIn', 0) >= request.resource.data.completed
+            && request.resource.data.get('takenIn', 0) <= request.resource.data.required)
         || (depotOwn(resource.data) && depotOwn(request.resource.data) && weekOpen(resource.data.week)
             && resource.data.status in ['Requested', 'Withdrawn']
             && request.resource.data.status in ['Requested', 'Withdrawn']
@@ -172,6 +175,19 @@ service cloud.firestore {
       allow create: if isAdmin() || (canAny(['production', 'inventory']) && request.resource.data.uid == request.auth.uid
         && request.resource.data.qty is int && request.resource.data.qty >= 1 && request.resource.data.qty <= 50);
       allow update, delete: if false;
+    }
+
+    // ---------------------------------------------------------------- dirty zone: coolers taken into service (append-only)
+    match /takein/{id} {
+      allow read: if canAny(['production', 'inventory', 'history', 'management', 'planning', 'tv']);
+      allow create: if isAdmin() || (can('production') && request.resource.data.uid == request.auth.uid
+        && request.resource.data.qty is int && request.resource.data.qty >= 1 && request.resource.data.qty <= 50);
+      allow update, delete: if false;
+    }
+    // ---------------------------------------------------------------- serial number -> material list (from the Ādaži stock list)
+    match /serials/{id} {
+      allow read: if canAny(['production', 'inventory', 'planning']);
+      allow write: if isAdmin() || can('inventory');
     }
 
     // ---------------------------------------------------------------- transfers

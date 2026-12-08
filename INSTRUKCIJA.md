@@ -367,3 +367,19 @@ Jauns ekrāns **Servisa darba vieta** (tiesība "Servisa centrs – reģistrēt 
 - **+ Ārpus saraksta** (v2.6.5): atveras saraksts ar meklēšanu – var atrast vairākus modeļus un katram ievadīt daudzumu LV / LT / EE, tad **Reģistrēt visu**. Zem katra lauka redzams pieejamo bojāto skaits.
 - **− Norakstīts** (v2.7): bojātie cooleri, kas paņemti servisā, bet tiek norakstīti. Tāpat ar meklēšanu un LV / LT / EE daudzumiem, iemeslu var ierakstīt komentārā. Tie tiek noņemti no bojāto krājuma (kustība "Norakstīšana", atsauce SCR-…), **netiek** skaitīti kā saremontēti un neietekmē pieprasījuma rindas. Augšā redzams "Šodien norakstīti", ieraksti – šodienas sarakstā ar sarkanu atzīmi un Krājumu kustību vēsturē.
 
+## 16. Divas zonas: netīrā un tīrā (v2.8)
+
+Process: **K − 2** netīrajā zonā bojāto cooleri paņem servisā → **K − 1** tīrajā zonā to saliek, iepako, nodod noliktavai un noskenē Power Apps → **K** kraušana. Termiņus maina Administrēšana › KPI un coolera tipi ("Sagatavošanas laiks pirms kraušanas" = 1, "Paņemt servisā pirms gatavības" = 1).
+
+Krājumā ir jauns statuss **Darbā** (starp Bojāts un Saremontēts). Katrai pieprasījuma rindai ir divi skaitļi: paņemts servisā un gatavs.
+
+**Servisa darba vieta** – augšā izvēlas zonu (ierīce atceras):
+- **Netīrā zona – paņemt servisā:** kartītes ar to, kas jāpaņem un līdz kurai dienai. **Skenēšanas lauks**: noskenējot sērijas numuru, sistēma pēc sērijas numuru saraksta atrod modeli, pēc sērijas numura – valsti, un ieskaita steidzamākajā rindā (Bojāts → Darbā). Ja tāda nav vajadzīgs, jautā, vai paņemt ārpus saraksta. To pašu var izdarīt ar **+1 / +N** uz kartītes. "− Norakstīts" – bojāti, kas iet norakstīšanā pirms paņemšanas.
+- **Tīrā zona – gatavs / nodots:** kas jāpabeidz un cik ir darbā. **⬆ Power Apps skenējumi** – augšupielādējiet Power Apps Excel: "Refurbished" = gatavs (Darbā → Saremontēts, ieskaita KPI pareizajā dienā pēc skenēšanas laika), "To Scrap" = norakstīts. Jau importētie skenējumi tiek izlaisti (pēc PowerAppsId), tāpēc failu var augšupielādēt atkārtoti. Var arī +1 / +N, "+ Ārpus saraksta" un "− Norakstīts" (no darbā esošajiem – rindai cooleris atkal jāpaņem).
+
+**Sērijas numuru saraksts** tiek saglabāts, augšupielādējot Ādažu krājumu sarakstu ar sērijas numuriem (Krājumi › Inventarizācija – atzīme "Saglabāt sērijas numurus skenēšanai"). Atjaunojiet to pēc katras inventarizācijas, lai jaunie cooleri tiktu atpazīti.
+
+**TV:** "Netīrā zona · Jāpaņem servisā" un "Tīrā zona · Jāpabeidz" (pārslēgšana apakšā).
+
+**Bezmaksas Firebase limits:** viens notikums (paņemts / gatavs / norakstīts) ir ~8–11 ierakstu. Pie 100 cooleriem dienā un 2 notikumiem uz katru tas ir ~2 000 ierakstu dienā no 20 000 bezmaksas limita (kopīgs ar inventarizācijas lietotni, kas lielākajā dienā izmanto ~8 000). Lasījumi atkarīgi no atvērto ekrānu skaita: ~6 ekrāni → ~10 000 dienā no 50 000.
+
