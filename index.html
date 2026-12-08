@@ -749,6 +749,16 @@ const LV = {
   "These serial numbers are not in the serial list (upload the Ādaži stock list with serial numbers in Inventory › Stock count). Choose a model per type, or leave them out:": "Šo sērijas numuru nav sarakstā (augšupielādējiet Ādažu krājumu sarakstu ar sērijas numuriem: Krājumi › Inventarizācija). Izvēlieties modeli katram tipam vai izlaidiet:",
   "— leave out —": "— izlaist —", "Import {} scans": "Importēt {} skenējumus", "Not imported": "Neimportēti",
   "Imported: {} finished against request lines, {} outside the list, {} written off, {} already imported.": "Importēts: {} gatavi pret pieprasījuma rindām, {} ārpus saraksta, {} norakstīti, {} jau bija importēti.",
+  "Serial list saved: {} from the file, {} new, {} in total.": "Sērijas numuru saraksts saglabāts: {} no faila, {} jauni, kopā {}.",
+  "{} serial numbers are not in the serial list and were not scanned in the dirty zone, so their model is unknown. Choose the model for each serial number below (the choice is remembered for later imports), or one model for a whole type, or leave them out. Updating the serial list: Inventory › Stock count with the latest Ādaži stock list.": "{} sērijas numuru nav sērijas numuru sarakstā un tie nav skenēti netīrajā zonā, tāpēc to modelis nav zināms. Izvēlieties modeli katram sērijas numuram zemāk (izvēle tiek atcerēta nākamajiem importiem), vai vienu modeli visam tipam, vai izlaidiet. Sērijas numuru sarakstu atjauno: Krājumi › Inventarizācija ar jaunāko Ādažu krājumu sarakstu.",
+  "Choose per serial number ({} of {} chosen)": "Izvēlēties katram sērijas numuram (izvēlēti {} no {})",
+  "as the type": "kā tipam",
+  "{} serial numbers recognised from earlier scans (dirty zone or earlier imports).": "{} sērijas numuri atpazīti no iepriekšējiem skenējumiem (netīrā zona vai iepriekšējie importi).",
+  "serial number not in the serial list – not taken in": "sērijas numura nav sarakstā – nav paņemts",
+  "Serial {} – which model?": "Sērijas nr. {} – kurš modelis?",
+  "This serial number is not in the serial list. Choose its model – it is remembered for the clean-zone import.": "Šī sērijas numura nav sarakstā. Izvēlieties modeli – tas tiks atcerēts tīrās zonas importam.",
+  "Search model…": "Meklēt modeli…",
+  "To Scrap": "Norakstīt",
   "Imported: {} finished, {} written off.": "Importēts: {} gatavi, {} norakstīti.",
   "Upload the Power Apps Excel (or paste the table). Every \"Refurbished\" scan is a cooler finished and handed to the warehouse – it is counted against the most urgent request line of its model and country (or outside the list); \"To Scrap\" is written off. The model comes from the serial list, the country from the serial. Scans that were already imported are skipped, so the same file can be uploaded again.": "Augšupielādējiet Power Apps Excel (vai ielīmējiet tabulu). Katrs \"Refurbished\" skenējums ir gatavs un noliktavai nodots cooleris – tas tiek ieskaitīts steidzamākajā sava modeļa un valsts pieprasījuma rindā (vai ārpus saraksta); \"To Scrap\" tiek norakstīts. Modeli nosaka sērijas numuru saraksts, valsti – sērijas numurs. Jau importētie skenējumi tiek izlaisti, tāpēc to pašu failu var augšupielādēt atkārtoti.",
   "Power Apps scan": "Power Apps skenējums", "Power Apps: To Scrap": "Power Apps: To Scrap",
@@ -767,7 +777,7 @@ const LV = {
 // ------------------------------------------------------------------------------------------
 const FIREBASE_CONFIG = { apiKey: "AIzaSyAZvMdud9u3Z_KfjQy20JeXZhUYwKAzHQQ", authDomain: "bcs-adazi.firebaseapp.com", projectId: "bcs-adazi", storageBucket: "bcs-adazi.firebasestorage.app", messagingSenderId: "439801242168", appId: "1:439801242168:web:9ae4bebd9ae106fb263ccd" };
 const FIREBASE_SDK = '10.12.2';
-const APP_VERSION = '2.8.0';
+const APP_VERSION = '2.8.1';
 const USER_DOMAIN = 'bcs.local'; // usernames without "@" become username@bcs.local in Firebase Auth
 
 // ------------------------------------------------------------------------------------------ constants
@@ -1872,15 +1882,18 @@ function createServices(store, session) {
   }
   // Serial number -> material code list (from the Ādaži stock list), used to recognise scanned coolers.
   async function saveSerials(map, meta, o) {
-    const ctx = ctxOf(o), entries = Object.entries(map);
-    if (!entries.length) throw bad('No serial numbers to save.');
+    const ctx = ctxOf(o);
+    if (!Object.keys(map).length) throw bad('No serial numbers to save.');
+    const all = new Map(await loadSerials(true)); const before = all.size;
+    for (const [k, v] of Object.entries(map)) all.set(k, v);
+    const entries = [...all.entries()];
     const per = 7000, chunks = Math.ceil(entries.length / per);
     for (let i = 0; i < chunks; i++) {
       await tx(async t => { t.set(`serials/c${i}`, { map: Object.fromEntries(entries.slice(i * per, (i + 1) * per)) }); });
     }
     await tx(async t => { t.set('serials/meta', { chunks, count: entries.length, at: nowTs(), by: ctx.user, source: meta.source || '' }); audit(t, ctx, 'Inventory', 'serial list', `${entries.length} serials`, { source: meta.source || '' }); });
     C.serials = null;
-    return entries.length;
+    return { total: entries.length, added: entries.length - before, file: Object.keys(map).length };
   }
   async function loadSerials(force) {
     if (C.serials && !force) return C.serials;
@@ -3446,6 +3459,17 @@ function modelOfSerial(sn) {
   const ms = S.models(false).filter(m => m.code === mat || m.base === mat);
   return (ms.find(m => m.code === mat) || ms[0] || {}).code || '';
 }
+// Serial -> model learned from earlier events (dirty-zone take-ins, earlier imports and write-offs). Reads only the given serials.
+async function learnedModels(sns) {
+  const out = new Map(), list = [...new Set(sns.filter(Boolean))];
+  for (let i = 0; i < list.length; i += 30) {
+    const part = list.slice(i, i + 30);
+    const res = await Promise.all(['takein', 'production', 'scrap'].map(c => APP.store.query(c, { where: [['serial', 'in', part]] }).catch(() => [])));
+    for (const rows of res) for (const r of rows) if (r.serial && r.modelCode && S.model(r.modelCode) && !out.has(r.serial)) out.set(r.serial, r.modelCode);
+  }
+  return out;
+}
+const modelOptions = (type) => S.models(false).filter(m => !type || type === '?' || m.type === type).map(m => [m.code, `${m.name} (${m.code})`]);
 // Power Apps scans (clean zone): Refurbished = finished and handed to the warehouse, To Scrap = written off.
 async function paImportDlg() {
   const err = errBox(), area = h('div');
@@ -3474,16 +3498,19 @@ async function paImportDlg() {
       scans.push({ sn, kind, status: st, type: String(r[ci.ty] || '').trim(), ts, id: `pa_${id.replace(/[^A-Za-z0-9_-]/g, '')}`, level: r[ci.lv], country: serialCountry(sn), model: modelOfSerial(sn) });
     }
     if (!scans.length) throw bad('No rows found.');
+    const learned = await learnedModels(scans.filter(s => !s.model).map(s => s.sn));
+    for (const s of scans) if (!s.model && learned.has(s.sn)) { s.model = learned.get(s.sn); s.learned = true; }
     scans.sort((a, b) => a.ts.localeCompare(b.ts));
     const from = scans[0].ts.slice(0, 10);
     const [prodEx, scrapEx] = await Promise.all([APP.store.query('production', { where: [['date', '>=', from]] }).catch(() => []), APP.store.query('scrap', { where: [['date', '>=', from]] }).catch(() => [])]);
     const seen = new Set([...prodEx, ...scrapEx].map(x => x._id));
     for (const s of scans) s.dup = seen.has(s.id);
     const unknownTypes = [...new Set(scans.filter(s => !s.dup && s.kind && !s.model).map(s => s.type || '?'))];
-    const typeModel = new Map(); // fallback model for unknown serials, per type
+    const typeModel = new Map(), snModel = new Map(); // fallback model for unknown serials: per serial, else per type
     const box = h('div');
     function draw() {
-      for (const s of scans) if (!s.model) s.useModel = typeModel.get(s.type || '?') || '';
+      for (const s of scans) if (!s.model) s.useModel = snModel.get(s.sn) || typeModel.get(s.type || '?') || '';
+      const unkAll = scans.filter(s => !s.dup && s.kind && !s.model);
       const todo = scans.filter(s => !s.dup && s.kind && (s.model || s.useModel) && s.country);
       const done = todo.filter(s => s.kind === 'done'), scr = todo.filter(s => s.kind === 'scrap');
       const unk = scans.filter(s => !s.dup && s.kind && !(s.model || s.useModel)), noC = scans.filter(s => !s.dup && s.kind && !s.country);
@@ -3495,9 +3522,14 @@ async function paImportDlg() {
         byDay.length ? h('div', { class: 'small muted' }, `${T('By day (finished / written off)')}: ${byDay.join(' · ')}`) : null,
         noC.length ? h('div', { class: 'msg warn', style: 'margin-top:6px' }, `${T('No country in the serial (skipped)')}: ${noC.map(s => s.sn).join(', ')}`) : null,
         unknownTypes.length ? h('div', { class: 'msg warn', style: 'margin-top:8px' },
-          h('div', {}, T('These serial numbers are not in the serial list (upload the Ādaži stock list with serial numbers in Inventory › Stock count). Choose a model per type, or leave them out:')),
-          ...unknownTypes.map(ty => h('div', { class: 'rowflex', style: 'margin-top:6px' }, h('b', {}, `${ty} (${scans.filter(s => !s.dup && s.kind && !s.model && (s.type || '?') === ty).length})`),
-            sel('tm', [['', '— leave out —'], ...S.models(false).filter(m => !ty || ty === '?' || m.type === ty).map(m => [m.code, `${m.name} (${m.code})`])], typeModel.get(ty) || '', { onchange: (e) => { typeModel.set(ty, e.target.value); draw(); } })))) : null,
+          h('div', {}, T(`${unkAll.length} serial numbers are not in the serial list and were not scanned in the dirty zone, so their model is unknown. Choose the model for each serial number below (the choice is remembered for later imports), or one model for a whole type, or leave them out. Updating the serial list: Inventory › Stock count with the latest Ādaži stock list.`)),
+          ...unknownTypes.map(ty => h('div', { class: 'rowflex', style: 'margin-top:6px' }, h('b', {}, `${T('All')} ${ty} (${unkAll.filter(s => (s.type || '?') === ty).length})`),
+            sel('tm', [['', '— leave out —'], ...modelOptions(ty)], typeModel.get(ty) || '', { onchange: (e) => { typeModel.set(ty, e.target.value); draw(); } }))),
+          h('details', { open: unkAll.length <= 40 ? '' : null, style: 'margin-top:8px' }, h('summary', {}, T(`Choose per serial number (${unkAll.filter(s => snModel.get(s.sn)).length} of ${unkAll.length} chosen)`)),
+            h('div', { class: 'xl-list', style: 'max-height:320px;overflow:auto;margin-top:6px' }, ...unkAll.map(s => h('div', { class: 'rowflex', style: 'margin:3px 0;gap:8px' },
+              h('code', { style: 'min-width:110px' }, s.sn), h('span', { class: 'small muted', style: 'min-width:120px' }, `${s.type || '?'} · ${T(s.kind === 'scrap' ? 'To Scrap' : 'Refurbished')}`),
+              sel('sm', [['', typeModel.get(s.type || '?') ? `— ${T('as the type')} —` : '— leave out —'], ...modelOptions(s.type)], snModel.get(s.sn) || '', { onchange: (e) => { snModel.set(s.sn, e.target.value); draw(); } })))))) : null,
+        scans.some(s => s.learned) ? h('div', { class: 'small muted', style: 'margin-top:6px' }, T(`${scans.filter(s => s.learned).length} serial numbers recognised from earlier scans (dirty zone or earlier imports).`)) : null,
         h('div', { class: 'rowflex', style: 'margin-top:12px' }, h('button', { disabled: todo.length ? null : 'disabled', onclick: (e) => run(e.currentTarget, () => go(todo)) }, T(`Import ${todo.length} scans`))));
     }
     async function go(todo) {
@@ -3530,6 +3562,21 @@ async function paImportDlg() {
   dialog('Import Power Apps scans (clean zone)', h('div', {}, h('div', { class: 'small muted', style: 'margin-bottom:8px' },
     'Upload the Power Apps Excel (or paste the table). Every "Refurbished" scan is a cooler finished and handed to the warehouse – it is counted against the most urgent request line of its model and country (or outside the list); "To Scrap" is written off. The model comes from the serial list, the country from the serial. Scans that were already imported are skipped, so the same file can be uploaded again.'),
   h('div', { class: 'rowflex' }, file, h('button', { class: 'ghost', onclick: read }, 'Read')), h('div', { style: 'margin-top:8px' }, paste), err, area), (close) => [h('button', { class: 'ghost', onclick: close }, 'Close')]);
+}
+
+// Model for a serial number that is not in the serial list: chosen once, then remembered through the take-in record.
+function pickModelDlg(sn) {
+  return new Promise(res => {
+    let val = '', done = false;
+    const q = h('input', { type: 'search', placeholder: 'Search model…', style: 'width:100%' });
+    const list = h('div', { class: 'xl-list', style: 'max-height:340px;overflow:auto;margin-top:8px' });
+    const paint = () => { const t = q.value.trim().toLowerCase(); fill(list, ...S.models(false).filter(m => !t || `${m.name} ${m.code} ${m.type}`.toLowerCase().includes(t)).map(m =>
+      h('button', { class: 'ghost', style: 'display:block;width:100%;text-align:left;margin:2px 0', onclick: (e) => { val = m.code; done = true; e.currentTarget.closest('dialog').close(); } }, `${m.name} · ${m.code}`))); };
+    q.addEventListener('input', paint); paint();
+    dialog(T(`Serial ${sn} – which model?`), h('div', {}, h('div', { class: 'small muted', style: 'margin-bottom:8px' }, 'This serial number is not in the serial list. Choose its model – it is remembered for the clean-zone import.'), q, list),
+      (close) => [h('button', { class: 'ghost', onclick: close }, 'Cancel')]).addEventListener('close', () => res(done ? val : ''), { once: true });
+    setTimeout(() => q.focus(), 50);
+  });
 }
 
 async function viewFloor(root) {
@@ -3646,8 +3693,12 @@ async function viewFloor(root) {
     const log = (ok, text) => { scanLog.unshift({ ok, text: `${String(nowTs()).slice(11, 16)} ${sn} – ${text}` }); scanLog.length = Math.min(scanLog.length, 10); load(); setTimeout(() => { const i = document.querySelector('.floor-scan input'); if (i) i.focus(); }, 30); };
     if (!country) return log(false, T('no country in the serial number'));
     await APP.svc.loadSerials();
-    const model = modelOfSerial(sn);
-    if (!model) return log(false, T('serial number not in the serial list – use +1 on the model card'));
+    let model = modelOfSerial(sn);
+    if (!model) model = (await learnedModels([sn])).get(sn) || '';
+    if (!model) {
+      model = await pickModelDlg(sn);
+      if (!model) return log(false, T('serial number not in the serial list – not taken in'));
+    }
     try {
       const r = await takeIn(model, country, 1, { requestId: `ti_${sn}_${today()}`, serial: sn, source: 'scan' });
       if (r.done) return log(true, `${mname(model)} · ${cc(country)}`);
@@ -4201,7 +4252,7 @@ function stockCountDlg() {
           const mi = Number(sm.value), known = new Set(S.models().flatMap(m => [m.code, m.base].filter(Boolean))), map = {};
           for (const r of data()) { const sn = snNorm(r[serialGuess]), m = String(r[mi]).trim(); if (sn && known.has(m)) map[sn] = m; }
           const n = await run(btn, () => APP.svc.saveSerials(map, { source: file.files[0] ? file.files[0].name : 'pasted' }));
-          toast(T(`Serial list saved: ${n} coolers.`));
+          toast(T(`Serial list saved: ${n.file} from the file, ${n.added} new, ${n.total} in total.`));
         } catch (x) { return showErr(err, x); }
       }
       if (!ch.length) return toast('No differences – nothing to book.', 'warn');

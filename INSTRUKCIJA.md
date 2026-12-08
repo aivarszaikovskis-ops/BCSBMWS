@@ -383,3 +383,5 @@ Krājumā ir jauns statuss **Darbā** (starp Bojāts un Saremontēts). Katrai pi
 
 **Bezmaksas Firebase limits:** viens notikums (paņemts / gatavs / norakstīts) ir ~8–11 ierakstu. Pie 100 cooleriem dienā un 2 notikumiem uz katru tas ir ~2 000 ierakstu dienā no 20 000 bezmaksas limita (kopīgs ar inventarizācijas lietotni, kas lielākajā dienā izmanto ~8 000). Lasījumi atkarīgi no atvērto ekrānu skaita: ~6 ekrāni → ~10 000 dienā no 50 000.
 
+**Nezināmi sērijas numuri (v2.8.1).** Sērijas numuru sarakstu papildina katra inventarizācija (vecie numuri netiek dzēsti). Ja netīrajā zonā noskenē numuru, kura nav sarakstā, sistēma prasa izvēlēties modeli, un tas tiek atcerēts. Power Apps importā numuri, kas jau skenēti netīrajā zonā vai iepriekš importēti, tiek atpazīti automātiski; pārējiem modeli var izvēlēties katram sērijas numuram atsevišķi vai vienu visam tipam.
+
