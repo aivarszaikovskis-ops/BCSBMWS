@@ -759,6 +759,10 @@ const LV = {
   "This serial number is not in the serial list. Choose its model – it is remembered for the clean-zone import.": "Šī sērijas numura nav sarakstā. Izvēlieties modeli – tas tiks atcerēts tīrās zonas importam.",
   "Search model…": "Meklēt modeli…",
   "To Scrap": "Norakstīt",
+  "Stock control in the service centre: taking into service, finishing and writing off check and move the Ādaži stock (faulty → in work → refurbished). Off: these events are only recorded (requests, KPI, TV, history), the stock is not checked or changed.": "Krājumu kontrole servisa centrā: paņemšana servisā, pabeigšana un norakstīšana pārbauda un maina Ādažu krājumus (bojāts → darbā → saremontēts). Izslēgta: šie notikumi tikai tiek reģistrēti (pieprasījumi, KPI, TV, vēsture), krājumi netiek pārbaudīti un mainīti.",
+  "stock control off": "krājumu kontrole izslēgta",
+  "Still to take in {}.": "Vēl jāpaņem {}.",
+  "{} for {}. Remaining {}.": "{} valstij {}. Atlikuši {}.",
   "Imported: {} finished, {} written off.": "Importēts: {} gatavi, {} norakstīti.",
   "Upload the Power Apps Excel (or paste the table). Every \"Refurbished\" scan is a cooler finished and handed to the warehouse – it is counted against the most urgent request line of its model and country (or outside the list); \"To Scrap\" is written off. The model comes from the serial list, the country from the serial. Scans that were already imported are skipped, so the same file can be uploaded again.": "Augšupielādējiet Power Apps Excel (vai ielīmējiet tabulu). Katrs \"Refurbished\" skenējums ir gatavs un noliktavai nodots cooleris – tas tiek ieskaitīts steidzamākajā sava modeļa un valsts pieprasījuma rindā (vai ārpus saraksta); \"To Scrap\" tiek norakstīts. Modeli nosaka sērijas numuru saraksts, valsti – sērijas numurs. Jau importētie skenējumi tiek izlaisti, tāpēc to pašu failu var augšupielādēt atkārtoti.",
   "Power Apps scan": "Power Apps skenējums", "Power Apps: To Scrap": "Power Apps: To Scrap",
@@ -777,7 +781,7 @@ const LV = {
 // ------------------------------------------------------------------------------------------
 const FIREBASE_CONFIG = { apiKey: "AIzaSyAZvMdud9u3Z_KfjQy20JeXZhUYwKAzHQQ", authDomain: "bcs-adazi.firebaseapp.com", projectId: "bcs-adazi", storageBucket: "bcs-adazi.firebasestorage.app", messagingSenderId: "439801242168", appId: "1:439801242168:web:9ae4bebd9ae106fb263ccd" };
 const FIREBASE_SDK = '10.12.2';
-const APP_VERSION = '2.8.1';
+const APP_VERSION = '2.9.0';
 const USER_DOMAIN = 'bcs.local'; // usernames without "@" become username@bcs.local in Firebase Auth
 
 // ------------------------------------------------------------------------------------------ constants
@@ -825,7 +829,7 @@ const DEFAULT_SETTINGS = {
   countries: [{ name: 'Latvia', active: true }, { name: 'Lithuania', active: true }, { name: 'Estonia', active: true }],
   activities: ['Refurbishment', 'Warehouse / Picking', 'Loading / Distribution', 'Cleaning / Workshop', 'Training', 'Technical / Repairs', 'Administration', 'Other'],
   // planning & loading
-  prepDays: 1, takeInDays: 1, dayFte: 6, trackNewStock: false, cutoffDow: 4, cutoffTime: '12:00',
+  prepDays: 1, takeInDays: 1, dayFte: 6, trackNewStock: false, stockControl: false, cutoffDow: 4, cutoffTime: '12:00',
   slots: ['Morning', 'Midday', 'Evening'],
   purposes: ['Stock', 'Tender', 'Installation', 'Technical'],
   depots: [
@@ -1381,7 +1385,9 @@ const S = {
   employees(all = true) { return C.employees.filter(e => all || e.active).sort((a, b) => a.fullName.localeCompare(b.fullName)); },
   stockOf(model, alloc, cat) { const s = C.stock.get(sid(model, alloc, cat)); return s ? s.qty : 0; },
   // Faulty coolers of a universal model are one physical material: they are kept under the material code and can be refurbished into any version.
-  faultyAvailable(model, country) { const fm = S.material(model); return S.stockOf(fm, country, 'Faulty') + S.stockOf(fm, UNALLOC, 'Faulty'); },
+  faultyAvailable(model, country) { if (!stockOn()) return 999; const fm = S.material(model); return S.stockOf(fm, country, 'Faulty') + S.stockOf(fm, UNALLOC, 'Faulty'); },
+  // coolers in work: from the stock when stock control is on, else from the request lines (taken in − finished)
+  wip(model, country) { if (stockOn()) return S.stockOf(model, country, 'In work'); return C.openDemand.filter(d => d.modelCode === model && d.country === country && (d.status || 'Approved') === 'Approved').reduce((a, d) => a + Math.max(0, Math.min(d.required, d.takenIn || 0) - (d.completed || 0)), 0); },
 };
 
 // ------------------------------------------------------------------------------------------ helpers used inside transactions
@@ -1452,6 +1458,8 @@ async function stockMove(t, ctx, m) {
     docRef: m.docRef || '', source: m.source, comment: m.comment || '', uid: ctx.uid, user: ctx.user, createdAt: at, seq: Date.now() });
   return id;
 }
+// Stock control off: service events (take-in, finished, scrap) are recorded without checking or moving the stock.
+const stockOn = () => !!S.settings().stockControl;
 const stockRead = async (t, model, alloc, cat) => { const s = await t.get(`stock/${sid(model, alloc, cat)}`); return s ? s.qty : 0; };
 
 // ------------------------------------------------------------------------------------------ SERVICES
@@ -1807,6 +1815,7 @@ function createServices(store, session) {
     if (!Number.isInteger(qty) || qty <= 0 || qty > 50) throw bad('Quantity must be a whole number between 1 and 50.');
     const requestId = String(b.requestId || uuid()).replace(/\//g, '_');
     return tx(async t => {
+      const ns = !stockOn(), mv = ns ? async () => null : (m) => stockMove(t, ctx, m), rd = ns ? async () => 0 : (...x) => stockRead(t, ...x);
       const ts = ctx.at || nowTs(), date = ts.slice(0, 10);
       const dup = await t.get(`production/${requestId}`);
       if (dup) throw conflict(`Duplicate submission – already registered as ${dup.no}.`, 'DUPLICATE');
@@ -1819,19 +1828,19 @@ function createServices(store, session) {
       if (qty > remaining) throw conflict(`Only ${remaining} unit(s) remain for ${d.no}.`, 'EXCEEDS_DEMAND');
       const fm = S.material(d.modelCode);
       // finished coolers come from "In work" (taken into service in the dirty zone) first, then straight from faulty stock
-      const wip = await stockRead(t, d.modelCode, d.country, 'In work');
+      const wip = await rd(d.modelCode, d.country, 'In work');
       const fromWip = Math.min(wip, qty), rest = qty - fromWip;
-      const own = rest ? await stockRead(t, fm, d.country, 'Faulty') : 0, pool = rest ? await stockRead(t, fm, UNALLOC, 'Faulty') : 0;
-      if (own + pool < rest) throw conflict(`No faulty ${m.name} available for ${d.country} (country ${own}, unallocated ${pool}).`, 'NO_FAULTY_STOCK');
-      const fromOwn = Math.min(own, rest), fromPool = rest - fromOwn;
+      const own = rest ? await rd(fm, d.country, 'Faulty') : 0, pool = rest ? await rd(fm, UNALLOC, 'Faulty') : 0;
+      if (!ns && own + pool < rest) throw conflict(`No faulty ${m.name} available for ${d.country} (country ${own}, unallocated ${pool}).`, 'NO_FAULTY_STOCK');
+      const fromOwn = Math.min(own, rest), fromPool = ns ? 0 : rest - fromOwn;
       const no = await nextNo(t, 'production', 'PRD-', 6);
       const faultyFrom = [fromWip ? `In work ${fromWip}` : '', fromOwn ? `${d.country} ${fromOwn}` : '', fromPool ? `${UNALLOC} ${fromPool}` : ''].filter(Boolean).join(' + ');
       const [wp, w] = await weekDoc(t, date);
       const base = { model: d.modelCode, movType: 'Refurbishment', docRef: no, source: 'production', date };
-      if (fromWip) await stockMove(t, ctx, { ...base, alloc: d.country, cat: 'In work', qty: -fromWip });
-      if (fromOwn) await stockMove(t, ctx, { ...base, model: fm, alloc: d.country, cat: 'Faulty', qty: -fromOwn, comment: fm !== d.modelCode ? `refurbished as ${d.modelCode}` : undefined });
-      if (fromPool) await stockMove(t, ctx, { ...base, model: fm, alloc: UNALLOC, cat: 'Faulty', qty: -fromPool, comment: fm !== d.modelCode ? `refurbished as ${d.modelCode}` : undefined });
-      await stockMove(t, ctx, { ...base, alloc: d.country, cat: 'Refurbished', qty });
+      if (fromWip) await mv({ ...base, alloc: d.country, cat: 'In work', qty: -fromWip });
+      if (fromOwn) await mv({ ...base, model: fm, alloc: d.country, cat: 'Faulty', qty: -fromOwn, comment: fm !== d.modelCode ? `refurbished as ${d.modelCode}` : undefined });
+      if (fromPool) await mv({ ...base, model: fm, alloc: UNALLOC, cat: 'Faulty', qty: -fromPool, comment: fm !== d.modelCode ? `refurbished as ${d.modelCode}` : undefined });
+      await mv({ ...base, alloc: d.country, cat: 'Refurbished', qty });
       d.completed += qty; d.takenIn = Math.max(d.takenIn || 0, d.completed); d.open = d.completed < d.required; d.updatedAt = ts;
       putDemand(t, d);
       const day = dayOf(w, date), k = `${d.country}|${d.modelCode}`; day.u[k] = (day.u[k] || 0) + qty; w.prod += qty; t.set(wp, w);
@@ -1850,6 +1859,7 @@ function createServices(store, session) {
     if (!Number.isInteger(qty) || qty <= 0 || qty > 50) throw bad('Quantity must be a whole number between 1 and 50.');
     const requestId = String(b.requestId || uuid()).replace(/\//g, '_');
     return tx(async t => {
+      const ns = !stockOn(), mv = ns ? async () => null : (m) => stockMove(t, ctx, m), rd = ns ? async () => 0 : (...x) => stockRead(t, ...x);
       const ts = ctx.at || nowTs(), date = ts.slice(0, 10);
       const dup = await t.get(`takein/${requestId}`);
       if (dup) throw conflict(`Duplicate submission – already registered as ${dup.no}.`, 'DUPLICATE');
@@ -1866,14 +1876,14 @@ function createServices(store, session) {
       const md = S.model(model); if (!md) throw bad('Select a cooler model.');
       if (!S.allCountries().includes(country)) throw bad('Select a valid country.');
       const fm = S.material(model);
-      const own = await stockRead(t, fm, country, 'Faulty'), pool = await stockRead(t, fm, UNALLOC, 'Faulty');
-      if (own + pool < qty) throw conflict(`No faulty ${md.name} available for ${country} (country ${own}, unallocated ${pool}).`, 'NO_FAULTY_STOCK');
-      const fromOwn = Math.min(own, qty), fromPool = qty - fromOwn;
+      const own = await rd(fm, country, 'Faulty'), pool = await rd(fm, UNALLOC, 'Faulty');
+      if (!ns && own + pool < qty) throw conflict(`No faulty ${md.name} available for ${country} (country ${own}, unallocated ${pool}).`, 'NO_FAULTY_STOCK');
+      const fromOwn = Math.min(own, qty), fromPool = ns ? 0 : qty - fromOwn;
       const no = await nextNo(t, 'takein', 'TIN-', 6);
       const base = { movType: 'Taken into service', docRef: no, source: 'takein', date };
-      if (fromOwn) await stockMove(t, ctx, { ...base, model: fm, alloc: country, cat: 'Faulty', qty: -fromOwn });
-      if (fromPool) await stockMove(t, ctx, { ...base, model: fm, alloc: UNALLOC, cat: 'Faulty', qty: -fromPool });
-      await stockMove(t, ctx, { ...base, model, alloc: country, cat: 'In work', qty });
+      if (fromOwn) await mv({ ...base, model: fm, alloc: country, cat: 'Faulty', qty: -fromOwn });
+      if (fromPool) await mv({ ...base, model: fm, alloc: UNALLOC, cat: 'Faulty', qty: -fromPool });
+      await mv({ ...base, model, alloc: country, cat: 'In work', qty });
       const [wp, w] = await weekDoc(t, date); const day = dayOf(w, date); day.t = day.t || {}; const k = `${country}|${model}`; day.t[k] = (day.t[k] || 0) + qty; t.set(wp, w);
       t.set(`takein/${requestId}`, { no, ts, date, week: isoLabel(date), demandId: d ? d.no : '', extra: !d, modelCode: model, type: md.type, country, qty,
         serial: b.serial || '', source: b.source || '', uid: ctx.uid, user: ctx.user, createdAt: nowTs() });
@@ -1913,22 +1923,23 @@ function createServices(store, session) {
     if (!S.allCountries().includes(b.country)) throw bad('Select a valid country.');
     const requestId = String(b.requestId || uuid()).replace(/\//g, '_');
     return tx(async t => {
+      const ns = !stockOn(), mv = ns ? async () => null : (m) => stockMove(t, ctx, m), rd = ns ? async () => 0 : (...x) => stockRead(t, ...x);
       const ts = ctx.at || nowTs(), date = ts.slice(0, 10);
       const dup = await t.get(`production/${requestId}`);
       if (dup) throw conflict(`Duplicate submission – already registered as ${dup.no}.`, 'DUPLICATE');
       const fm = S.material(md.code);
-      const wip = await stockRead(t, md.code, b.country, 'In work'), fromWip = Math.min(wip, qty), rest = qty - fromWip;
-      const own = rest ? await stockRead(t, fm, b.country, 'Faulty') : 0, pool = rest ? await stockRead(t, fm, UNALLOC, 'Faulty') : 0;
-      if (own + pool < rest) throw conflict(`No faulty ${md.name} available for ${b.country} (country ${own}, unallocated ${pool}).`, 'NO_FAULTY_STOCK');
-      const fromOwn = Math.min(own, rest), fromPool = rest - fromOwn;
+      const wip = await rd(md.code, b.country, 'In work'), fromWip = Math.min(wip, qty), rest = qty - fromWip;
+      const own = rest ? await rd(fm, b.country, 'Faulty') : 0, pool = rest ? await rd(fm, UNALLOC, 'Faulty') : 0;
+      if (!ns && own + pool < rest) throw conflict(`No faulty ${md.name} available for ${b.country} (country ${own}, unallocated ${pool}).`, 'NO_FAULTY_STOCK');
+      const fromOwn = Math.min(own, rest), fromPool = ns ? 0 : rest - fromOwn;
       const no = await nextNo(t, 'production', 'PRD-', 6);
       const faultyFrom = [fromWip ? `In work ${fromWip}` : '', fromOwn ? `${b.country} ${fromOwn}` : '', fromPool ? `${UNALLOC} ${fromPool}` : ''].filter(Boolean).join(' + ');
       const [wp, w] = await weekDoc(t, date);
       const base = { model: md.code, movType: 'Refurbishment', docRef: no, source: 'production', date, comment: 'outside the list' };
-      if (fromWip) await stockMove(t, ctx, { ...base, alloc: b.country, cat: 'In work', qty: -fromWip });
-      if (fromOwn) await stockMove(t, ctx, { ...base, model: fm, alloc: b.country, cat: 'Faulty', qty: -fromOwn });
-      if (fromPool) await stockMove(t, ctx, { ...base, model: fm, alloc: UNALLOC, cat: 'Faulty', qty: -fromPool });
-      await stockMove(t, ctx, { ...base, alloc: b.country, cat: 'Refurbished', qty });
+      if (fromWip) await mv({ ...base, alloc: b.country, cat: 'In work', qty: -fromWip });
+      if (fromOwn) await mv({ ...base, model: fm, alloc: b.country, cat: 'Faulty', qty: -fromOwn });
+      if (fromPool) await mv({ ...base, model: fm, alloc: UNALLOC, cat: 'Faulty', qty: -fromPool });
+      await mv({ ...base, alloc: b.country, cat: 'Refurbished', qty });
       const day = dayOf(w, date), k = `${b.country}|${md.code}`; day.u[k] = (day.u[k] || 0) + qty; w.prod += qty; t.set(wp, w);
       t.set(`production/${requestId}`, { no, ts, date, week: isoLabel(date), demandId: '', extra: true, modelCode: md.code, type: md.type, country: b.country, qty, faultyFrom,
         technician: b.technician || ctx.user, uid: ctx.uid, user: ctx.user, comment: b.comment || '', createdAt: nowTs(), serial: b.serial || '', source: b.source || '' });
@@ -1946,16 +1957,17 @@ function createServices(store, session) {
     if (!S.allCountries().includes(b.country)) throw bad('Select a valid country.');
     const requestId = String(b.requestId || uuid()).replace(/\//g, '_');
     return tx(async t => {
+      const ns = !stockOn(), mv = ns ? async () => null : (m) => stockMove(t, ctx, m), rd = ns ? async () => 0 : (...x) => stockRead(t, ...x);
       const ts = ctx.at || nowTs(), date = ts.slice(0, 10);
       const dup = await t.get(`scrap/${requestId}`);
       if (dup) throw conflict(`Duplicate submission – already registered as ${dup.no}.`, 'DUPLICATE');
       const fm = S.material(md.code);
       const stage = b.stage === 'work' ? 'work' : 'faulty';
       if (stage === 'work') {
-        const wip = await stockRead(t, md.code, b.country, 'In work');
-        if (wip < qty) throw conflict(`Only ${wip} ${md.name} in work for ${b.country}.`, 'NO_WIP');
+        const wip = await rd(md.code, b.country, 'In work');
+        if (!ns && wip < qty) throw conflict(`Only ${wip} ${md.name} in work for ${b.country}.`, 'NO_WIP');
         const no = await nextNo(t, 'scrap', 'SCR-', 6);
-        await stockMove(t, ctx, { model: md.code, cat: 'In work', alloc: b.country, qty: -qty, movType: 'Scrap / write-off', docRef: no, source: 'scrap', date, comment: b.comment || 'written off in the clean zone' });
+        await mv({ model: md.code, cat: 'In work', alloc: b.country, qty: -qty, movType: 'Scrap / write-off', docRef: no, source: 'scrap', date, comment: b.comment || 'written off in the clean zone' });
         // the line that had taken this cooler in needs a new one
         let left = qty;
         for (const id of (b.lineIds || [])) {
@@ -1968,13 +1980,13 @@ function createServices(store, session) {
         audit(t, ctx, 'Service Center', 'scrap', no, { model: md.code, country: b.country, qty, stage });
         return { no };
       }
-      const own = await stockRead(t, fm, b.country, 'Faulty'), pool = await stockRead(t, fm, UNALLOC, 'Faulty');
-      if (own + pool < qty) throw conflict(`No faulty ${md.name} available for ${b.country} (country ${own}, unallocated ${pool}).`, 'NO_FAULTY_STOCK');
-      const fromOwn = Math.min(own, qty), fromPool = qty - fromOwn;
+      const own = await rd(fm, b.country, 'Faulty'), pool = await rd(fm, UNALLOC, 'Faulty');
+      if (!ns && own + pool < qty) throw conflict(`No faulty ${md.name} available for ${b.country} (country ${own}, unallocated ${pool}).`, 'NO_FAULTY_STOCK');
+      const fromOwn = Math.min(own, qty), fromPool = ns ? 0 : qty - fromOwn;
       const no = await nextNo(t, 'scrap', 'SCR-', 6);
       const base = { model: fm, cat: 'Faulty', movType: 'Scrap / write-off', docRef: no, source: 'scrap', date, comment: b.comment || 'written off in the service centre' };
-      if (fromOwn) await stockMove(t, ctx, { ...base, alloc: b.country, qty: -fromOwn });
-      if (fromPool) await stockMove(t, ctx, { ...base, alloc: UNALLOC, qty: -fromPool });
+      if (fromOwn) await mv({ ...base, alloc: b.country, qty: -fromOwn });
+      if (fromPool) await mv({ ...base, alloc: UNALLOC, qty: -fromPool });
       t.set(`scrap/${requestId}`, { no, ts, date, week: isoLabel(date), modelCode: md.code, type: md.type, country: b.country, qty,
         faultyFrom: fromPool === 0 ? b.country : (fromOwn === 0 ? UNALLOC : `${b.country} ${fromOwn} + ${UNALLOC} ${fromPool}`), reason: b.comment || '', uid: ctx.uid, user: ctx.user, createdAt: nowTs(),
         stage, serial: b.serial || '', source: b.source || '' });
@@ -2220,6 +2232,7 @@ function createServices(store, session) {
           s[k] = list;
         } else if (k === 'cutoffDow') { const n = Number(v); if (!(n >= 0 && n <= 7 && Number.isInteger(n))) throw bad('Invalid request deadline day.'); s.cutoffDow = n;
         } else if (k === 'cutoffTime') { if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(String(v))) throw bad('Request deadline time must be HH:MM.'); s.cutoffTime = String(v);
+        } else if (k === 'stockControl') { s.stockControl = !!v;
         } else if (k === 'trackNewStock') { s.trackNewStock = !!v;
         } else if (k === 'activities') {
           const list = v.map(a => String(a).trim()).filter(Boolean);
@@ -2400,7 +2413,7 @@ function needByModel(lines, opt = {}) {
         faulty: S.stockAllocations().reduce((a, x) => a + S.stockOf(fm, x, 'Faulty'), 0), base: m.base || '' });
     }
     const o = map.get(r.modelCode), k = r.country;
-    const c = o.c[k] || (o.c[k] = { qty: 0, deadline: '9999-12-31', late: false, lines: 0, faulty: S.faultyAvailable(r.modelCode, k), inWork: S.stockOf(r.modelCode, k, 'In work') });
+    const c = o.c[k] || (o.c[k] = { qty: 0, deadline: '9999-12-31', late: false, lines: 0, faulty: S.faultyAvailable(r.modelCode, k), inWork: S.wip(r.modelCode, k) });
     c.qty += r.remaining; c.lines++; if (r.deadline < c.deadline) c.deadline = r.deadline; if (r.late) c.late = true;
     o.total += r.remaining; o.lines++; if (r.deadline < o.deadline) o.deadline = r.deadline; if (r.late) o.late = true; if (r.priority === 'Urgent') o.urgent = true;
   }
@@ -3534,7 +3547,7 @@ async function paImportDlg() {
     }
     async function go(todo) {
       const lines = serviceQueue().lines.map(r => ({ ...r })), wip = new Map(), res = { done: 0, extra: 0, scrap: 0, dup: 0, fail: [] };
-      const wipOf = (m, c) => { const k = `${m}|${c}`; if (!wip.has(k)) wip.set(k, S.stockOf(m, c, 'In work')); return wip.get(k); };
+      const wipOf = (m, c) => { const k = `${m}|${c}`; if (!wip.has(k)) wip.set(k, S.wip(m, c)); return wip.get(k); };
       for (const s of todo) {
         const model = s.model || s.useModel, o = { at: s.ts };
         try {
@@ -3623,7 +3636,7 @@ async function viewFloor(root) {
     const quick = h('div', { class: 'rowflex', style: 'gap:8px;flex-wrap:wrap' }, [2, 3, 5, 10, 20].filter(n => n <= max).concat(max > 1 && ![2, 3, 5, 10, 20].includes(max) ? [max] : [])
       .map(n => h('button', { type: 'button', class: 'floor-c', onclick: () => { qty.value = n; } }, String(n))));
     dialog(`${zone === 'dirty' ? T('Take into service') : T('Finished')} · ${mname(model)} · ${cc(country)}`, h('div', { class: 'form' },
-      h('div', { class: 'wide small muted' }, zone === 'dirty' ? T(`Still to take in ${x.qty}, faulty available ${x.avail}.`) : T(`Still to finish ${x.qty}, in work ${x.inWork}.`)),
+      h('div', { class: 'wide small muted' }, zone === 'dirty' ? (stockOn() ? T(`Still to take in ${x.qty}, faulty available ${x.avail}.`) : T(`Still to take in ${x.qty}.`)) : T(`Still to finish ${x.qty}, in work ${x.inWork}.`)),
       h('div', { class: 'wide' }, quick), field(T(`Quantity (1–${max})`), qty, 'wide'), err),
     (close) => [h('button', { class: 'ghost', onclick: close }, 'Cancel'), h('button', { onclick: async (e) => {
       const n = Number(qty.value);
@@ -3636,10 +3649,10 @@ async function viewFloor(root) {
   // ---- several models at once (search, LV / LT / EE): outside the list, take in outside the list, write off
   function multiDlg(mode, preModel) {
     const CFG = {
-      extra: { title: 'Refurbished outside the list', info: 'Coolers finished although they are not on the request list – booked to refurbished stock (from in work, else from faulty) and counted in the KPI.', avail: (m, c) => S.stockOf(m, c, 'In work') + S.faultyAvailable(m, c), btn: 'Register all' },
+      extra: { title: 'Refurbished outside the list', info: 'Coolers finished although they are not on the request list – booked to refurbished stock (from in work, else from faulty) and counted in the KPI.', avail: (m, c) => S.wip(m, c) + S.faultyAvailable(m, c), btn: 'Register all' },
       takeextra: { title: 'Taken into service outside the list', info: 'Faulty coolers taken into service although they are not on the request list – booked from faulty to in work.', avail: (m, c) => S.faultyAvailable(m, c), btn: 'Register all' },
       scrap: { title: 'Faulty coolers written off', info: 'Faulty coolers that go to write-off (scrap) before they were taken into service. They leave the faulty stock and are not counted as refurbished.', avail: (m, c) => S.faultyAvailable(m, c), btn: 'Write off all' },
-      scrapw: { title: 'Written off from work', info: 'Coolers that were taken into service but go to write-off. They leave "In work"; the request line gets the cooler back as "still to take in".', avail: (m, c) => S.stockOf(m, c, 'In work'), btn: 'Write off all' },
+      scrapw: { title: 'Written off from work', info: 'Coolers that were taken into service but go to write-off. They leave "In work"; the request line gets the cooler back as "still to take in".', avail: (m, c) => S.wip(m, c), btn: 'Write off all' },
     }[mode];
     const err = errBox(), vals = new Map(), ctrys = S.countries();
     const search = h('input', { type: 'search', placeholder: 'Search model name or code…', class: 'floor-search' });
@@ -3712,7 +3725,7 @@ async function viewFloor(root) {
     const q = serviceQueue(), dirty = zone === 'dirty';
     const nb = dirty ? needByModel(q.lines, { qty: r => r.toTakeIn, deadline: r => r.takeInBy, late: r => r.takeLate }) : needByModel(q.lines);
     const sum = (rows, f = () => true) => rows.filter(f).reduce((a, r) => a + r.qty, 0);
-    const wipTotal = S.models().reduce((a, m) => a + S.stockAllocations().reduce((x, c) => x + S.stockOf(m.code, c, 'In work'), 0), 0);
+    const wipTotal = S.models().reduce((a, m) => a + S.stockAllocations().reduce((x, c) => x + S.wip(m.code, c), 0), 0);
     const zoneBtns = h('div', { class: 'floor-zones' }, [['dirty', 'Dirty zone – take into service'], ['clean', 'Clean zone – finished / handed over']].map(([z, l]) =>
       h('button', { class: `floor-zone ${zone === z ? 'on' : ''}`, onclick: () => { zone = z; try { LS.set('bcs_floor_zone', z); } catch { /* ignore */ } load(); } }, l)));
     const stats = dirty ? [
@@ -3734,8 +3747,8 @@ async function viewFloor(root) {
     fill(body, zoneBtns,
       h('div', { class: 'card floor-top' }, h('div', { class: 'floor-stats' }, stats)), scanBox,
       nb.rows.length ? h('div', { class: 'floor-grid' }, nb.rows.map(r => h('div', { class: `floor-card ${r.late ? 'late' : ''}` },
-        h('div', { class: 'floor-name' }, r.name), h('div', { class: 'small muted' }, `${r.code} · ${r.type} · ${dirty ? `${T('Faulty in Ādaži')}: ${r.faulty}` : `${T('In work')}: ${nb.countries.reduce((a, c) => a + S.stockOf(r.code, c, 'In work'), 0)}`}${r.urgent ? T(' · URGENT') : ''}`),
-        nb.countries.filter(c => r.c[c] && r.c[c].qty).map(c => { const x = r.c[c], wip = S.stockOf(r.code, c, 'In work'), av = dirty ? x.faulty : wip + x.faulty;
+        h('div', { class: 'floor-name' }, r.name), h('div', { class: 'small muted' }, `${r.code} · ${r.type} · ${dirty ? (stockOn() ? `${T('Faulty in Ādaži')}: ${r.faulty}` : T('stock control off')) : `${T('In work')}: ${nb.countries.reduce((a, c) => a + S.wip(r.code, c), 0)}`}${r.urgent ? T(' · URGENT') : ''}`),
+        nb.countries.filter(c => r.c[c] && r.c[c].qty).map(c => { const x = r.c[c], wip = S.wip(r.code, c), av = dirty ? x.faulty : wip + x.faulty;
           return h('div', { class: 'floor-row' }, h('div', { class: 'floor-cc' }, cc(c)),
             h('div', { class: 'floor-q' }, h('b', { class: x.late ? 'late' : '' }, x.qty),
               h('span', { class: x.late ? 'late' : '' }, dirty ? (x.late ? T('take in now') : T(`take in ${dm(x.deadline)}`)) : (x.late ? T('finish now') : T(`ready ${dm(x.deadline)}`))),
@@ -4059,7 +4072,7 @@ async function viewServiceCenter(root) {
         { label: 'Loading', hide: 'sm', render: r => h('div', { class: 'small' }, dmy(r.date)) },
         { label: 'Priority', render: r => prioBadge(r.priority), hide: 'md' }, { label: 'Depot', render: r => h('div', {}, h('b', {}, r.depot || r.country), r.depot ? h('div', { class: 'small muted' }, r.country) : null), hide: 'sm' },
         { label: 'Cooler model', cls: 'wrap', render: r => h('div', {}, h('div', { class: 'sc-model' }, r.modelName), h('div', { class: 'small muted' }, h('b', { class: 'show-sm' }, `${r.country} · `), `${r.modelCode} · ${r.no} · ${dmy(r.date)}`)) },
-        { label: 'Required', key: 'required', num: 1, hide: 'md' }, { label: 'Faulty stock', render: r => r.faultyAvailable, num: 1, hide: 'sm' },
+        { label: 'Required', key: 'required', num: 1, hide: 'md' }, { label: 'Faulty stock', render: r => stockOn() ? r.faultyAvailable : '—', num: 1, hide: 'sm' },
         { label: 'Produced today', render: r => todayRows.filter(p => p.demandId === r.no).reduce((a, p) => a + p.qty, 0), num: 1, hide: 'md' },
         { label: 'Remaining', render: r => h('span', { class: 'qtybig' }, r.remaining), num: 1 }, { label: 'Status', render: r => statusBadge(r.readiness), hide: 'md' },
         { label: 'Action', render: r => (can('production') ? h('div', { class: 'rowflex nowrap' },
@@ -4082,7 +4095,7 @@ async function viewServiceCenter(root) {
   function refurbishN(r) {
     const max = Math.min(50, r.remaining, r.faultyAvailable);
     const inp = h('input', { type: 'number', min: 1, max, step: 1, value: Math.min(2, max) }); const err = errBox();
-    dialog(`Register several – ${r.no}`, h('div', { class: 'form' }, h('div', { class: 'wide small muted' }, `${r.modelName} for ${r.country}. Remaining ${r.remaining}, faulty available ${r.faultyAvailable}.`),
+    dialog(`Register several – ${r.no}`, h('div', { class: 'form' }, h('div', { class: 'wide small muted' }, stockOn() ? `${r.modelName} for ${r.country}. Remaining ${r.remaining}, faulty available ${r.faultyAvailable}.` : `${r.modelName} for ${r.country}. Remaining ${r.remaining}.`),
       field(`Quantity (1–${max})`, inp), err), (close) => [h('button', { class: 'ghost', onclick: close }, 'Cancel'), h('button', { onclick: async (e) => {
       const q = Number(inp.value);
       try { const res = await run(e.currentTarget, () => APP.svc.registerProduction({ demandId: r.no, qty: q, technician: APP.me.displayName || APP.me.username, requestId: uuid() })); toast(`${res.no}: +${q} ${r.modelName} for ${r.country} registered.`); close(); }
@@ -4493,6 +4506,8 @@ async function viewAdmin(root) {
         field('Refurbishment FTE per working day (standard)', h('input', { type: 'number', name: 'dayFte', value: s.dayFte, step: 0.5, min: 0 })),
         field('Request deadline – day of the previous week', sel('cutoffDow', [['0', 'No deadline'], ['1', 'Monday'], ['2', 'Tuesday'], ['3', 'Wednesday'], ['4', 'Thursday'], ['5', 'Friday'], ['6', 'Saturday'], ['7', 'Sunday']], String(s.cutoffDow ?? 0))),
         field('Request deadline – time', h('input', { type: 'time', name: 'cutoffTime', value: s.cutoffTime || '12:00' })),
+        h('label', { class: 'f wide', style: 'flex-direction:row;gap:8px;align-items:center' }, h('input', { type: 'checkbox', name: 'stockControl', checked: !!s.stockControl, style: 'min-height:auto' }),
+          'Stock control in the service centre: taking into service, finishing and writing off check and move the Ādaži stock (faulty → in work → refurbished). Off: these events are only recorded (requests, KPI, TV, history), the stock is not checked or changed.'),
         h('label', { class: 'f wide', style: 'flex-direction:row;gap:8px;align-items:center' }, h('input', { type: 'checkbox', name: 'trackNewStock', checked: !!s.trackNewStock, style: 'min-height:auto' }),
           'Book new coolers out of "Available" stock when coolers are confirmed as sent in Dispatch (only if new-cooler stock is kept in this system)'),
         h('div', { class: 'wide' }, err), h('div', {}, h('button', {}, 'Save settings')));
@@ -4817,7 +4832,7 @@ async function viewTV() {
         h('div', { class: 'tv-days', style: `--nd:${used.length}` },
           h('div', { class: 'tv-cols' }, h('div', {}, take ? 'COOLER MODEL · TAKE INTO SERVICE ON' : 'COOLER MODEL · MUST BE READY ON'), ...used.map(k => h('div', { class: `center ${k === 'late' ? 'tv-late-h' : ''} ${k === t0 ? 'tv-today-h' : ''}` }, dayLabel(k))), h('div', { class: 'center' }, 'TOTAL')),
           rowsD.length ? rowsD.map(o => h('div', { class: 'tv-row' },
-            h('div', {}, h('div', { class: 'tv-model' }, o.m.name), h('div', { class: 'tv-code' }, take ? `${o.m.code} · ${o.m.type}  ·  ${T('Faulty in Ādaži')}: ${o.m.faulty}` : `${o.m.code} · ${o.m.type}  ·  ${T('In work')}: ${S.countries().reduce((a, c) => a + S.stockOf(o.m.code, c, 'In work'), 0)}`)),
+            h('div', {}, h('div', { class: 'tv-model' }, o.m.name), h('div', { class: 'tv-code' }, take ? `${o.m.code} · ${o.m.type}${stockOn() ? `  ·  ${T('Faulty in Ādaži')}: ${o.m.faulty}` : ''}` : `${o.m.code} · ${o.m.type}  ·  ${T('In work')}: ${S.countries().reduce((a, c) => a + S.wip(o.m.code, c), 0)}`)),
             ...used.map(k => { const c = o.cells[k]; return c ? h('div', { class: `tv-dcell ${k === 'late' ? 'late' : ''} ${k === t0 ? 'today' : ''}` }, h('b', {}, c.q), h('span', {}, c.byC.map(([cn, q]) => `${cc(cn)} ${q}`).join(' · '))) : h('div', { class: 'tv-dcell none' }, '–'); }),
             h('div', { class: 'tv-total' }, o.m.total))) : h('div', { class: 'empty', style: 'font-size:28px' }, 'All demand completed.'),
           rowsD.length ? h('div', { class: 'tv-row tv-sum' }, h('div', { class: 'tv-country' }, 'TOTAL'), ...used.map(k => h('div', { class: `tv-dcell ${k === 'late' ? 'late' : ''}` }, h('b', {}, colTot(k) || '–'))), h('div', { class: 'tv-total' }, nbz.total)) : null),
@@ -4845,7 +4860,7 @@ async function viewTV() {
       h('div', {}, d.lines.length ? d.lines.map(r => h('div', { class: 'tv-row' },
         h('div', { class: `tv-prio ${r.priority}` }, r.priority.toUpperCase()), h('div', { class: 'tv-country' }, r.depot || r.country),
         h('div', {}, h('div', { class: 'tv-model' }, r.modelName), h('div', { class: 'tv-code' }, `${r.modelCode}  ·  ready by ${dmy(r.deadline)}${r.late ? T(' – LATE') : ''}  ·  loading ${dmy(r.date)}`)),
-        h('div', { class: 'tv-qty' }, r.remaining), h('div', { class: 'tv-faulty' }, r.faultyAvailable),
+        h('div', { class: 'tv-qty' }, r.remaining), h('div', { class: 'tv-faulty' }, stockOn() ? r.faultyAvailable : '—'),
         h('div', { class: `tv-status ${r.readiness.startsWith('READY') ? 'READY' : 'WAITING'}` }, r.readiness))) : h('div', { class: 'empty', style: 'font-size:28px' }, 'All demand completed.')),
       foot);
   }

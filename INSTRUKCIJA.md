@@ -385,3 +385,10 @@ Krājumā ir jauns statuss **Darbā** (starp Bojāts un Saremontēts). Katrai pi
 
 **Nezināmi sērijas numuri (v2.8.1).** Sērijas numuru sarakstu papildina katra inventarizācija (vecie numuri netiek dzēsti). Ja netīrajā zonā noskenē numuru, kura nav sarakstā, sistēma prasa izvēlēties modeli, un tas tiek atcerēts. Power Apps importā numuri, kas jau skenēti netīrajā zonā vai iepriekš importēti, tiek atpazīti automātiski; pārējiem modeli var izvēlēties katram sērijas numuram atsevišķi vai vienu visam tipam.
 
+## 17. Krājumu kontrole servisa centrā (v2.9)
+
+Administrēšana › KPI un coolera tipi › **"Krājumu kontrole servisa centrā"** (pēc noklusējuma **izslēgta**).
+- **Izslēgta:** paņemšana servisā, gatavs un norakstīts tikai tiek reģistrēti – pieprasījuma rindas, KPI, prēmijas, TV, vēsture. Ādažu krājumi netiek pārbaudīti un mainīti, tāpēc nav jāatjauno katru dienu, un nekas netiek bloķēts ar "Nav pieejamu bojātu". "Darbā" tiek rēķināts no pieprasījuma rindām (paņemts − gatavs).
+- **Ieslēgta:** kā iepriekš – bojāts → darbā → saremontēts tiek kustināts krājumos.
+Krājumu sadaļa (inventarizācija, pārvietošanas) darbojas abos režīmos.
+
