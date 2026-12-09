@@ -3704,10 +3704,18 @@ async function makeDecoder() {
   hints.set(Z.DecodeHintType.POSSIBLE_FORMATS, [Z.BarcodeFormat.CODE_128, Z.BarcodeFormat.CODE_39, Z.BarcodeFormat.CODE_93, Z.BarcodeFormat.ITF, Z.BarcodeFormat.EAN_13, Z.BarcodeFormat.QR_CODE, Z.BarcodeFormat.DATA_MATRIX]);
   const reader = new Z.MultiFormatReader(); reader.setHints(hints);
   const cv = document.createElement('canvas'), cx = cv.getContext('2d', { willReadFrequently: true });
-  return { name: 'zxing', decode: async (src) => {
+  const read = () => { try { return reader.decode(new Z.BinaryBitmap(new Z.HybridBinarizer(new Z.HTMLCanvasElementLuminanceSource(cv))), hints).getText(); } catch { return ''; } finally { reader.reset(); } };
+  let turn = 0;
+  return { name: 'zxing', decode: async (src, both) => {
     const w = src.videoWidth || src.naturalWidth || src.width, hh = src.videoHeight || src.naturalHeight || src.height; if (!w || !hh) return [];
-    const k = Math.min(1, 1280 / Math.max(w, hh)); cv.width = Math.round(w * k); cv.height = Math.round(hh * k); cx.drawImage(src, 0, 0, cv.width, cv.height);
-    try { return [reader.decode(new Z.BinaryBitmap(new Z.HybridBinarizer(new Z.HTMLCanvasElementLuminanceSource(cv))), hints).getText()]; } catch { return []; } finally { reader.reset(); }
+    const k = Math.min(1, 1280 / Math.max(w, hh)), W = Math.round(w * k), H = Math.round(hh * k);
+    // every other frame the picture is turned 90°, so a barcode held upright is read too
+    for (const rot of both ? [false, true] : [(turn++ % 2) === 1]) {
+      if (rot) { cv.width = H; cv.height = W; cx.save(); cx.translate(H, 0); cx.rotate(Math.PI / 2); cx.drawImage(src, 0, 0, W, H); cx.restore(); }
+      else { cv.width = W; cv.height = H; cx.drawImage(src, 0, 0, W, H); }
+      const t = read(); if (t) return [t];
+    }
+    return [];
   } };
 }
 // Full-screen camera: scans one serial after another until closed. onCode(serial) -> { ok, text }.
