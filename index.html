@@ -840,6 +840,9 @@ const LV = {
   "The barcode reader could not be loaded – check the internet connection.": "Svītrkoda lasītāju neizdevās ielādēt – pārbaudiet interneta savienojumu.",
   "Dirty zone: take the faulty coolers into service. Clean zone: coolers finished and handed to the warehouse. Scan the serial number (handheld scanner or phone camera), or use +1. Both zones can write off.": "Netīrā zona: bojāto cooleru paņemšana servisā. Tīrā zona: gatavie cooleri, kas nodoti noliktavai. Skenējiet sērijas numuru (rokas skeneris vai telefona kamera) vai spiediet +1. Abās zonās var norakstīt.",
   "Serial number…": "Sērijas numurs…",
+  "— each row = 1 cooler —": "— katra rinda = 1 cooleris —",
+  "The quantity column \"{}\" has no numbers – choose the quantity column, or \"each row = 1 cooler\".": "Daudzuma kolonnā \"{}\" nav skaitļu – izvēlieties daudzuma kolonnu vai \"katra rinda = 1 cooleris\".",
+  "Stock uploaded: {} rows, {} coolers.": "Krājumi augšupielādēti: {} rindas, {} cooleri.",
   "Imported: {} finished, {} written off.": "Importēts: {} gatavi, {} norakstīti.",
   "Upload the Power Apps Excel (or paste the table). Every \"Refurbished\" scan is a cooler finished and handed to the warehouse – it is counted against the most urgent request line of its model and country (or outside the list); \"To Scrap\" is written off. The model comes from the serial list, the country from the serial. Scans that were already imported are skipped, so the same file can be uploaded again.": "Augšupielādējiet Power Apps Excel (vai ielīmējiet tabulu). Katrs \"Refurbished\" skenējums ir gatavs un noliktavai nodots cooleris – tas tiek ieskaitīts steidzamākajā sava modeļa un valsts pieprasījuma rindā (vai ārpus saraksta); \"To Scrap\" tiek norakstīts. Modeli nosaka sērijas numuru saraksts, valsti – sērijas numurs. Jau importētie skenējumi tiek izlaisti, tāpēc to pašu failu var augšupielādēt atkārtoti.",
   "Power Apps scan": "Power Apps skenējums", "Power Apps: To Scrap": "Power Apps: To Scrap",
@@ -858,7 +861,7 @@ const LV = {
 // ------------------------------------------------------------------------------------------
 const FIREBASE_CONFIG = { apiKey: "AIzaSyAZvMdud9u3Z_KfjQy20JeXZhUYwKAzHQQ", authDomain: "bcs-adazi.firebaseapp.com", projectId: "bcs-adazi", storageBucket: "bcs-adazi.firebasestorage.app", messagingSenderId: "439801242168", appId: "1:439801242168:web:9ae4bebd9ae106fb263ccd" };
 const FIREBASE_SDK = '10.12.2';
-const APP_VERSION = '3.0.0';
+const APP_VERSION = '3.0.1';
 const USER_DOMAIN = 'bcs.local'; // usernames without "@" become username@bcs.local in Firebase Auth
 
 // ------------------------------------------------------------------------------------------ constants
@@ -3122,7 +3125,7 @@ async function stockUploadDlg(presetCountry) {
   const file = h('input', { type: 'file', accept: '.xlsx,.csv,.txt' });
   const paste = h('textarea', { rows: 6, placeholder: 'or paste here from Excel (with the header row): material code, warehouse / depot, quantity …', style: 'width:100%' });
   let rows = [];
-  const keys = { model: /materi|code|item|artik|kods|kodas|kood|sku|prod/i, loc: /wh|warehouse|location|depo|store|noliktav|plant|site|sloc|sandėl|sandel|ladu/i, qty: /qty|quant|stock|daudz|avail|on ?hand|unrestr|atlik|kiekis|likut|kogus|laoseis|saldo|balance/i, country: /country|valsts|land|šalis|riik/i };
+  const keys = { model: /materi|code|item|artik|kods|kodas|kood|sku|prod/i, loc: /wh|warehouse|location|depo|store|noliktav|plant|site|sloc|sandėl|sandel|ladu|distrib|center|centre/i, qty: /qty|quant|stock|daudz|avail|on ?hand|unrestr|atlik|kiekis|likut|kogus|laoseis|saldo|balance/i, country: /country|valsts|land|šalis|riik/i };
   async function read() {
     try {
       rows = file.files[0] ? await readTableFile(file.files[0]) : readDelimited(paste.value);
@@ -3135,7 +3138,10 @@ async function stockUploadDlg(presetCountry) {
     const head = rows[hr].map((x, i) => String(x || `Column ${i + 1}`));
     const guess = (re) => { const i = head.findIndex(x => re.test(x)); return i < 0 ? '' : String(i); };
     const opt = () => [['', '—'], ...head.map((x, i) => [String(i), x])];
-    const sm = sel('m', opt(), guess(keys.model)), sl = sel('l', opt(), guess(keys.loc)), sq = sel('q', opt(), guess(keys.qty)), sc = sel('c', opt(), guess(keys.country));
+    // quantity: a numeric column, else every row is one cooler (export by serial number)
+    const numShare = (i) => { const v = rows.slice(hr + 1, hr + 301).map(r => r[i]).filter(x => x !== '' && x != null); return v.length ? v.filter(x => Number.isFinite(Number(String(x).replace(/\s/g, '').replace(',', '.')))).length / v.length : 0; };
+    let gq = guess(keys.qty); if (gq === '' || numShare(Number(gq)) < 0.8) gq = 'row';
+    const sm = sel('m', opt(), guess(keys.model)), sl = sel('l', opt(), guess(keys.loc)), sq = sel('q', [['', '—'], ['row', '— each row = 1 cooler —'], ...head.map((x, i) => [String(i), x])], gq), sc = sel('c', opt(), guess(keys.country));
     const locBox = h('div'), sum = h('div', { class: 'small muted' });
     const codes = new Set(C.models.map(m => String(m.base || m.code)));
     const data = () => rows.slice(hr + 1).filter(r => r.some(x => x !== ''));
@@ -3165,17 +3171,21 @@ async function stockUploadDlg(presetCountry) {
       h('div', { class: 'rowflex', style: 'margin-top:12px' }, h('button', { onclick: async (e) => {
         const btn = e.currentTarget;
         try {
-          const mi = Number(sm.value), qi = Number(sq.value); const out = [], map = {};
+          const mi = Number(sm.value), qi = Number(sq.value), perRow = sq.value === 'row'; const agg = new Map(), map = {}; let nonNum = 0;
           for (const r of data()) {
             const m = String(r[mi]).trim(); if (!codes.has(m)) continue;
             const l = locOf(r), lm = locMap.get(l) || {}; if (!lm.c) continue;
-            const q = Number(String(r[qi]).replace(/\s/g, '').replace(',', '.')); if (!Number.isFinite(q) || q === 0) continue;
-            out.push({ model: m, location: l || lm.c, country: lm.c, depot: lm.d || '', qty: q });
+            const q = perRow ? 1 : Number(String(r[qi]).replace(/\s/g, '').replace(',', '.')); if (!Number.isFinite(q)) { nonNum++; continue; } if (q === 0) continue;
+            // the same model in the same place is added up (an export by serial number has one row per cooler)
+            const k = `${m}|${l || lm.c}|${lm.c}|${lm.d || ''}`, x = agg.get(k);
+            if (x) x.qty += q; else agg.set(k, { model: m, location: l || lm.c, country: lm.c, depot: lm.d || '', qty: q });
           }
+          const out = [...agg.values()];
+          if (!out.length && nonNum) throw bad(T(`The quantity column "${head[qi]}" has no numbers – choose the quantity column, or "each row = 1 cooler".`));
           for (const [l, v] of locMap) if (l && v.c) map[l] = { c: v.c, d: v.d || '' };
           const countries = ctrySel.value ? [ctrySel.value] : [...new Set(out.map(r => r.country))];
           await run(btn, () => APP.svc.saveStockSnapshot(out, { source: file.files[0] ? file.files[0].name : 'pasted', countries, map }));
-          toast(`Stock uploaded: ${out.length} rows.`); btn.closest('dialog').close();
+          toast(T(`Stock uploaded: ${out.length} rows, ${out.reduce((a, r) => a + r.qty, 0)} coolers.`)); btn.closest('dialog').close();
         } catch (x) { showErr(err, x); }
       } }, 'Save stock snapshot')));
     refresh();
