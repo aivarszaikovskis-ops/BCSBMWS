@@ -392,3 +392,17 @@ Administrēšana › KPI un coolera tipi › **"Krājumu kontrole servisa centr�
 - **Ieslēgta:** kā iepriekš – bojāts → darbā → saremontēts tiek kustināts krājumos.
 Krājumu sadaļa (inventarizācija, pārvietošanas) darbojas abos režīmos.
 
+## 18. Skenēšana ar rokas skeneri un telefona kameru, mobilā versija (v3.0)
+
+Servisa darba vietā **abās zonās** augšā ir skenēšanas lauks:
+- **Netīrā zona:** noskenēts sērijas numurs = paņemts servisā.
+- **Tīrā zona:** noskenēts sērijas numurs = gatavs / nodots (ieskaita KPI). Ja šis cooleris tika paņemts servisā netīrajā zonā, tas tiek ieskaitīts tajā pašā pieprasījuma rindā.
+
+Sistēma pati atrod modeli (sērijas numuru saraksts vai iepriekšējie skenējumi) un valsti (LV / LT / EE sērijas numura sākumā) un ieskaita steidzamākajā rindā. Ja cooleris nav vajadzīgs sarakstā, jautā, vai reģistrēt ārpus saraksta. Atkārtots skenējums tajā pašā dienā netiek ieskaitīts; ja cooleris jau iepriekš paņemts / pabeigts, sistēma prasa apstiprinājumu. Pēc katra skenējuma – skaņa un vibrācija (zaļš = ieskaitīts, sarkans = nē).
+
+- **Rokas skeneris (HH):** skenējiet laukā vai jebkur lapā (skeneris darbojas kā klaviatūra, beigās Enter vai Tab).
+- **Telefona kamera:** poga 📷 atver kameru pa visu ekrānu; turiet svītrkodu (vai QR kodu) rāmī – var skenēt vienu pēc otra, līdz nospiež "Aizvērt". Pirmo reizi pārlūks prasa atļauju kamerai. Tumšā vietā – poga "Gaisma" (ja telefonam ir zibspuldze).
+- **Telefonā** skats ir pielāgots: skenēšanas josla paliek augšā, ekrāna klaviatūra neparādās (ja vajag ierakstīt ar roku – poga ⌨).
+
+Power Apps imports izlaiž cooleri, kas tajā pašā dienā jau noskenēts tīrajā zonā BCMS – dubultā netiek skaitīts.
+

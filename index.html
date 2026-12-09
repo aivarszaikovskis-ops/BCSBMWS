@@ -287,6 +287,53 @@ input:disabled, select:disabled, textarea:disabled { opacity: .55; cursor: not-a
 .floor-scan input { flex: 1; min-width: 260px; font-size: 22px; min-height: 56px; font-weight: 700; letter-spacing: .5px; }
 .scan-log { margin-top: 8px; font-size: 15px; } .scan-log .ok { color: var(--green, #2e9e4f); } .scan-log .bad { color: var(--red); font-weight: 700; }
 .floor-q span + span { display: block; }
+
+/* ---- v3.0 scanning: handheld scanner, camera, phone layout */
+.floor-zone .zs { display: none; }
+.floor-scan { border: 2px solid var(--line); }
+.floor-scan.z-dirty { border-color: #f59e0b; } .floor-scan.z-clean { border-color: var(--green, #2e9e4f); }
+.scan-row { gap: 10px; flex-wrap: nowrap; align-items: center; }
+.scan-row input { flex: 1; min-width: 0; font-size: 22px; min-height: 56px; font-weight: 700; letter-spacing: .5px; }
+.scan-cam { min-height: 56px; padding: 8px 18px; font-size: 18px; font-weight: 800; background: var(--indigo); color: #fff; border-radius: 12px; white-space: nowrap; }
+.scan-kb { min-height: 56px; min-width: 52px; font-size: 22px; background: #fff; color: var(--indigo); border: 2px solid var(--line); border-radius: 12px; }
+.scan-kb.on { background: var(--soft); border-color: var(--indigo); }
+.scan-hint { margin-top: 6px; }
+dialog.cam { width: 100vw; height: 100vh; height: 100dvh; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; border-radius: 0; background: #000; color: #fff; overflow: hidden; }
+dialog.cam::backdrop { background: #000; }
+.cam-video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.cam-frame { position: absolute; left: 7%; right: 7%; top: 34%; height: 24%; border: 3px solid rgba(255,255,255,.9); border-radius: 16px; box-shadow: 0 0 0 9999px rgba(0,0,0,.38); transition: border-color .15s; }
+.cam-frame.hit { border-color: #facc15; } .cam-frame.ok { border-color: #22c55e; border-width: 6px; } .cam-frame.bad { border-color: #ef4444; border-width: 6px; }
+.cam-bar { position: absolute; left: 0; right: 0; top: 0; display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; padding: 12px 14px; padding-top: max(12px, env(safe-area-inset-top)); background: linear-gradient(rgba(0,0,0,.75), rgba(0,0,0,0)); }
+.cam-title { font-size: 13px; opacity: .8; } .cam-status { font-size: 17px; font-weight: 700; } .cam-status.err { color: #fca5a5; }
+.cam-btn { min-height: 48px; padding: 8px 16px; font-size: 16px; font-weight: 800; background: rgba(255,255,255,.16); color: #fff; border: 1px solid rgba(255,255,255,.45); border-radius: 12px; }
+.cam-btn.on { background: #facc15; color: #111; }
+.cam-results { position: absolute; left: 0; right: 0; bottom: 0; display: flex; flex-direction: column; gap: 6px; padding: 12px; padding-bottom: max(14px, env(safe-area-inset-bottom)); }
+.cam-results div { padding: 12px 14px; border-radius: 12px; font-size: 17px; font-weight: 700; }
+.cam-results .ok { background: rgba(22,163,74,.93); } .cam-results .bad { background: rgba(220,38,38,.93); }
+.cam-results div + div { opacity: .75; font-size: 14px; padding: 8px 12px; }
+@media (max-width: 600px) {
+  .floor-root .page-head .sub { display: none; }
+  .floor-root .page-head { margin-bottom: 8px; }
+  .floor-zones { flex-wrap: nowrap; gap: 6px; margin-bottom: 8px; }
+  .floor-zone { min-width: 0; min-height: 48px; font-size: 15px; padding: 6px 8px; border-radius: 12px; }
+  .floor-zone .zl { display: none; } .floor-zone .zs { display: inline; }
+  .floor-scan { position: sticky; top: 52px; z-index: 25; padding: 8px !important; margin-bottom: 8px; box-shadow: 0 4px 12px rgba(0,0,0,.08); }
+  .scan-lbl, .scan-cam .zl, .scan-hint { display: none; }
+  .scan-row { gap: 6px; }
+  .scan-row input { font-size: 18px; min-height: 52px; padding: 6px 10px; }
+  .scan-cam { min-height: 52px; padding: 6px 14px; font-size: 24px; }
+  .scan-kb { min-height: 52px; min-width: 46px; }
+  .scan-log { margin-top: 6px; } .scan-log div { font-size: 14px; } .scan-log div:nth-child(n+3) { display: none; }
+  .floor-top { padding: 8px !important; }
+  .floor-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+  .floor-stats > div { min-width: 0; padding: 6px 8px; border-radius: 10px; }
+  .floor-stats b { font-size: 20px; } .floor-stats span { font-size: 11px; line-height: 1.2; }
+  .floor-stats > .floor-actions { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); gap: 6px; padding: 0; background: none; margin: 0; }
+  .floor-actions button { min-height: 46px; padding: 6px 8px; font-size: 14px; }
+  .floor-grid { grid-template-columns: 1fr; gap: 8px; }
+  .floor-card { padding: 10px 12px; }
+  .floor-row { grid-template-columns: 40px 1fr 136px; }
+}
 </style>
 </head>
 <body>
@@ -763,6 +810,36 @@ const LV = {
   "stock control off": "krājumu kontrole izslēgta",
   "Still to take in {}.": "Vēl jāpaņem {}.",
   "{} for {}. Remaining {}.": "{} valstij {}. Atlikuši {}.",
+  "Dirty – take in": "Netīrā – paņemt",
+  "Clean – finished": "Tīrā – gatavs",
+  "scan the serial number – take into service": "skenējiet sērijas nr. – paņemt servisā",
+  "scan the serial number – finished": "skenējiet sērijas nr. – gatavs",
+  "Keyboard for typing": "Klaviatūra ievadīšanai",
+  "Camera": "Kamera",
+  "camera": "kamera",
+  "Handheld scanner: scan into this field or anywhere on the page.": "Rokas skeneris: skenējiet šajā laukā vai jebkur lapā.",
+  "Serial list: {}.": "Sērijas nr. sarakstā: {}.",
+  "serial number not in the serial list – not registered": "sērijas numura nav sarakstā – nav reģistrēts",
+  "Already taken into service": "Jau paņemts servisā",
+  "{} was already taken into service on {} and is not finished yet. Take it in again?": "{} jau tika paņemts servisā {} un vēl nav pabeigts. Paņemt vēlreiz?",
+  "Take in again": "Paņemt vēlreiz",
+  "Already finished": "Jau gatavs",
+  "{} was already registered as finished on {}. Register it as finished again?": "{} jau tika reģistrēts kā gatavs {}. Reģistrēt kā gatavu vēlreiz?",
+  "Register again": "Reģistrēt vēlreiz",
+  "{} is not needed on the request list. Take it into service outside the list?": "{} nav vajadzīgs pieprasījumu sarakstā. Paņemt servisā ārpus saraksta?",
+  "{} is not needed on the request list. Register it as finished outside the list?": "{} nav vajadzīgs pieprasījumu sarakstā. Reģistrēt kā gatavu ārpus saraksta?",
+  "not registered": "nav reģistrēts",
+  "The camera is not available in this browser (it needs https and camera permission).": "Kamera šajā pārlūkā nav pieejama (vajag https un atļauju kamerai).",
+  "Starting the camera…": "Ieslēdz kameru…",
+  "Light": "Gaisma",
+  "Point the camera at the serial number barcode": "Pavērsiet kameru pret sērijas numura svītrkodu",
+  "Point the camera at the next serial number": "Pavērsiet kameru pret nākamo sērijas numuru",
+  "Camera access was not allowed. Allow the camera for this site in the browser settings and try again.": "Piekļuve kamerai nav atļauta. Atļaujiet kameru šai vietnei pārlūka iestatījumos un mēģiniet vēlreiz.",
+  "No camera found on this device.": "Šajā ierīcē kamera nav atrasta.",
+  "The barcode reader could not be loaded.": "Svītrkoda lasītāju neizdevās ielādēt.",
+  "The barcode reader could not be loaded – check the internet connection.": "Svītrkoda lasītāju neizdevās ielādēt – pārbaudiet interneta savienojumu.",
+  "Dirty zone: take the faulty coolers into service. Clean zone: coolers finished and handed to the warehouse. Scan the serial number (handheld scanner or phone camera), or use +1. Both zones can write off.": "Netīrā zona: bojāto cooleru paņemšana servisā. Tīrā zona: gatavie cooleri, kas nodoti noliktavai. Skenējiet sērijas numuru (rokas skeneris vai telefona kamera) vai spiediet +1. Abās zonās var norakstīt.",
+  "Serial number…": "Sērijas numurs…",
   "Imported: {} finished, {} written off.": "Importēts: {} gatavi, {} norakstīti.",
   "Upload the Power Apps Excel (or paste the table). Every \"Refurbished\" scan is a cooler finished and handed to the warehouse – it is counted against the most urgent request line of its model and country (or outside the list); \"To Scrap\" is written off. The model comes from the serial list, the country from the serial. Scans that were already imported are skipped, so the same file can be uploaded again.": "Augšupielādējiet Power Apps Excel (vai ielīmējiet tabulu). Katrs \"Refurbished\" skenējums ir gatavs un noliktavai nodots cooleris – tas tiek ieskaitīts steidzamākajā sava modeļa un valsts pieprasījuma rindā (vai ārpus saraksta); \"To Scrap\" tiek norakstīts. Modeli nosaka sērijas numuru saraksts, valsti – sērijas numurs. Jau importētie skenējumi tiek izlaisti, tāpēc to pašu failu var augšupielādēt atkārtoti.",
   "Power Apps scan": "Power Apps skenējums", "Power Apps: To Scrap": "Power Apps: To Scrap",
@@ -781,7 +858,7 @@ const LV = {
 // ------------------------------------------------------------------------------------------
 const FIREBASE_CONFIG = { apiKey: "AIzaSyAZvMdud9u3Z_KfjQy20JeXZhUYwKAzHQQ", authDomain: "bcs-adazi.firebaseapp.com", projectId: "bcs-adazi", storageBucket: "bcs-adazi.firebasestorage.app", messagingSenderId: "439801242168", appId: "1:439801242168:web:9ae4bebd9ae106fb263ccd" };
 const FIREBASE_SDK = '10.12.2';
-const APP_VERSION = '2.9.0';
+const APP_VERSION = '3.0.0';
 const USER_DOMAIN = 'bcs.local'; // usernames without "@" become username@bcs.local in Firebase Auth
 
 // ------------------------------------------------------------------------------------------ constants
@@ -3517,7 +3594,10 @@ async function paImportDlg() {
     const from = scans[0].ts.slice(0, 10);
     const [prodEx, scrapEx] = await Promise.all([APP.store.query('production', { where: [['date', '>=', from]] }).catch(() => []), APP.store.query('scrap', { where: [['date', '>=', from]] }).catch(() => [])]);
     const seen = new Set([...prodEx, ...scrapEx].map(x => x._id));
-    for (const s of scans) s.dup = seen.has(s.id);
+    // the same cooler already scanned in BCMS (clean-zone scanner / camera) on the same day
+    const bySn = (rows) => new Set(rows.filter(x => x.serial && x.source !== 'powerapps').map(x => `${x.serial}|${x.date}`));
+    const prodSn = bySn(prodEx), scrapSn = bySn(scrapEx);
+    for (const s of scans) s.dup = seen.has(s.id) || (s.kind === 'done' ? prodSn : scrapSn).has(`${s.sn}|${s.ts.slice(0, 10)}`);
     const unknownTypes = [...new Set(scans.filter(s => !s.dup && s.kind && !s.model).map(s => s.type || '?'))];
     const typeModel = new Map(), snModel = new Map(); // fallback model for unknown serials: per serial, else per type
     const box = h('div');
@@ -3577,6 +3657,105 @@ async function paImportDlg() {
   h('div', { class: 'rowflex' }, file, h('button', { class: 'ghost', onclick: read }, 'Read')), h('div', { style: 'margin-top:8px' }, paste), err, area), (close) => [h('button', { class: 'ghost', onclick: close }, 'Close')]);
 }
 
+// What happened to a serial number before (dirty-zone take-in, finished, written off): model, request line, last dates. Reads only this serial.
+async function serialHistory(sn) {
+  const [ti, pr, sc] = await Promise.all(['takein', 'production', 'scrap'].map(c => APP.store.query(c, { where: [['serial', '==', sn]] }).catch(() => [])));
+  const last = (rows) => rows.slice().sort((a, b) => String(b.ts).localeCompare(String(a.ts)))[0] || null;
+  const t = last(ti), p = last(pr), x = last(sc), any = [t, p, x].filter(Boolean).sort((a, b) => String(b.ts).localeCompare(String(a.ts)))[0];
+  return { model: any && S.model(any.modelCode) ? any.modelCode : '', take: t, done: p, scrap: x, demandId: t && t.demandId && (!p || String(p.ts) < String(t.ts)) ? t.demandId : '' };
+}
+// Serial from a scanned code: LV / LT / EE + digits anywhere in the text (a QR code may hold more), else the whole code.
+function serialFromCode(raw) {
+  const s = String(raw || '').toUpperCase();
+  const m = s.match(/(?:^|[^A-Z])((?:LV|LT|EE)[\s-]?\d[\d\s-]{4,14}\d)/);
+  return snNorm(m ? m[1] : s);
+}
+// short sound + vibration after each scan (ok / error)
+let audioCtx = null;
+function scanFeedback(ok) {
+  try { if (navigator.vibrate) navigator.vibrate(ok ? 70 : [90, 60, 90]); } catch { /* ignore */ }
+  try {
+    audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+    const o = audioCtx.createOscillator(), g = audioCtx.createGain(); o.connect(g); g.connect(audioCtx.destination);
+    o.frequency.value = ok ? 1250 : 320; o.type = ok ? 'sine' : 'square'; g.gain.value = 0.08;
+    o.start(); o.stop(audioCtx.currentTime + (ok ? 0.12 : 0.35));
+  } catch { /* ignore */ }
+}
+// Camera barcode / QR reader: the browser's own BarcodeDetector (Android Chrome), else ZXing from the CDN (iPhone, computers).
+const ZXING_URL = 'https://cdn.jsdelivr.net/npm/@zxing/library@0.21.3/umd/index.min.js';
+let zxingP = null;
+function loadZxing() {
+  if (window.ZXing) return Promise.resolve(window.ZXing);
+  if (!zxingP) zxingP = new Promise((res, rej) => { const sc = document.createElement('script'); sc.src = ZXING_URL; sc.async = true;
+    sc.onload = () => (window.ZXing ? res(window.ZXing) : rej(bad('The barcode reader could not be loaded.')));
+    sc.onerror = () => { zxingP = null; rej(bad('The barcode reader could not be loaded – check the internet connection.')); }; document.head.append(sc); });
+  return zxingP;
+}
+async function makeDecoder() {
+  if ('BarcodeDetector' in window) {
+    try {
+      const want = ['code_128', 'code_39', 'code_93', 'codabar', 'itf', 'ean_13', 'ean_8', 'upc_a', 'upc_e', 'qr_code', 'data_matrix', 'pdf417', 'aztec'];
+      const sup = await window.BarcodeDetector.getSupportedFormats(), f = want.filter(x => sup.includes(x));
+      if (f.length) { const d = new window.BarcodeDetector({ formats: f }); return { name: 'native', decode: async (src) => (await d.detect(src)).map(x => x.rawValue) }; }
+    } catch { /* fall back to ZXing */ }
+  }
+  const Z = await loadZxing();
+  const hints = new Map(); hints.set(Z.DecodeHintType.TRY_HARDER, true);
+  hints.set(Z.DecodeHintType.POSSIBLE_FORMATS, [Z.BarcodeFormat.CODE_128, Z.BarcodeFormat.CODE_39, Z.BarcodeFormat.CODE_93, Z.BarcodeFormat.ITF, Z.BarcodeFormat.EAN_13, Z.BarcodeFormat.QR_CODE, Z.BarcodeFormat.DATA_MATRIX]);
+  const reader = new Z.MultiFormatReader(); reader.setHints(hints);
+  const cv = document.createElement('canvas'), cx = cv.getContext('2d', { willReadFrequently: true });
+  return { name: 'zxing', decode: async (src) => {
+    const w = src.videoWidth || src.naturalWidth || src.width, hh = src.videoHeight || src.naturalHeight || src.height; if (!w || !hh) return [];
+    const k = Math.min(1, 1280 / Math.max(w, hh)); cv.width = Math.round(w * k); cv.height = Math.round(hh * k); cx.drawImage(src, 0, 0, cv.width, cv.height);
+    try { return [reader.decode(new Z.BinaryBitmap(new Z.HybridBinarizer(new Z.HTMLCanvasElementLuminanceSource(cv))), hints).getText()]; } catch { return []; } finally { reader.reset(); }
+  } };
+}
+// Full-screen camera: scans one serial after another until closed. onCode(serial) -> { ok, text }.
+async function cameraScan(onCode, title) {
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return toast(T('The camera is not available in this browser (it needs https and camera permission).'), 'err', 8000);
+  const video = h('video', { class: 'cam-video', playsinline: '', muted: '', autoplay: '' }); video.muted = true; video.setAttribute('playsinline', '');
+  const status = h('div', { class: 'cam-status' }, T('Starting the camera…'));
+  const results = h('div', { class: 'cam-results' });
+  const torchBtn = h('button', { type: 'button', class: 'cam-btn hidden' }, T('Light'));
+  const closeBtn = h('button', { type: 'button', class: 'cam-btn' }, T('Close'));
+  const frame = h('div', { class: 'cam-frame' });
+  const ov = h('dialog', { class: 'cam' }, video, frame, h('div', { class: 'cam-bar' }, h('div', {}, h('div', { class: 'cam-title' }, title || ''), status), h('div', { class: 'rowflex', style: 'gap:8px;flex-wrap:nowrap' }, torchBtn, closeBtn)), results);
+  document.body.append(ov); ov.showModal();
+  let stream = null, stop = false, busy = false, last = '', lastAt = 0;
+  const end = () => { stop = true; try { if (stream) stream.getTracks().forEach(t => t.stop()); } catch { /* ignore */ } if (ov.open) ov.close(); ov.remove(); };
+  closeBtn.onclick = end; ov.addEventListener('cancel', (e) => { e.preventDefault(); end(); });
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: false });
+    if (stop) { stream.getTracks().forEach(t => t.stop()); return; }
+    video.srcObject = stream; await video.play().catch(() => null);
+    const track = stream.getVideoTracks()[0], cap = track && track.getCapabilities ? track.getCapabilities() : {};
+    if (cap.torch) { let on = false; torchBtn.classList.remove('hidden'); torchBtn.onclick = async () => { on = !on; torchBtn.classList.toggle('on', on); try { await track.applyConstraints({ advanced: [{ torch: on }] }); } catch { /* ignore */ } }; }
+    if (cap.focusMode && cap.focusMode.includes('continuous')) track.applyConstraints({ advanced: [{ focusMode: 'continuous' }] }).catch(() => null);
+    const dec = await makeDecoder();
+    status.textContent = T('Point the camera at the serial number barcode');
+    while (!stop) {
+      if (!busy && video.readyState >= 2 && !document.querySelector('dialog[open]:not(.cam)')) {
+        const codes = await dec.decode(video).catch(() => []);
+        const sn = codes.map(serialFromCode).find(x => x && x.length >= 5);
+        if (sn && !(sn === last && Date.now() - lastAt < 5000)) {
+          busy = true; last = sn; frame.classList.add('hit'); status.textContent = `${sn} …`;
+          const r = await onCode(sn).catch(x => ({ ok: false, text: friendly(x) }));
+          frame.classList.remove('hit'); frame.classList.add(r.ok ? 'ok' : 'bad'); setTimeout(() => frame.classList.remove('ok', 'bad'), 900);
+          results.prepend(h('div', { class: r.ok ? 'ok' : 'bad' }, `${r.ok ? '✓' : '✗'} ${sn}${r.text ? ` – ${r.text}` : ''}`));
+          while (results.children.length > 3) results.lastChild.remove();
+          status.textContent = T('Point the camera at the next serial number'); lastAt = Date.now(); busy = false;
+        }
+      }
+      await new Promise(r => setTimeout(r, 150));
+    }
+  } catch (x) {
+    const n = x && x.name;
+    status.textContent = n === 'NotAllowedError' ? T('Camera access was not allowed. Allow the camera for this site in the browser settings and try again.')
+      : n === 'NotFoundError' || n === 'OverconstrainedError' ? T('No camera found on this device.') : friendly(x);
+    status.classList.add('err');
+  }
+}
+
 // Model for a serial number that is not in the serial list: chosen once, then remembered through the take-in record.
 function pickModelDlg(sn) {
   return new Promise(res => {
@@ -3613,11 +3792,12 @@ async function viewFloor(root) {
     return { done, left };
   }
   // ---- clean zone: finish
-  const finishLines = (model, country) => serviceQueue().lines.filter(r => r.modelCode === model && r.country === country && r.remaining > 0).sort((a, b) => (b.inWork > 0) - (a.inWork > 0) || a.deadline.localeCompare(b.deadline));
-  async function finish(model, country, qty) {
+  const finishLines = (model, country, prefer) => serviceQueue().lines.filter(r => r.modelCode === model && r.country === country && r.remaining > 0)
+    .sort((a, b) => (b._id === prefer) - (a._id === prefer) || (b.inWork > 0) - (a.inWork > 0) || a.deadline.localeCompare(b.deadline));
+  async function finish(model, country, qty, extra = {}) {
     let left = qty, done = 0;
-    for (const r of finishLines(model, country)) { if (!left) break; const q = Math.min(left, r.remaining);
-      await APP.svc.registerProduction({ demandId: r._id, qty: q, technician: tech, requestId: uuid() }); left -= q; done += q; }
+    for (const r of finishLines(model, country, extra.prefer)) { if (!left) break; const q = Math.min(left, r.remaining);
+      await APP.svc.registerProduction({ demandId: r._id, qty: q, technician: tech, requestId: extra.requestId && q === qty ? extra.requestId : uuid(), serial: extra.serial || '', source: extra.source || '' }); left -= q; done += q; }
     return { done, left };
   }
   async function plusOne(model, country, btn) {
@@ -3699,35 +3879,69 @@ async function viewFloor(root) {
     } }, CFG.btn)]);
     setTimeout(() => search.focus(), 50);
   }
-  // ---- scanning in the dirty zone (handheld scanner or keyboard): serial -> model and country -> take in
-  async function onScan(raw, input) {
-    const sn = snNorm(raw); if (!sn) return;
+  // ---- scanning (handheld scanner, keyboard or camera) in both zones: serial -> model and country -> take in / finished
+  const evDay = (x) => (x && x.date ? dm(x.date) : '');
+  async function scanSerial(sn, source) {
     const country = serialCountry(sn);
-    const log = (ok, text) => { scanLog.unshift({ ok, text: `${String(nowTs()).slice(11, 16)} ${sn} – ${text}` }); scanLog.length = Math.min(scanLog.length, 10); load(); setTimeout(() => { const i = document.querySelector('.floor-scan input'); if (i) i.focus(); }, 30); };
-    if (!country) return log(false, T('no country in the serial number'));
+    if (!country) return { ok: false, text: T('no country in the serial number') };
     await APP.svc.loadSerials();
-    let model = modelOfSerial(sn);
-    if (!model) model = (await learnedModels([sn])).get(sn) || '';
+    const hist = await serialHistory(sn);
+    let model = modelOfSerial(sn) || hist.model;
     if (!model) {
       model = await pickModelDlg(sn);
-      if (!model) return log(false, T('serial number not in the serial list – not taken in'));
+      if (!model) return { ok: false, text: T('serial number not in the serial list – not registered') };
     }
-    try {
-      const r = await takeIn(model, country, 1, { requestId: `ti_${sn}_${today()}`, serial: sn, source: 'scan' });
-      if (r.done) return log(true, `${mname(model)} · ${cc(country)}`);
-      if (!await confirmBox('Not on the request list', T(`${mname(model)} · ${cc(country)} is not needed on the request list. Take it into service outside the list?`), 'Take in')) return log(false, T('not taken in'));
-      await APP.svc.registerTakeIn({ modelCode: model, country, qty: 1, requestId: `ti_${sn}_${today()}`, serial: sn, source: 'scan' });
-      log(true, `${mname(model)} · ${cc(country)} · ${T('outside the list')}`);
-    } catch (x) { log(false, x.code === 'DUPLICATE' ? T('already scanned today') : friendly(x)); }
+    const label = `${mname(model)} · ${cc(country)}`, day = today();
+    if (zone === 'dirty') {
+      const rid = `ti_${sn}_${day}`;
+      if (hist.take && hist.take.date !== day && (!hist.done || String(hist.done.ts) < String(hist.take.ts)) && (!hist.scrap || String(hist.scrap.ts) < String(hist.take.ts))
+        && !await confirmBox('Already taken into service', T(`${sn} was already taken into service on ${evDay(hist.take)} and is not finished yet. Take it in again?`), 'Take in again')) return { ok: false, text: T('not taken in') };
+      const r = await takeIn(model, country, 1, { requestId: rid, serial: sn, source });
+      if (r.done) return { ok: true, text: label };
+      if (!await confirmBox('Not on the request list', T(`${label} is not needed on the request list. Take it into service outside the list?`), 'Take in')) return { ok: false, text: T('not taken in') };
+      await APP.svc.registerTakeIn({ modelCode: model, country, qty: 1, requestId: rid, serial: sn, source });
+      return { ok: true, text: `${label} · ${T('outside the list')}` };
+    }
+    const rid = `fin_${sn}_${day}`;
+    if (hist.done && hist.done.date !== day && (!hist.take || String(hist.take.ts) < String(hist.done.ts))
+      && !await confirmBox('Already finished', T(`${sn} was already registered as finished on ${evDay(hist.done)}. Register it as finished again?`), 'Register again')) return { ok: false, text: T('not registered') };
+    const r = await finish(model, country, 1, { requestId: rid, serial: sn, source, prefer: hist.demandId });
+    if (r.done) return { ok: true, text: label };
+    if (!await confirmBox('Not on the request list', T(`${label} is not needed on the request list. Register it as finished outside the list?`), 'Register')) return { ok: false, text: T('not registered') };
+    await APP.svc.registerExtra({ modelCode: model, country, qty: 1, requestId: rid, serial: sn, source, technician: tech });
+    return { ok: true, text: `${label} · ${T('outside the list')}` };
   }
+  async function onScan(raw, source = 'scan') {
+    const sn = serialFromCode(raw); if (!sn || sn.length < 5) return { ok: false, text: '' };
+    let res;
+    try { res = await scanSerial(sn, source); } catch (x) { res = { ok: false, text: x.code === 'DUPLICATE' ? T('already scanned today') : friendly(x) }; }
+    scanLog.unshift({ ok: res.ok, text: `${String(nowTs()).slice(11, 16)} ${sn} – ${res.text}` }); scanLog.length = Math.min(scanLog.length, 10);
+    scanFeedback(res.ok);
+    load(); setTimeout(focusScan, 30);
+    return res;
+  }
+  const touch = (() => { try { return matchMedia('(pointer: coarse)').matches; } catch { return false; } })();
+  let softKb = LS.get('bcs_scan_kb') === '1';
+  function focusScan() { const i = document.querySelector('.floor-scan input'); if (i && !dialogOpen() && (document.activeElement === document.body || document.activeElement === i || !document.activeElement)) i.focus({ preventScroll: true }); }
+  // handheld scanner typing while the scan field is not focused: fast keystrokes ending with Enter / Tab
+  let kb = '', kbAt = 0;
+  const onKey = (e) => {
+    if (APP.refresh !== load) { document.removeEventListener('keydown', onKey, true); return; }
+    if (dialogOpen() || e.ctrlKey || e.metaKey || e.altKey) return;
+    const t = e.target; if (t && /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)) return;
+    const now = Date.now();
+    if (e.key === 'Enter' || e.key === 'Tab') { const v = kb; kb = ''; if (v.length >= 5 && now - kbAt < 300) { e.preventDefault(); onScan(v, 'scanner'); } return; }
+    if (e.key && e.key.length === 1) { if (now - kbAt > 100) kb = ''; kb += e.key; kbAt = now; }
+  };
+  document.addEventListener('keydown', onKey, true);
   async function load() {
     if (dialogOpen()) return;
     const q = serviceQueue(), dirty = zone === 'dirty';
     const nb = dirty ? needByModel(q.lines, { qty: r => r.toTakeIn, deadline: r => r.takeInBy, late: r => r.takeLate }) : needByModel(q.lines);
     const sum = (rows, f = () => true) => rows.filter(f).reduce((a, r) => a + r.qty, 0);
     const wipTotal = S.models().reduce((a, m) => a + S.stockAllocations().reduce((x, c) => x + S.wip(m.code, c), 0), 0);
-    const zoneBtns = h('div', { class: 'floor-zones' }, [['dirty', 'Dirty zone – take into service'], ['clean', 'Clean zone – finished / handed over']].map(([z, l]) =>
-      h('button', { class: `floor-zone ${zone === z ? 'on' : ''}`, onclick: () => { zone = z; try { LS.set('bcs_floor_zone', z); } catch { /* ignore */ } load(); } }, l)));
+    const zoneBtns = h('div', { class: 'floor-zones' }, [['dirty', 'Dirty zone – take into service', 'Dirty – take in'], ['clean', 'Clean zone – finished / handed over', 'Clean – finished']].map(([z, l, sh]) =>
+      h('button', { class: `floor-zone ${zone === z ? 'on' : ''}`, onclick: () => { zone = z; try { LS.set('bcs_floor_zone', z); } catch { /* ignore */ } load(); } }, h('span', { class: 'zl' }, l), h('span', { class: 'zs' }, sh))));
     const stats = dirty ? [
       h('div', {}, h('span', {}, 'Taken in today'), h('b', {}, sum(takeRows))), h('div', {}, h('span', {}, 'Still to take in'), h('b', {}, nb.total)),
       h('div', {}, h('span', {}, 'Late to take in'), h('b', { style: 'color:var(--red)' }, q.lines.filter(r => r.takeLate).reduce((a, r) => a + r.toTakeIn, 0))),
@@ -3739,13 +3953,18 @@ async function viewFloor(root) {
         h('div', { class: 'floor-scrapstat' }, h('span', {}, 'Written off today'), h('b', {}, sum(scrapRows))),
         h('div', { class: 'floor-actions' }, h('button', { class: 'floor-pa', onclick: () => paImportDlg() }, '⬆ Power Apps scans'), h('button', { class: 'floor-extra', onclick: () => multiDlg('extra') }, '+ Outside the list'),
           h('button', { class: 'floor-scrap', onclick: () => multiDlg('scrapw') }, '− Written off'))];
-    const scanBox = dirty ? h('div', { class: 'card floor-scan' }, h('div', { class: 'rowflex', style: 'gap:10px' }, h('b', {}, 'Scan serial number:'),
-      h('input', { type: 'text', autocomplete: 'off', placeholder: 'scan or type the serial number and press Enter', onkeydown: (e) => { if (e.key === 'Enter') { const v = e.target.value; e.target.value = ''; onScan(v, e.target); } } }),
-      h('span', { class: 'small muted' }, C.serials ? T(`serial list: ${C.serials.size}`) : '')),
-    scanLog.length ? h('div', { class: 'scan-log' }, scanLog.map(x => h('div', { class: x.ok ? 'ok' : 'bad' }, `${x.ok ? '✓' : '✗'} ${x.text}`))) : null) : null;
+    const scanIn = h('input', { type: 'text', autocomplete: 'off', autocapitalize: 'characters', spellcheck: 'false', enterkeyhint: 'go', inputmode: touch && !softKb ? 'none' : 'text',
+      placeholder: innerWidth < 600 ? T('Serial number…') : dirty ? T('scan the serial number – take into service') : T('scan the serial number – finished'),
+      onkeydown: (e) => { if (e.key === 'Enter' || (e.key === 'Tab' && e.target.value)) { e.preventDefault(); const v = e.target.value; e.target.value = ''; onScan(v, 'scanner'); } } });
+    const scanBox = h('div', { class: `card floor-scan ${dirty ? 'z-dirty' : 'z-clean'}` }, h('div', { class: 'rowflex scan-row' }, h('b', { class: 'scan-lbl' }, 'Scan serial number:'), scanIn,
+      touch ? h('button', { type: 'button', class: `scan-kb ${softKb ? 'on' : ''}`, title: 'Keyboard for typing', onclick: () => { softKb = !softKb; try { LS.set('bcs_scan_kb', softKb ? '1' : '0'); } catch { /* ignore */ }
+        scanIn.setAttribute('inputmode', softKb ? 'text' : 'none'); scanIn.blur(); setTimeout(() => scanIn.focus(), 30); load(); } }, '⌨') : null,
+      h('button', { type: 'button', class: 'scan-cam', onclick: () => cameraScan((sn) => onScan(sn, 'camera'), dirty ? T('Dirty zone – take into service') : T('Clean zone – finished / handed over')) }, h('span', {}, '📷'), h('span', { class: 'zl' }, ' ' + T('Camera')))),
+      h('div', { class: 'small muted scan-hint' }, `${T('Handheld scanner: scan into this field or anywhere on the page.')} ${C.serials ? T(`Serial list: ${C.serials.size}.`) : ''}`),
+      scanLog.length ? h('div', { class: 'scan-log' }, scanLog.map(x => h('div', { class: x.ok ? 'ok' : 'bad' }, `${x.ok ? '✓' : '✗'} ${x.text}`))) : null);
     const todayAll = [...takeRows.map(r => ({ ...r, kind: 'take' })), ...prodRows.map(r => ({ ...r, kind: 'done' })), ...scrapRows.map(r => ({ ...r, kind: 'scrap' }))].sort((a, b) => String(b.ts).localeCompare(String(a.ts)));
-    fill(body, zoneBtns,
-      h('div', { class: 'card floor-top' }, h('div', { class: 'floor-stats' }, stats)), scanBox,
+    fill(body, zoneBtns, scanBox,
+      h('div', { class: 'card floor-top' }, h('div', { class: 'floor-stats' }, stats)),
       nb.rows.length ? h('div', { class: 'floor-grid' }, nb.rows.map(r => h('div', { class: `floor-card ${r.late ? 'late' : ''}` },
         h('div', { class: 'floor-name' }, r.name), h('div', { class: 'small muted' }, `${r.code} · ${r.type} · ${dirty ? (stockOn() ? `${T('Faulty in Ādaži')}: ${r.faulty}` : T('stock control off')) : `${T('In work')}: ${nb.countries.reduce((a, c) => a + S.wip(r.code, c), 0)}`}${r.urgent ? T(' · URGENT') : ''}`),
         nb.countries.filter(c => r.c[c] && r.c[c].qty).map(c => { const x = r.c[c], wip = S.wip(r.code, c), av = dirty ? x.faulty : wip + x.faulty;
@@ -3759,14 +3978,15 @@ async function viewFloor(root) {
       h('div', { class: 'card' }, h('h2', {}, `Registered today (${todayAll.length})`), table([{ label: 'Time', render: r => String(r.ts).slice(11, 16) },
         { label: 'Event', render: r => (r.kind === 'take' ? h('span', { class: 'b b-info' }, 'Taken into service') : r.kind === 'scrap' ? h('span', { class: 'b b-bad' }, 'Written off') : h('span', { class: 'b b-ok' }, 'Finished')) },
         { label: 'Cooler model', render: r => mname(r.modelCode) }, { label: 'Country', render: r => cc(r.country) }, { label: 'Qty', key: 'qty', num: 1 },
-        { label: 'Line', render: r => (r.extra ? h('span', { class: 'b b-warn' }, 'Outside the list') : r.demandId || '') }, { label: 'Serial', render: r => r.serial || '' },
-        { label: 'Comment', render: r => r.reason || r.comment || (r.source === 'powerapps' ? 'Power Apps' : '') }, { label: 'User', key: 'user' }], todayAll, { empty: 'Nothing registered yet today.' })));
-    if (dirty) setTimeout(() => { const i = document.querySelector('.floor-scan input'); if (i && !dialogOpen() && document.activeElement === document.body) i.focus(); }, 30);
+        { label: 'Line', render: r => (r.extra ? h('span', { class: 'b b-warn' }, 'Outside the list') : r.demandId || ''), hide: 'sm' }, { label: 'Serial', render: r => r.serial || '' },
+        { label: 'Comment', render: r => r.reason || r.comment || (r.source === 'powerapps' ? 'Power Apps' : r.source === 'camera' ? T('camera') : ''), hide: 'sm' }, { label: 'User', key: 'user', hide: 'md' }], todayAll, { empty: 'Nothing registered yet today.' })));
+    setTimeout(focusScan, 30);
   }
   // refresh when a dialog closes (updates that arrived while it was open were skipped)
   const onClose = () => { if (APP.refresh === load) setTimeout(load, 60); else document.removeEventListener('close', onClose, true); };
   document.addEventListener('close', onClose, true);
-  fill(root, page('Service floor', 'Dirty zone: take the faulty coolers into service (scan or +1). Clean zone: coolers finished and handed to the warehouse (+1 or Power Apps scans). Both zones can write off.'), body);
+  root.classList.add('floor-root');
+  fill(root, page('Service floor', 'Dirty zone: take the faulty coolers into service. Clean zone: coolers finished and handed to the warehouse. Scan the serial number (handheld scanner or phone camera), or use +1. Both zones can write off.'), body);
   await sub(); APP.refresh = load; await load();
 }
 
