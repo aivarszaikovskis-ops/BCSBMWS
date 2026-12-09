@@ -843,6 +843,26 @@ const LV = {
   "— each row = 1 cooler —": "— katra rinda = 1 cooleris —",
   "The quantity column \"{}\" has no numbers – choose the quantity column, or \"each row = 1 cooler\".": "Daudzuma kolonnā \"{}\" nav skaitļu – izvēlieties daudzuma kolonnu vai \"katra rinda = 1 cooleris\".",
   "Stock uploaded: {} rows, {} coolers.": "Krājumi augšupielādēti: {} rindas, {} cooleri.",
+  "Serial number database": "Sērijas numuru datubāze",
+  "Upload the cooler export of each country (LV, LT, EE – you can choose several files at once). Only the serial number and the material code are kept, so that a scanned serial number shows which cooler it is. New serial numbers are added and changed ones updated; nothing is deleted. Stock quantities are not used.": "Augšupielādējiet katras valsts cooleru izgūšanas failu (LV, LT, EE – var izvēlēties vairākus failus uzreiz). Tiek saglabāts tikai sērijas numurs un materiāla kods, lai noskenēts sērijas numurs parādītu, kas tā ir par iekārtu. Jauni sērijas numuri tiek pievienoti, mainītie – atjaunoti, nekas netiek dzēsts. Atlikumu daudzumi netiek izmantoti.",
+  "Choose one or more files.": "Izvēlieties vienu vai vairākus failus.",
+  "{}: no rows found.": "{}: rindas nav atrastas.",
+  "Column": "Kolonna",
+  "Serial number column": "Sērijas numura kolonna",
+  "Choose the serial number and material code columns.": "Izvēlieties sērijas numura un materiāla koda kolonnas.",
+  "{} serial numbers · {} of them cooler models in BCMS · LV {} · LT {} · EE {}{}": "{} sērijas numuri · no tiem {} BCMS cooleru modeļi · LV {} · LT {} · EE {}{}",
+  " · without country {}": " · bez valsts {}",
+  "Save {} serial numbers": "Saglabāt {} sērijas numurus",
+  "Serial number database saved: {} from the files, {} new, {} in total.": "Sērijas numuru datubāze saglabāta: {} no failiem, {} jauni, kopā {}.",
+  "⬆ Upload the database (LV / LT / EE)": "⬆ Augšupielādēt datubāzi (LV / LT / EE)",
+  "Serial numbers": "Sērijas numuri",
+  "Cooler models in BCMS": "BCMS cooleru modeļi",
+  "Updated": "Atjaunots",
+  "When a serial number is scanned in the service floor, the cooler model is found here. Upload the exports again when new coolers arrive.": "Skenējot sērijas numuru servisa darba vietā, cooleru modelis tiek atrasts šeit. Kad pienāk jauni cooleri, augšupielādējiet failus vēlreiz.",
+  "Check a serial number:": "Pārbaudīt sērijas numuru:",
+  "material": "materiāls",
+  "not a cooler model in BCMS": "nav BCMS cooleru modelis",
+  "{} is not in the database.": "{} datubāzē nav.",
   "Imported: {} finished, {} written off.": "Importēts: {} gatavi, {} norakstīti.",
   "Upload the Power Apps Excel (or paste the table). Every \"Refurbished\" scan is a cooler finished and handed to the warehouse – it is counted against the most urgent request line of its model and country (or outside the list); \"To Scrap\" is written off. The model comes from the serial list, the country from the serial. Scans that were already imported are skipped, so the same file can be uploaded again.": "Augšupielādējiet Power Apps Excel (vai ielīmējiet tabulu). Katrs \"Refurbished\" skenējums ir gatavs un noliktavai nodots cooleris – tas tiek ieskaitīts steidzamākajā sava modeļa un valsts pieprasījuma rindā (vai ārpus saraksta); \"To Scrap\" tiek norakstīts. Modeli nosaka sērijas numuru saraksts, valsti – sērijas numurs. Jau importētie skenējumi tiek izlaisti, tāpēc to pašu failu var augšupielādēt atkārtoti.",
   "Power Apps scan": "Power Apps skenējums", "Power Apps: To Scrap": "Power Apps: To Scrap",
@@ -861,7 +881,7 @@ const LV = {
 // ------------------------------------------------------------------------------------------
 const FIREBASE_CONFIG = { apiKey: "AIzaSyAZvMdud9u3Z_KfjQy20JeXZhUYwKAzHQQ", authDomain: "bcs-adazi.firebaseapp.com", projectId: "bcs-adazi", storageBucket: "bcs-adazi.firebasestorage.app", messagingSenderId: "439801242168", appId: "1:439801242168:web:9ae4bebd9ae106fb263ccd" };
 const FIREBASE_SDK = '10.12.2';
-const APP_VERSION = '3.0.1';
+const APP_VERSION = '3.1.0';
 const USER_DOMAIN = 'bcs.local'; // usernames without "@" become username@bcs.local in Firebase Auth
 
 // ------------------------------------------------------------------------------------------ constants
@@ -3117,6 +3137,66 @@ function guessDepot(loc, country) {
     || ds.find(x => tokens(x.name).some(t => lt.includes(t))) || ds.find(x => tokens(x.name).some(t => lt.some(u => u.slice(0, 4) === t.slice(0, 4))));
   return d ? d.name : '';
 }
+// ================================================================ SERIAL NUMBER DATABASE (serial -> material code), from the country exports
+async function serialDbDlg(onDone) {
+  const err = errBox(), area = h('div');
+  const file = h('input', { type: 'file', accept: '.xlsx,.csv,.txt', multiple: '' });
+  const codes = new Set(C.models.map(m => String(m.base || m.code)));
+  let files = [];
+  function analyse(name, rows) {
+    let hr = rows.findIndex((r, i) => i < 20 && r.some(x => /serial|s\/n|sērij|serij/i.test(String(x == null ? '' : x))));
+    if (hr < 0) hr = 0;
+    const head = rows[hr].map((x, i) => String(x == null ? '' : x).trim() || `${T('Column')} ${i + 1}`);
+    const find = (ok, no) => head.findIndex(x => ok.test(x) && !(no && no.test(x)));
+    let si = find(/^(serial number|serial|serial no\.?|s\/n|sērijas numurs|sērijas nr\.?)$/i); if (si < 0) si = find(/serial|s\/n|sērij|serij/i, /supplier|piegād|vendor/i);
+    let mi = find(/^(item reference|material|material code|materiāls|materiāla kods|code|kods|item code)$/i); if (mi < 0) mi = find(/item ref|materi|code|kods|artik/i, /descr|aprakst|nosauk|name/i);
+    return { name, rows, hr, head, si, mi };
+  }
+  function collect(f) {
+    const map = {}, st = { n: 0, known: 0, LV: 0, LT: 0, EE: 0, other: 0, dup: 0 };
+    if (f.si < 0 || f.mi < 0) return { map, st };
+    for (const r of f.rows.slice(f.hr + 1)) {
+      const sn = snNorm(r[f.si]), m = String(r[f.mi] == null ? '' : r[f.mi]).trim();
+      if (!sn || sn.length < 5 || !m) continue;
+      if (map[sn]) st.dup++; else st.n++;
+      map[sn] = m; if (codes.has(m)) st.known++;
+      const c = serialCountry(sn); st[c ? cc(c) : 'other'] = (st[c ? cc(c) : 'other'] || 0) + 1;
+    }
+    return { map, st };
+  }
+  async function read() {
+    try {
+      if (!file.files.length) throw bad('Choose one or more files.');
+      files = [];
+      for (const f of file.files) { const rows = await readTableFile(f); if (rows.length < 2) throw bad(T(`${f.name}: no rows found.`)); files.push(analyse(f.name, rows)); }
+      err.classList.add('hidden'); draw();
+    } catch (e) { showErr(err, e); }
+  }
+  function draw() {
+    const all = {}; let total = 0;
+    const cards = files.map(f => {
+      const { map, st } = collect(f); Object.assign(all, map);
+      const opts = [['-1', '—'], ...f.head.map((x, i) => [String(i), x])];
+      return h('div', { class: 'card', style: 'margin-top:10px;padding:12px' }, h('b', {}, f.name),
+        h('div', { class: 'form', style: 'margin-top:8px' },
+          field('Serial number column', sel('s', opts, String(f.si), { onchange: e => { f.si = Number(e.target.value); draw(); } })),
+          field('Material code column', sel('m', opts, String(f.mi), { onchange: e => { f.mi = Number(e.target.value); draw(); } }))),
+        f.si < 0 || f.mi < 0 ? h('div', { class: 'msg warn' }, 'Choose the serial number and material code columns.')
+          : h('div', { class: 'small', style: 'margin-top:6px' }, T(`${st.n} serial numbers · ${st.known} of them cooler models in BCMS · LV ${st.LV || 0} · LT ${st.LT || 0} · EE ${st.EE || 0}${st.other ? T(` · without country ${st.other}`) : ''}`)));
+    });
+    total = Object.keys(all).length;
+    fill(area, ...cards, files.length ? h('div', { class: 'rowflex', style: 'margin-top:12px' }, h('button', { disabled: total ? null : 'disabled', onclick: async (e) => {
+      try {
+        const r = await run(e.currentTarget, () => APP.svc.saveSerials(all, { source: files.map(f => f.name).join(', ') }));
+        toast(T(`Serial number database saved: ${r.file} from the files, ${r.added} new, ${r.total} in total.`)); e.target.closest('dialog').close(); if (onDone) onDone();
+      } catch (x) { showErr(err, x); }
+    } }, T(`Save ${total} serial numbers`))) : null);
+  }
+  dialog('Serial number database', h('div', {},
+    h('div', { class: 'small muted', style: 'margin-bottom:8px' }, 'Upload the cooler export of each country (LV, LT, EE – you can choose several files at once). Only the serial number and the material code are kept, so that a scanned serial number shows which cooler it is. New serial numbers are added and changed ones updated; nothing is deleted. Stock quantities are not used.'),
+    h('div', { class: 'rowflex' }, file, h('button', { class: 'ghost', onclick: read }, 'Read')), err, area), (close) => [h('button', { class: 'ghost', onclick: close }, 'Close')]);
+}
+
 async function stockUploadDlg(presetCountry) {
   const prevSnaps = await APP.store.query('stocksnaps', { orderBy: ['uploadedAt', 'desc'], limit: 12 }).catch(() => []);
   const prevMap = {}; for (const sn of [...prevSnaps].reverse()) Object.assign(prevMap, sn.map || {}); // location -> { c, d } remembered from earlier uploads
@@ -3278,7 +3358,6 @@ async function viewPlanning(root) {
     field('Show', sel('s', [['all', 'All lines'], ['open', 'Only not approved']], st.show, { onchange: e => { st.show = e.target.value; load(); } })),
     field('Rows under each model', sel('g', [['depot', 'Depots'], ['country', 'Countries (LV / LT / EE)']], st.group, { onchange: e => { st.group = e.target.value; try { LS.set('bcs_meet_group', st.group); } catch { /* ignore */ } load(); } })),
     h('span', { class: 'spacer' }), can('planning') ? h('button', { class: 'ghost', onclick: () => importRequestsDlg(st.ws) }, '⬆ Import requests') : null,
-    can('planning') ? h('button', { class: 'ghost', onclick: () => stockUploadDlg() }, '⬆ Upload stock') : null,
     can('planning') ? h('button', { class: 'ghost', onclick: () => addLine() }, '+ Line') : null, exportBtn(() => REPORTS.demand(lines)));
   async function sub() {
     const key = isoLabel(st.ws); if (key === st.key) return; st.key = key; stopView();
@@ -4524,27 +4603,26 @@ async function viewInventory(root) {
   const st = { model: 'All', alloc: 'All', from: addDays(today(), -30), to: today(), dc: S.countries()[0] };
   let mov = [], snaps = [];
   const canUpload = can('planning') || can('inventory');
-  function drawDepots() {
-    const SI = snapIndex(snaps), ctry = st.dc, sn = SI.per.get(ctry);
-    const status = S.countries().map(c => { const x = SI.meta.find(m => m.country === c);
-      return h('div', { class: 'rowflex nowrap', style: 'gap:6px' }, h('b', {}, cc(c)), x ? h('span', { class: `b ${isStale(x.at) ? 'b-warn' : 'b-ok'}` }, `${dmyt(x.at)} · ${x.by || ''}`) : h('span', { class: 'b b-mute' }, 'not uploaded'),
-        canUpload ? h('button', { class: 'sm ghost', onclick: () => stockUploadDlg(c) }, `⬆ ${cc(c)}`) : null); });
-    const deps = S.depots().filter(d => d.country === ctry).map(d => d.name);
-    const rows = sn ? S.models().filter(m => !m.base).map(m => {
-      const o = { name: m.name, code: m.code, total: SI.country(m.code, ctry) || 0 };
-      let inDep = 0; for (const d of deps) { o[d] = SI.depot(m.code, d) || 0; inDep += o[d]; }
-      o.other = o.total - inDep; return o;
-    }).filter(o => o.total) : [];
-    fill(depBox, h('div', { class: 'card' }, h('div', { class: 'rowflex', style: 'margin-bottom:10px' }, h('h2', { style: 'margin:0' }, 'Stock in the countries and depots (ERP)'), h('span', { class: 'spacer' }),
-      field('Country', sel('dc', S.countries(), ctry, { onchange: e => { st.dc = e.target.value; drawDepots(); } }))),
-    h('div', { class: 'rowflex', style: 'gap:18px;margin-bottom:10px;flex-wrap:wrap' }, status),
-    h('div', { class: 'small muted', style: 'margin-bottom:8px' }, 'Upload one stock file per country once a week before the weekly meeting. The depot stock is shown to the depots when they request coolers and in the weekly meeting next to every request.'),
-    sn ? table([{ label: 'Cooler model', render: r => h('div', {}, r.name, h('div', { class: 'small muted' }, r.code)) }, ...deps.map(d => ({ label: d, key: d, num: 1 })),
-      { label: 'Other locations', key: 'other', num: 1 }, { label: 'Total', render: r => h('b', {}, r.total), num: 1 }], rows, { empty: 'No cooler stock in this upload.' })
-      : h('div', { class: 'empty' }, 'No stock uploaded for this country yet.')));
+  async function drawDepots() {
+    const canSn = APP.me.role === 'admin' || can('inventory');
+    const m = await APP.svc.loadSerials().catch(() => new Map());
+    const per = { LV: 0, LT: 0, EE: 0 }, known = { n: 0 }, codes = new Set(C.models.map(x => String(x.base || x.code)));
+    for (const [k, v] of m) { const c = serialCountry(k); if (c) per[cc(c)] = (per[cc(c)] || 0) + 1; if (codes.has(v)) known.n++; }
+    const look = h('input', { type: 'search', placeholder: 'Serial number…', style: 'min-width:220px', autocomplete: 'off' }), res = h('div', { class: 'small', style: 'margin-top:6px;min-height:20px' });
+    const find = () => { const sn = serialFromCode(look.value); if (!sn) return fill(res);
+      const mat = m.get(sn), md = mat ? modelOfSerial(sn) : '', c = serialCountry(sn);
+      fill(res, mat ? h('span', {}, h('b', {}, sn), ` → ${md ? `${S.model(md).name} (${md})` : `${T('material')} ${mat} – ${T('not a cooler model in BCMS')}`}${c ? ` · ${cc(c)}` : ''}`) : h('span', { class: 'muted' }, T(`${sn} is not in the database.`))); };
+    look.addEventListener('input', find);
+    fill(depBox, h('div', { class: 'card' }, h('div', { class: 'rowflex', style: 'margin-bottom:10px;flex-wrap:wrap;gap:10px' }, h('h2', { style: 'margin:0' }, 'Serial number database'), h('span', { class: 'spacer' }),
+      canSn ? h('button', { onclick: () => serialDbDlg(() => { C.serials = null; drawDepots(); }) }, '⬆ Upload the database (LV / LT / EE)') : null),
+    h('div', { class: 'floor-stats', style: 'margin-bottom:10px' }, h('div', {}, h('span', {}, 'Serial numbers'), h('b', {}, n0(m.size))), h('div', {}, h('span', {}, 'Cooler models in BCMS'), h('b', {}, n0(known.n))),
+      ...['LV', 'LT', 'EE'].map(c => h('div', {}, h('span', {}, c), h('b', {}, n0(per[c] || 0)))),
+      h('div', {}, h('span', {}, 'Updated'), h('b', { style: 'font-size:16px' }, C.serialsAt ? dmyt(C.serialsAt) : '—'))),
+    h('div', { class: 'small muted', style: 'margin-bottom:8px' }, 'When a serial number is scanned in the service floor, the cooler model is found here. Upload the exports again when new coolers arrive.'),
+    h('div', { class: 'rowflex' }, h('b', {}, 'Check a serial number:'), look), res));
   }
   async function load() {
-    drawDepots();
+    if (!depBox.firstChild) drawDepots();
     const m = inventoryMatrix(), cats = CATEGORIES, allocs = S.stockAllocations();
     const sum = (rows, c) => rows.reduce((a, r) => a + r[c], 0);
     const byAlloc = allocs.map(a => { const rr = m.filter(r => r.alloc === a); const o = { alloc: a }; [...cats, 'Total'].forEach(c => { o[c] = sum(rr, c); }); return o; });
@@ -4588,9 +4666,8 @@ async function viewInventory(root) {
       field('Document / reference', h('input', { name: 'docRef' })), field('Comment', h('input', { name: 'comment' })), h('div', { class: 'wide' }, err), h('div', {}, h('button', {}, 'Book movement')));
     return h('div', { class: 'card' }, h('h2', {}, 'Book a stock movement'), h('div', { class: 'small muted', style: 'margin:-6px 0 12px' }, 'Receipts, dispatches, reservations (Available → Reserved) and adjustments. The database transaction blocks any movement that would make stock negative.'), f);
   }
-  fill(root, page('Inventory', 'All physical stock is in Ādaži – country = ownership / allocation. Faulty units are consumed from the country allocation first, then from Unallocated.'), body, depBox, can('inventory') ? movementForm() : null, movBox);
+  fill(root, page('Inventory', 'All physical stock is in Ādaži – country = ownership / allocation. Faulty units are consumed from the country allocation first, then from Unallocated.'), depBox, body, can('inventory') ? movementForm() : null, movBox);
   await viewListen({ coll: 'movements', q: { orderBy: ['createdAt', 'desc'], limit: 150 } }, v => { mov = v; });
-  await viewListen({ coll: 'stocksnaps', q: { orderBy: ['uploadedAt', 'desc'], limit: 12 } }, v => { snaps = v; });
   APP.refresh = load; await load();
 }
 

@@ -406,3 +406,13 @@ Sistēma pati atrod modeli (sērijas numuru saraksts vai iepriekšējie skenēju
 
 Power Apps imports izlaiž cooleri, kas tajā pašā dienā jau noskenēts tīrajā zonā BCMS – dubultā netiek skaitīts.
 
+## 19. Sērijas numuru datubāze (v3.1)
+
+Krājumi › **Sērijas numuru datubāze** › "⬆ Augšupielādēt datubāzi (LV / LT / EE)". Var izvēlēties vairākus failus uzreiz (katras valsts izgūšanu). Sistēma pati atrod sērijas numura un materiāla koda kolonnu (var mainīt), parāda, cik sērijas numuru ir katrā failā un cik no tiem ir BCMS cooleru modeļi. Tiek saglabāts tikai sērijas numurs → materiāla kods; atlikumu daudzumi netiek izmantoti. Jauni numuri tiek pievienoti, nekas netiek dzēsts – failus var augšupielādēt atkārtoti, kad pienāk jauni cooleri.
+
+Turpat var pārbaudīt jebkuru sērijas numuru ("Pārbaudīt sērijas numuru"). Servisa darba vietā skenējot sistēma modeli atrod šajā datubāzē.
+
+Noliktavu atlikumu (ERP) augšupielāde un tabula ir noņemta.
+
+Bezmaksas limits: datubāze glabājas gabalos pa 7 000 numuriem – 35 000 numuru = 5 dokumenti; augšupielāde ~6 ieraksti, ielāde ierīcē ~6 lasījumi.
+
