@@ -99,7 +99,9 @@ service cloud.firestore {
       // planners decide quantities (never below what is already refurbished);
       // production users may only increase "completed", up to the approved refurbished quantity;
       // depots may only change their own lines while they are not yet approved.
-      allow update: if (canAny(['demand_edit', 'planning', 'trucks', 'dispatch'])
+      // the administrator may also correct "completed" (undoing a wrong Power Apps import)
+      allow update: if isAdmin()
+        || (canAny(['demand_edit', 'planning', 'trucks', 'dispatch'])
             && request.resource.data.completed == resource.data.completed
             && request.resource.data.required is int
             && request.resource.data.required >= resource.data.completed)
@@ -145,7 +147,8 @@ service cloud.firestore {
         || (can('production') && request.resource.data.extra == true && request.resource.data.demandId == ''
             && request.resource.data.qty is int && request.resource.data.qty >= 1 && request.resource.data.qty <= 50
             && request.resource.data.uid == request.auth.uid);
-      allow update, delete: if false;
+      allow update: if false;
+      allow delete: if isAdmin();   // undo a wrong Power Apps import
     }
 
     // ---------------------------------------------------------------- work hours: 0–16 h, comment required when not the standard day
@@ -174,7 +177,8 @@ service cloud.firestore {
       allow read: if canAny(['production', 'inventory', 'history', 'management']);
       allow create: if isAdmin() || (canAny(['production', 'inventory']) && request.resource.data.uid == request.auth.uid
         && request.resource.data.qty is int && request.resource.data.qty >= 1 && request.resource.data.qty <= 50);
-      allow update, delete: if false;
+      allow update: if false;
+      allow delete: if isAdmin();   // undo a wrong Power Apps import
     }
 
     // ---------------------------------------------------------------- dirty zone: coolers taken into service (append-only)

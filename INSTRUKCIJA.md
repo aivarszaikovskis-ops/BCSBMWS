@@ -416,3 +416,13 @@ Noliktavu atlikumu (ERP) augšupielāde un tabula ir noņemta.
 
 Bezmaksas limits: datubāze glabājas gabalos pa 7 000 numuriem – 35 000 numuru = 5 dokumenti; augšupielāde ~6 ieraksti, ielāde ierīcē ~6 lasījumi.
 
+## 20. Power Apps importa atcelšana (v3.2)
+
+Servisa darba vieta › Tīrā zona › **"↶ Atcelt importu"** (tikai administratoram). Sarakstā ir katrs Power Apps imports: kad un kas importēja, cik gatavu ieskaitīts rindās, cik ārpus saraksta, cik norakstīts un no kurām dienām bija skenējumi. "Atcelt" izdzēš šī importa ierakstus un atņem tos no pieprasījuma rindām un KPI – kā bija pirms augšupielādes. Citādi reģistrētie cooleri (skenēšana, +1) netiek aiztikti.
+
+Aizsardzība importā:
+- Skenējumi, kas vecāki par 14 dienām, pēc noklusējuma netiek importēti (tos var atzīmēt).
+- Gatavs cooleris tiek ieskaitīts tikai tādā pieprasījuma rindā, kuras darba laiks atbilst skenēšanas dienai (no nedēļas pirms paņemšanas dienas līdz kraušanas dienai); citādi – ārpus saraksta.
+
+Firestore noteikumi: tikai administrators var dzēst gatavo / norakstīto ierakstus un labot pabeigto skaitu rindās.
+

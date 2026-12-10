@@ -863,6 +863,19 @@ const LV = {
   "material": "materiāls",
   "not a cooler model in BCMS": "nav BCMS cooleru modelis",
   "{} is not in the database.": "{} datubāzē nav.",
+  "Undo a Power Apps import": "Atcelt Power Apps importu",
+  "↶ Undo an import": "↶ Atcelt importu",
+  "Every import is listed with what it registered. Undo removes its finished and written-off coolers and takes them back from the request lines and the KPI, as before the upload. Coolers registered in other ways are not touched.": "Katrs imports ir parādīts ar to, ko tas reģistrēja. Atcelšana izdzēš tā gatavos un norakstītos coolerus un atņem tos no pieprasījuma rindām un KPI – kā bija pirms augšupielādes. Citādi reģistrētie cooleri netiek aiztikti.",
+  "Imported": "Importēts",
+  "Finished on lines": "Gatavi rindās",
+  "Scan days": "Skenēšanas dienas",
+  "Undo": "Atcelt",
+  "Undo the import": "Atcelt importu",
+  "Undo the import of {}? {} records are deleted permanently and taken back from the request lines and the KPI. This cannot be undone.": "Atcelt {} importu? {} ieraksti tiks neatgriezeniski izdzēsti un atņemti no pieprasījuma rindām un KPI. To nevar atsaukt.",
+  "Import undone: {} records removed.": "Imports atcelts: izdzēsti {} ieraksti.",
+  "No Power Apps imports.": "Power Apps importu nav.",
+  "Only an administrator can undo an import.": "Importu var atcelt tikai administrators.",
+  "{} scans are older than 14 days (from {}). They are left out – tick to import them too (they count in the KPI of their own days and only against request lines of that time).": "{} skenējumi ir vecāki par 14 dienām (no {}). Tie netiek importēti – atzīmējiet, lai importētu arī tos (tie tiek ieskaitīti savu dienu KPI un tikai tā laika pieprasījuma rindās).",
   "Imported: {} finished, {} written off.": "Importēts: {} gatavi, {} norakstīti.",
   "Upload the Power Apps Excel (or paste the table). Every \"Refurbished\" scan is a cooler finished and handed to the warehouse – it is counted against the most urgent request line of its model and country (or outside the list); \"To Scrap\" is written off. The model comes from the serial list, the country from the serial. Scans that were already imported are skipped, so the same file can be uploaded again.": "Augšupielādējiet Power Apps Excel (vai ielīmējiet tabulu). Katrs \"Refurbished\" skenējums ir gatavs un noliktavai nodots cooleris – tas tiek ieskaitīts steidzamākajā sava modeļa un valsts pieprasījuma rindā (vai ārpus saraksta); \"To Scrap\" tiek norakstīts. Modeli nosaka sērijas numuru saraksts, valsti – sērijas numurs. Jau importētie skenējumi tiek izlaisti, tāpēc to pašu failu var augšupielādēt atkārtoti.",
   "Power Apps scan": "Power Apps skenējums", "Power Apps: To Scrap": "Power Apps: To Scrap",
@@ -881,7 +894,7 @@ const LV = {
 // ------------------------------------------------------------------------------------------
 const FIREBASE_CONFIG = { apiKey: "AIzaSyAZvMdud9u3Z_KfjQy20JeXZhUYwKAzHQQ", authDomain: "bcs-adazi.firebaseapp.com", projectId: "bcs-adazi", storageBucket: "bcs-adazi.firebasestorage.app", messagingSenderId: "439801242168", appId: "1:439801242168:web:9ae4bebd9ae106fb263ccd" };
 const FIREBASE_SDK = '10.12.2';
-const APP_VERSION = '3.1.0';
+const APP_VERSION = '3.2.0';
 const USER_DOMAIN = 'bcs.local'; // usernames without "@" become username@bcs.local in Firebase Auth
 
 // ------------------------------------------------------------------------------------------ constants
@@ -1945,7 +1958,7 @@ function createServices(store, session) {
       putDemand(t, d);
       const day = dayOf(w, date), k = `${d.country}|${d.modelCode}`; day.u[k] = (day.u[k] || 0) + qty; w.prod += qty; t.set(wp, w);
       const rec = { no, ts, date, week: isoLabel(date), demandId: d.no, modelCode: d.modelCode, type: m.type, country: d.country, qty, faultyFrom,
-        technician: b.technician || ctx.user, uid: ctx.uid, user: ctx.user, createdAt: nowTs(), serial: b.serial || '', source: b.source || '' };
+        technician: b.technician || ctx.user, uid: ctx.uid, user: ctx.user, createdAt: nowTs(), serial: b.serial || '', source: b.source || '', batch: b.batch || '' };
       t.set(`production/${requestId}`, rec);
       audit(t, ctx, 'Service Center', 'production', no, { demand: d.no, model: d.modelCode, country: d.country, qty, faulty_from: faultyFrom });
       return { no, remaining: d.required - d.completed };
@@ -2005,6 +2018,40 @@ function createServices(store, session) {
     C.serials = null;
     return { total: entries.length, added: entries.length - before, file: Object.keys(map).length };
   }
+  // Undo a Power Apps import (admin): removes its finished / written-off records and takes them back from the request lines and the KPI.
+  async function undoImport(recs, o) {
+    const ctx = ctxOf(o);
+    if (APP.me.role !== 'admin') throw bad('Only an administrator can undo an import.', 'FORBIDDEN');
+    // coolers taken in through the dirty zone per line, so "in work" goes back to what was really taken in
+    const lineIds = [...new Set(recs.filter(r => r.coll === 'production' && r.demandId).map(r => r.demandId))], tiByLine = new Map();
+    for (let i = 0; i < lineIds.length; i += 30) for (const x of await store.query('takein', { where: [['demandId', 'in', lineIds.slice(i, i + 30)]] })) tiByLine.set(x.demandId, (tiByLine.get(x.demandId) || 0) + (x.qty || 0));
+    let n = 0;
+    for (let i = 0; i < recs.length; i += 60) {
+      const part = recs.slice(i, i + 60);
+      await tx(async t => {
+        const dem = new Map(), wk = new Map();
+        for (const r of part) {
+          if (r.coll === 'production') {
+            if (r.demandId) { if (!dem.has(r.demandId)) dem.set(r.demandId, await t.get(`demand/${r.demandId}`)); }
+            if (!wk.has(r.week)) wk.set(r.week, await t.get(`weekly/${r.week}`));
+          }
+        }
+        for (const r of part) {
+          if (r.coll === 'production') {
+            const d = r.demandId && dem.get(r.demandId);
+            if (d) { d.completed = Math.max(0, (d.completed || 0) - r.qty); d.takenIn = Math.max(d.completed, Math.min(d.takenIn || 0, tiByLine.get(d.no) || 0)); d.open = d.status === 'Approved' && d.completed < d.required; d.updatedAt = nowTs(); }
+            const w = wk.get(r.week);
+            if (w) { const day = w.days && w.days[r.date], k = `${r.country}|${r.modelCode}`; if (day && day.u && day.u[k]) { day.u[k] = Math.max(0, day.u[k] - r.qty); if (!day.u[k]) delete day.u[k]; } w.prod = Math.max(0, (w.prod || 0) - r.qty); }
+          }
+          t.delete(`${r.coll}/${r._id}`); n++;
+        }
+        for (const d of dem.values()) if (d) putDemand(t, d);
+        for (const [k, w] of wk) if (w) t.set(`weekly/${k}`, w);
+        audit(t, ctx, 'Service Center', 'undo Power Apps import', `${part.length} records`, { ids: part.map(r => r._id).slice(0, 60) });
+      });
+    }
+    return n;
+  }
   async function loadSerials(force) {
     if (C.serials && !force) return C.serials;
     const meta = await APP.store.get('serials/meta').catch(() => null);
@@ -2042,7 +2089,7 @@ function createServices(store, session) {
       await mv({ ...base, alloc: b.country, cat: 'Refurbished', qty });
       const day = dayOf(w, date), k = `${b.country}|${md.code}`; day.u[k] = (day.u[k] || 0) + qty; w.prod += qty; t.set(wp, w);
       t.set(`production/${requestId}`, { no, ts, date, week: isoLabel(date), demandId: '', extra: true, modelCode: md.code, type: md.type, country: b.country, qty, faultyFrom,
-        technician: b.technician || ctx.user, uid: ctx.uid, user: ctx.user, comment: b.comment || '', createdAt: nowTs(), serial: b.serial || '', source: b.source || '' });
+        technician: b.technician || ctx.user, uid: ctx.uid, user: ctx.user, comment: b.comment || '', createdAt: nowTs(), serial: b.serial || '', source: b.source || '', batch: b.batch || '' });
       audit(t, ctx, 'Service Center', 'production outside the list', no, { model: md.code, country: b.country, qty, faulty_from: faultyFrom });
       return { no };
     });
@@ -2076,7 +2123,7 @@ function createServices(store, session) {
           d.takenIn = ti - back; d.updatedAt = ts; putDemand(t, d); left -= back;
         }
         t.set(`scrap/${requestId}`, { no, ts, date, week: isoLabel(date), stage, modelCode: md.code, type: md.type, country: b.country, qty, faultyFrom: 'In work', reason: b.comment || '',
-          uid: ctx.uid, user: ctx.user, createdAt: nowTs(), serial: b.serial || '', source: b.source || '' });
+          uid: ctx.uid, user: ctx.user, createdAt: nowTs(), serial: b.serial || '', source: b.source || '', batch: b.batch || '' });
         audit(t, ctx, 'Service Center', 'scrap', no, { model: md.code, country: b.country, qty, stage });
         return { no };
       }
@@ -2089,7 +2136,7 @@ function createServices(store, session) {
       if (fromPool) await mv({ ...base, alloc: UNALLOC, qty: -fromPool });
       t.set(`scrap/${requestId}`, { no, ts, date, week: isoLabel(date), modelCode: md.code, type: md.type, country: b.country, qty,
         faultyFrom: fromPool === 0 ? b.country : (fromOwn === 0 ? UNALLOC : `${b.country} ${fromOwn} + ${UNALLOC} ${fromPool}`), reason: b.comment || '', uid: ctx.uid, user: ctx.user, createdAt: nowTs(),
-        stage, serial: b.serial || '', source: b.source || '' });
+        stage, serial: b.serial || '', source: b.source || '', batch: b.batch || '' });
       audit(t, ctx, 'Service Center', 'scrap', no, { model: md.code, country: b.country, qty });
       return { no };
     });
@@ -2445,7 +2492,7 @@ function createServices(store, session) {
     });
   }
 
-  return { registerTakeIn, saveSerials, loadSerials, registerScrap, registerExtra, deleteUser, stockCount, setWeekClosed, decideMany, saveStockSnapshot, importModels, saveRequests, decideLine, saveTruck, cancelTruck, assignLines, loadLines, saveDayFte, createDemand, changeDemandQty, updateDemand, registerProduction, createHours, updateHours, createMovement, createTransfer, setTransferStatus,
+  return { registerTakeIn, saveSerials, loadSerials, undoImport, registerScrap, registerExtra, deleteUser, stockCount, setWeekClosed, decideMany, saveStockSnapshot, importModels, saveRequests, decideLine, saveTruck, cancelTruck, assignLines, loadLines, saveDayFte, createDemand, changeDemandQty, updateDemand, registerProduction, createHours, updateHours, createMovement, createTransfer, setTransferStatus,
     savePlan, saveEmployee, saveModel, saveSettings, saveUser, setOwnFlags, setLevelRate, addLevel, setEmployeeLevel, setBonusApproval, bootstrapDatabase };
 }
 
@@ -3690,10 +3737,13 @@ async function paImportDlg() {
     const unknownTypes = [...new Set(scans.filter(s => !s.dup && s.kind && !s.model).map(s => s.type || '?'))];
     const typeModel = new Map(), snModel = new Map(); // fallback model for unknown serials: per serial, else per type
     const box = h('div');
+    // scans older than 14 days are left out unless chosen (an old export would otherwise fill the current plan)
+    const oldDay = addDays(today(), -14); let takeOld = false;
     function draw() {
       for (const s of scans) if (!s.model) s.useModel = snModel.get(s.sn) || typeModel.get(s.type || '?') || '';
-      const unkAll = scans.filter(s => !s.dup && s.kind && !s.model);
-      const todo = scans.filter(s => !s.dup && s.kind && (s.model || s.useModel) && s.country);
+      const old = scans.filter(s => !s.dup && s.kind && s.ts.slice(0, 10) < oldDay);
+      const unkAll = scans.filter(s => !s.dup && s.kind && !s.model && (takeOld || s.ts.slice(0, 10) >= oldDay));
+      const todo = scans.filter(s => !s.dup && s.kind && (s.model || s.useModel) && s.country && (takeOld || s.ts.slice(0, 10) >= oldDay));
       const done = todo.filter(s => s.kind === 'done'), scr = todo.filter(s => s.kind === 'scrap');
       const unk = scans.filter(s => !s.dup && s.kind && !(s.model || s.useModel)), noC = scans.filter(s => !s.dup && s.kind && !s.country);
       const byDay = [...new Set(todo.map(s => s.ts.slice(0, 10)))].map(dd => `${dmy(dd)}: ${todo.filter(s => s.ts.startsWith(dd) && s.kind === 'done').length} / ${todo.filter(s => s.ts.startsWith(dd) && s.kind === 'scrap').length}`);
@@ -3701,6 +3751,8 @@ async function paImportDlg() {
         h('div', { class: 'floor-stats', style: 'margin:10px 0' },
           h('div', {}, h('span', {}, 'Finished (Refurbished)'), h('b', {}, done.length)), h('div', {}, h('span', {}, 'Written off (To Scrap)'), h('b', {}, scr.length)),
           h('div', {}, h('span', {}, 'Already imported'), h('b', {}, scans.filter(s => s.dup).length)), h('div', {}, h('span', {}, 'Serial not recognised'), h('b', { style: unk.length ? 'color:var(--red)' : '' }, unk.length))),
+        old.length ? h('div', { class: 'msg warn', style: 'margin:6px 0' }, h('label', { style: 'display:flex;gap:8px;align-items:center' }, h('input', { type: 'checkbox', checked: takeOld, style: 'min-height:auto', onchange: (e) => { takeOld = e.target.checked; draw(); } }),
+          T(`${old.length} scans are older than 14 days (from ${dmy(old[0].ts.slice(0, 10))}). They are left out – tick to import them too (they count in the KPI of their own days and only against request lines of that time).`))) : null,
         byDay.length ? h('div', { class: 'small muted' }, `${T('By day (finished / written off)')}: ${byDay.join(' · ')}`) : null,
         noC.length ? h('div', { class: 'msg warn', style: 'margin-top:6px' }, `${T('No country in the serial (skipped)')}: ${noC.map(s => s.sn).join(', ')}`) : null,
         unknownTypes.length ? h('div', { class: 'msg warn', style: 'margin-top:8px' },
@@ -3716,19 +3768,22 @@ async function paImportDlg() {
     }
     async function go(todo) {
       const lines = serviceQueue().lines.map(r => ({ ...r })), wip = new Map(), res = { done: 0, extra: 0, scrap: 0, dup: 0, fail: [] };
+      const batch = `pa${nowTs().replace(/\D/g, '').slice(0, 14)}`;
       const wipOf = (m, c) => { const k = `${m}|${c}`; if (!wip.has(k)) wip.set(k, S.wip(m, c)); return wip.get(k); };
       for (const s of todo) {
         const model = s.model || s.useModel, o = { at: s.ts };
         try {
           if (s.kind === 'done') {
-            const cand = lines.filter(r => r.modelCode === model && r.country === s.country && r.remaining > 0).sort((a, b) => (b.inWork > 0) - (a.inWork > 0) || a.deadline.localeCompare(b.deadline));
-            if (cand[0]) { await APP.svc.registerProduction({ demandId: cand[0]._id, qty: 1, requestId: s.id, serial: s.sn, source: 'powerapps' }, o); cand[0].remaining--; if (cand[0].inWork > 0) cand[0].inWork--; res.done++; }
-            else { await APP.svc.registerExtra({ modelCode: model, country: s.country, qty: 1, requestId: s.id, serial: s.sn, source: 'powerapps', comment: 'Power Apps scan' }, o); res.extra++; }
+            // only a line whose work window fits the scan day (from a week before its take-in day until its loading day)
+            const sd = s.ts.slice(0, 10);
+            const cand = lines.filter(r => r.modelCode === model && r.country === s.country && r.remaining > 0 && sd <= r.date && sd >= addDays(r.takeInBy || r.deadline, -7)).sort((a, b) => (b.inWork > 0) - (a.inWork > 0) || a.deadline.localeCompare(b.deadline));
+            if (cand[0]) { await APP.svc.registerProduction({ demandId: cand[0]._id, qty: 1, requestId: s.id, serial: s.sn, source: 'powerapps', batch }, o); cand[0].remaining--; if (cand[0].inWork > 0) cand[0].inWork--; res.done++; }
+            else { await APP.svc.registerExtra({ modelCode: model, country: s.country, qty: 1, requestId: s.id, serial: s.sn, source: 'powerapps', comment: 'Power Apps scan', batch }, o); res.extra++; }
             const k = `${model}|${s.country}`; if (wipOf(model, s.country) > 0) wip.set(k, wip.get(k) - 1);
           } else {
             const fromWork = wipOf(model, s.country) > 0;
             const lineIds = lines.filter(r => r.modelCode === model && r.country === s.country && r.inWork > 0).sort((a, b) => a.deadline.localeCompare(b.deadline)).map(r => r._id);
-            await APP.svc.registerScrap({ modelCode: model, country: s.country, qty: 1, stage: fromWork ? 'work' : 'faulty', lineIds, requestId: s.id, serial: s.sn, source: 'powerapps', comment: 'Power Apps: To Scrap' }, o);
+            await APP.svc.registerScrap({ modelCode: model, country: s.country, qty: 1, stage: fromWork ? 'work' : 'faulty', lineIds, requestId: s.id, serial: s.sn, source: 'powerapps', comment: 'Power Apps: To Scrap', batch }, o);
             if (fromWork) { wip.set(`${model}|${s.country}`, wip.get(`${model}|${s.country}`) - 1); const l = lines.find(r => r._id === lineIds[0]); if (l) l.inWork--; }
             res.scrap++;
           }
@@ -3744,6 +3799,36 @@ async function paImportDlg() {
   dialog('Import Power Apps scans (clean zone)', h('div', {}, h('div', { class: 'small muted', style: 'margin-bottom:8px' },
     'Upload the Power Apps Excel (or paste the table). Every "Refurbished" scan is a cooler finished and handed to the warehouse – it is counted against the most urgent request line of its model and country (or outside the list); "To Scrap" is written off. The model comes from the serial list, the country from the serial. Scans that were already imported are skipped, so the same file can be uploaded again.'),
   h('div', { class: 'rowflex' }, file, h('button', { class: 'ghost', onclick: read }, 'Read')), h('div', { style: 'margin-top:8px' }, paste), err, area), (close) => [h('button', { class: 'ghost', onclick: close }, 'Close')]);
+}
+
+// Earlier Power Apps imports, with undo (admin).
+async function paUndoDlg() {
+  const box = h('div', {}, h('div', { class: 'muted' }, T('Loading…')));
+  const d = dialog('Undo a Power Apps import', h('div', {}, h('div', { class: 'small muted', style: 'margin-bottom:8px' }, 'Every import is listed with what it registered. Undo removes its finished and written-off coolers and takes them back from the request lines and the KPI, as before the upload. Coolers registered in other ways are not touched.'), box),
+    (close) => [h('button', { class: 'ghost', onclick: close }, 'Close')]);
+  async function load() {
+    const [pr, sc] = await Promise.all(['production', 'scrap'].map(c => APP.store.query(c, { where: [['source', '==', 'powerapps']] }).then(v => v.map(x => ({ ...x, coll: c })))));
+    const all = [...pr, ...sc].sort((a, b) => String(a.createdAt).localeCompare(String(b.createdAt)));
+    // one import = its batch id; older records without one: same user, created less than 10 minutes apart
+    const groups = []; let cur = null;
+    for (const r of all) {
+      const key = r.batch || '';
+      if (cur && (key ? cur.key === key : (!cur.key && cur.user === r.user && (new Date(r.createdAt) - new Date(cur.last)) < 600000))) { cur.recs.push(r); cur.last = r.createdAt; }
+      else { cur = { key, user: r.user, first: r.createdAt, last: r.createdAt, recs: [r] }; groups.push(cur); }
+    }
+    groups.reverse();
+    fill(box, groups.length ? table([{ label: 'Imported', render: g => dmyt(g.first) }, { label: 'User', key: 'user' },
+      { label: 'Finished on lines', render: g => g.recs.filter(r => r.coll === 'production' && r.demandId).length, num: 1 },
+      { label: 'Outside the list', render: g => g.recs.filter(r => r.coll === 'production' && !r.demandId).length, num: 1 },
+      { label: 'Written off', render: g => g.recs.filter(r => r.coll === 'scrap').length, num: 1 },
+      { label: 'Scan days', render: g => { const ds = g.recs.map(r => r.date).sort(); return `${dmy(ds[0])} – ${dmy(ds[ds.length - 1])}`; } },
+      { label: '', render: g => h('button', { class: 'sm danger', onclick: async (e) => {
+        if (!await confirmBox('Undo the import', T(`Undo the import of ${dmyt(g.first)}? ${g.recs.length} records are deleted permanently and taken back from the request lines and the KPI. This cannot be undone.`), 'Undo the import')) return;
+        try { const n = await run(e.currentTarget, () => APP.svc.undoImport(g.recs)); toast(T(`Import undone: ${n} records removed.`)); await load(); } catch (x) { toast(friendly(x), 'err', 8000); }
+      } }, 'Undo') }], groups) : h('div', { class: 'empty' }, 'No Power Apps imports.'));
+  }
+  load().catch(x => fill(box, h('div', { class: 'msg err' }, friendly(x))));
+  return d;
 }
 
 // What happened to a serial number before (dirty-zone take-in, finished, written off): model, request line, last dates. Reads only this serial.
@@ -4048,7 +4133,7 @@ async function viewFloor(root) {
         h('div', {}, h('span', {}, 'Finished today – from the list'), h('b', {}, sum(prodRows, r => !r.extra))), h('div', {}, h('span', {}, 'Finished today – outside the list'), h('b', {}, sum(prodRows, r => r.extra))),
         h('div', {}, h('span', {}, 'In work now'), h('b', {}, wipTotal)), h('div', {}, h('span', {}, 'Still to finish'), h('b', {}, nb.total)),
         h('div', { class: 'floor-scrapstat' }, h('span', {}, 'Written off today'), h('b', {}, sum(scrapRows))),
-        h('div', { class: 'floor-actions' }, h('button', { class: 'floor-pa', onclick: () => paImportDlg() }, '⬆ Power Apps scans'), h('button', { class: 'floor-extra', onclick: () => multiDlg('extra') }, '+ Outside the list'),
+        h('div', { class: 'floor-actions' }, h('button', { class: 'floor-pa', onclick: () => paImportDlg() }, '⬆ Power Apps scans'), APP.me.role === 'admin' ? h('button', { class: 'ghost', onclick: () => paUndoDlg() }, '↶ Undo an import') : null, h('button', { class: 'floor-extra', onclick: () => multiDlg('extra') }, '+ Outside the list'),
           h('button', { class: 'floor-scrap', onclick: () => multiDlg('scrapw') }, '− Written off'))];
     const scanIn = h('input', { type: 'text', autocomplete: 'off', autocapitalize: 'characters', spellcheck: 'false', enterkeyhint: 'go', inputmode: touch && !softKb ? 'none' : 'text',
       placeholder: innerWidth < 600 ? T('Serial number…') : dirty ? T('scan the serial number – take into service') : T('scan the serial number – finished'),
