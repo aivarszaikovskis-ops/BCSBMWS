@@ -1081,6 +1081,17 @@ const LV = {
   "sent to accounting": "nosūtīts grāmatvedībai",
   "not sent to accounting yet": "vēl nav nosūtīts grāmatvedībai",
   "Take in the device": "Pieņemt iekārtu",
+  "Undo – entered by mistake": "Atcelt – ievadīts kļūdaini",
+  "Undo the entry": "Atcelt ierakstu",
+  "Undo this entry? {}. It is removed and taken back from the request line and the KPI.": "Atcelt šo ierakstu? {}. Tas tiks izdzēsts un atņemts no pieprasījuma rindas un KPI.",
+  "Entry undone.": "Ieraksts atcelts.",
+  "Unknown entry.": "Nezināms ieraksts.",
+  "This entry was already undone.": "Šis ieraksts jau ir atcelts.",
+  "You can undo only your own entries.": "Varat atcelt tikai savus ierakstus.",
+  "Only today's entries can be undone. Ask an administrator.": "Var atcelt tikai šodienas ierakstus. Vērsieties pie administratora.",
+  "A Power Apps import is undone by an administrator (↶ Undo an import).": "Power Apps importu atceļ administrators (↶ Atcelt importu).",
+  "Registered: {} coolers – {} on the request list, {} outside the list.": "Reģistrēti {} cooleri – {} pieprasījumu sarakstā, {} ārpus saraksta.",
+  "Undo (entry by mistake)": "Atcelts (kļūdains ieraksts)",
   "Imported: {} finished, {} written off.": "Importēts: {} gatavi, {} norakstīti.",
   "Upload the Power Apps Excel (or paste the table). Every \"Refurbished\" scan is a cooler finished and handed to the warehouse – it is counted against the most urgent request line of its model and country (or outside the list); \"To Scrap\" is written off. The model comes from the serial list, the country from the serial. Scans that were already imported are skipped, so the same file can be uploaded again.": "Augšupielādējiet Power Apps Excel (vai ielīmējiet tabulu). Katrs \"Refurbished\" skenējums ir gatavs un noliktavai nodots cooleris – tas tiek ieskaitīts steidzamākajā sava modeļa un valsts pieprasījuma rindā (vai ārpus saraksta); \"To Scrap\" tiek norakstīts. Modeli nosaka sērijas numuru saraksts, valsti – sērijas numurs. Jau importētie skenējumi tiek izlaisti, tāpēc to pašu failu var augšupielādēt atkārtoti.",
   "Power Apps scan": "Power Apps skenējums", "Power Apps: To Scrap": "Power Apps: To Scrap",
@@ -1099,7 +1110,7 @@ const LV = {
 // ------------------------------------------------------------------------------------------
 const FIREBASE_CONFIG = { apiKey: "AIzaSyAZvMdud9u3Z_KfjQy20JeXZhUYwKAzHQQ", authDomain: "bcs-adazi.firebaseapp.com", projectId: "bcs-adazi", storageBucket: "bcs-adazi.firebasestorage.app", messagingSenderId: "439801242168", appId: "1:439801242168:web:9ae4bebd9ae106fb263ccd" };
 const FIREBASE_SDK = '10.12.2';
-const APP_VERSION = '3.4.0';
+const APP_VERSION = '3.4.1';
 const USER_DOMAIN = 'bcs.local'; // usernames without "@" become username@bcs.local in Firebase Auth
 
 // ------------------------------------------------------------------------------------------ constants
@@ -2261,6 +2272,39 @@ function createServices(store, session) {
     if (APP.me.role !== 'admin') throw bad('Only an administrator can change the price list and company details.', 'FORBIDDEN');
     return tx(async t => { t.set('repairs_cfg/main', { ...cfg, updatedAt: nowTs(), user: ctx.user }); audit(t, ctx, 'Customer repairs', 'settings', 'price list / company', {}); });
   }
+  // Undo one service floor entry made by mistake (taken in / finished / written off): own entries of today, the administrator any.
+  async function undoEvent(coll, id, o) {
+    const ctx = ctxOf(o), admin = APP.me.role === 'admin';
+    if (!['takein', 'production', 'scrap'].includes(coll)) throw bad('Unknown entry.');
+    // coolers really taken in on the line (dirty zone), so undoing "finished" does not leave them counted as in work without a take-in
+    let tiSum = null;
+    if (coll === 'production') { const pr = await store.get(`production/${id}`); if (pr && pr.demandId) tiSum = (await store.query('takein', { where: [['demandId', '==', pr.demandId]] })).reduce((a, x) => a + (x.qty || 0), 0); }
+    return tx(async t => {
+      const r = await t.get(`${coll}/${id}`);
+      if (!r) throw bad('This entry was already undone.', 'NOT_FOUND');
+      if (!admin && r.uid !== ctx.uid) throw bad('You can undo only your own entries.', 'FORBIDDEN');
+      if (!admin && r.date !== today()) throw bad('Only today\'s entries can be undone. Ask an administrator.', 'FORBIDDEN');
+      if (!admin && r.source === 'powerapps') throw bad('A Power Apps import is undone by an administrator (↶ Undo an import).', 'FORBIDDEN');
+      const q = r.qty || 1, k = `${r.country}|${r.modelCode}`, ts = nowTs(), on = stockOn();
+      const d = r.demandId && coll !== 'scrap' ? await t.get(`demand/${r.demandId}`) : null;
+      const [wp, w] = coll === 'scrap' ? [null, null] : await weekDoc(t, r.date);
+      const mv = (m) => stockMove(t, ctx, { movType: 'Undo (entry by mistake)', docRef: r.no || id, source: 'undo', date: today(), ...m });
+      if (coll === 'takein') {
+        if (d) { d.takenIn = Math.max(d.completed || 0, (d.takenIn || 0) - q); d.updatedAt = ts; putDemand(t, d); }
+        const day = w.days[r.date]; if (day && day.t && day.t[k]) { day.t[k] = Math.max(0, day.t[k] - q); if (!day.t[k]) delete day.t[k]; } t.set(wp, w);
+        if (on) { await mv({ model: r.modelCode, alloc: r.country, cat: 'In work', qty: -q }); await mv({ model: S.material(r.modelCode), alloc: r.country, cat: 'Faulty', qty: q }); }
+      } else if (coll === 'production') {
+        if (d) { d.completed = Math.max(0, (d.completed || 0) - q); if (tiSum != null) d.takenIn = Math.max(d.completed, Math.min(d.takenIn || 0, tiSum)); d.open = (d.status || 'Approved') === 'Approved' && d.completed < d.required; d.undoRef = id; d.updatedAt = ts; putDemand(t, d); }
+        const day = w.days[r.date]; if (day && day.u && day.u[k]) { day.u[k] = Math.max(0, day.u[k] - q); if (!day.u[k]) delete day.u[k]; } w.prod = Math.max(0, (w.prod || 0) - q); t.set(wp, w);
+        if (on) { await mv({ model: r.modelCode, alloc: r.country, cat: 'Refurbished', qty: -q }); await mv({ model: r.modelCode, alloc: r.country, cat: 'In work', qty: q }); }
+      } else if (on) {
+        await mv(r.stage === 'work' ? { model: r.modelCode, alloc: r.country, cat: 'In work', qty: q } : { model: S.material(r.modelCode), alloc: r.country, cat: 'Faulty', qty: q });
+      }
+      t.delete(`${coll}/${id}`);
+      audit(t, ctx, 'Service Center', 'undo entry', r.no || id, { coll, model: r.modelCode, country: r.country, qty: q, serial: r.serial || '', date: r.date });
+      return r;
+    });
+  }
   // Undo a Power Apps import (admin): removes its finished / written-off records and takes them back from the request lines and the KPI.
   async function undoImport(recs, o) {
     const ctx = ctxOf(o);
@@ -2735,7 +2779,7 @@ function createServices(store, session) {
     });
   }
 
-  return { registerTakeIn, saveSerials, loadSerials, undoImport, saveRepair, deleteRepair, saveRepairCfg, registerScrap, registerExtra, deleteUser, stockCount, setWeekClosed, decideMany, saveStockSnapshot, importModels, saveRequests, decideLine, saveTruck, cancelTruck, assignLines, loadLines, saveDayFte, createDemand, changeDemandQty, updateDemand, registerProduction, createHours, updateHours, createMovement, createTransfer, setTransferStatus,
+  return { registerTakeIn, saveSerials, loadSerials, undoImport, undoEvent, saveRepair, deleteRepair, saveRepairCfg, registerScrap, registerExtra, deleteUser, stockCount, setWeekClosed, decideMany, saveStockSnapshot, importModels, saveRequests, decideLine, saveTruck, cancelTruck, assignLines, loadLines, saveDayFte, createDemand, changeDemandQty, updateDemand, registerProduction, createHours, updateHours, createMovement, createTransfer, setTransferStatus,
     savePlan, saveEmployee, saveModel, saveSettings, saveUser, setOwnFlags, setLevelRate, addLevel, setEmployeeLevel, setBonusApproval, bootstrapDatabase };
 }
 
@@ -4687,14 +4731,19 @@ async function viewFloor(root) {
         await run(e.currentTarget, async () => {
           for (const it of items) {
             const b = { modelCode: it.code, country: it.country, qty: it.q, comment: comment.value, technician: tech, requestId: uuid() };
-            if (mode === 'extra') await APP.svc.registerExtra(b);
-            else if (mode === 'takeextra') await APP.svc.registerTakeIn(b);
+            // "outside the list": whatever the request list still needs of this model and country is counted there first
+            if (mode === 'extra' || mode === 'takeextra') {
+              const r = mode === 'extra' ? await finish(it.code, it.country, it.q) : await takeIn(it.code, it.country, it.q);
+              it.listed = r.done; it.extra = r.left;
+              if (r.left) { if (mode === 'extra') await APP.svc.registerExtra({ ...b, qty: r.left }); else await APP.svc.registerTakeIn({ ...b, qty: r.left }); }
+            }
             else if (mode === 'scrap') await APP.svc.registerScrap({ ...b, stage: 'faulty' });
             else await APP.svc.registerScrap({ ...b, stage: 'work', lineIds: serviceQueue().lines.filter(r => r.modelCode === it.code && r.country === it.country && r.inWork > 0).sort((a, z) => a.deadline.localeCompare(z.deadline)).map(r => r._id) });
             done.push(it); vals.delete(`${it.code}|${it.country}`);
           }
         });
-        toast(T(`Registered: ${done.reduce((a, x) => a + x.q, 0)} coolers (${done.length} positions).`)); close();
+        const listed = done.reduce((a, x) => a + (x.listed || 0), 0), outside = done.reduce((a, x) => a + (x.extra || 0), 0);
+        toast(mode === 'extra' || mode === 'takeextra' ? T(`Registered: ${listed + outside} coolers – ${listed} on the request list, ${outside} outside the list.`) : T(`Registered: ${done.reduce((a, x) => a + x.q, 0)} coolers (${done.length} positions).`), 'ok', 7000); close();
       } catch (x) { if (done.length) toast(T(`Registered: ${done.reduce((a, x) => a + x.q, 0)} coolers (${done.length} positions).`)); draw(); drawSum(); showErr(err, x); }
     } }, CFG.btn)]);
     setTimeout(() => search.focus(), 50);
@@ -4793,13 +4842,18 @@ async function viewFloor(root) {
               h('span', { class: x.late ? 'late' : '' }, dirty ? (x.late ? T('take in now') : T(`take in ${dm(x.deadline)}`)) : (x.late ? T('finish now') : T(`ready ${dm(x.deadline)}`))),
               !dirty ? h('span', {}, T(`in work ${wip}`)) : null),
             h('div', { class: 'floor-btns' }, h('button', { class: 'floor-plus', disabled: av > 0 ? null : 'disabled', title: av > 0 ? '' : 'Nothing available', onclick: (e) => plusOne(r.code, c, e.currentTarget) }, '+1'),
-              h('button', { class: 'floor-plusn', disabled: av > 1 && x.qty > 1 ? null : 'disabled', title: 'Register several at once', onclick: () => plusMany(r.code, c, { qty: x.qty, avail: av, inWork: wip }) }, '+N'))); }),
+              h('button', { class: 'floor-plusn', disabled: av > 1 && x.qty > 1 ? null : 'disabled', title: 'Register several at once', onclick: () => plusMany(r.code, c, { qty: x.qty, avail: av, inWork: wip }) }, '+…'))); }),
         h('button', { class: 'sm ghost', style: 'margin-top:6px', onclick: () => multiDlg(dirty ? 'takeextra' : 'extra', r.code) }, '+ Outside the list')))) : h('div', { class: 'empty', style: 'font-size:22px' }, dirty ? 'Nothing to take into service.' : 'Nothing approved to refurbish.'),
       h('div', { class: 'card' }, h('h2', {}, `Registered today (${todayAll.length})`), table([{ label: 'Time', render: r => String(r.ts).slice(11, 16) },
         { label: 'Event', render: r => (r.kind === 'take' ? h('span', { class: 'b b-info' }, 'Taken into service') : r.kind === 'scrap' ? h('span', { class: 'b b-bad' }, 'Written off') : h('span', { class: 'b b-ok' }, 'Finished')) },
         { label: 'Cooler model', render: r => mname(r.modelCode) }, { label: 'Country', render: r => cc(r.country) }, { label: 'Qty', key: 'qty', num: 1 },
         { label: 'Line', render: r => (r.extra ? h('span', { class: 'b b-warn' }, 'Outside the list') : r.demandId || ''), hide: 'sm' }, { label: 'Serial', render: r => r.serial || '' },
-        { label: 'Comment', render: r => r.reason || r.comment || (r.source === 'powerapps' ? 'Power Apps' : r.source === 'camera' ? T('camera') : ''), hide: 'sm' }, { label: 'User', key: 'user', hide: 'md' }], todayAll, { empty: 'Nothing registered yet today.' })));
+        { label: 'Comment', render: r => r.reason || r.comment || (r.source === 'powerapps' ? 'Power Apps' : r.source === 'camera' ? T('camera') : ''), hide: 'sm' }, { label: 'User', key: 'user', hide: 'md' },
+        { label: '', render: r => (APP.me.role === 'admin' || (r.uid === APP.me.uid && r.source !== 'powerapps')) ? h('button', { class: 'sm ghost', title: T('Undo – entered by mistake'), onclick: async (e) => {
+          const what = `${T(r.kind === 'take' ? 'Taken into service' : r.kind === 'scrap' ? 'Written off' : 'Finished')}: ${mname(r.modelCode)} · ${cc(r.country)} × ${r.qty}${r.serial ? ` · ${r.serial}` : ''}`;
+          if (!await confirmBox('Undo the entry', T(`Undo this entry? ${what}. It is removed and taken back from the request line and the KPI.`), 'Undo')) return;
+          try { await run(e.currentTarget, () => APP.svc.undoEvent(r.kind === 'take' ? 'takein' : r.kind === 'scrap' ? 'scrap' : 'production', r._id)); toast(T('Entry undone.')); load(); } catch (x) { toast(friendly(x), 'err', 8000); }
+        } }, '↶') : '' }], todayAll, { empty: 'Nothing registered yet today.' })));
     setTimeout(focusScan, 30);
   }
   // refresh when a dialog closes (updates that arrived while it was open were skipped)
@@ -5118,7 +5172,7 @@ async function viewServiceCenter(root) {
         { label: 'Action', render: r => (can('production') ? h('div', { class: 'rowflex nowrap' },
           h('button', { class: 'plus', disabled: r.faultyAvailable <= 0 || busy.has(r.no) ? 'disabled' : null,
             title: r.faultyAvailable <= 0 ? 'No faulty unit of this model available for this country' : 'Register one refurbished cooler', onclick: (e) => refurbish(r, 1, e.currentTarget) }, '+1'),
-          h('button', { class: 'sm ghost', disabled: r.faultyAvailable <= 1 || r.remaining <= 1 || busy.has(r.no) ? 'disabled' : null, title: 'Register several refurbished coolers at once', onclick: () => refurbishN(r) }, '+N')) : '') },
+          h('button', { class: 'sm ghost', disabled: r.faultyAvailable <= 1 || r.remaining <= 1 || busy.has(r.no) ? 'disabled' : null, title: 'Register several refurbished coolers at once', onclick: () => refurbishN(r) }, '+…')) : '') },
       ], qLines.map(r => ({ ...r, __class: 'sc-row' })), { empty: 'No outstanding demand – all lines are completed.' })),
       h('div', { class: 'card' }, h('div', { class: 'rowflex', style: 'margin-bottom:8px' }, h('h2', { style: 'margin:0' }, `Production registered today (${todayRows.length})`), h('span', { class: 'spacer' }),
         exportBtn(() => REPORTS.production(todayRows, `Production ${dmy(today())}`))),

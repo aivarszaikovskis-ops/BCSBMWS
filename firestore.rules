@@ -106,8 +106,14 @@ service cloud.firestore {
             && request.resource.data.required is int
             && request.resource.data.required >= resource.data.completed)
         || (can('production')
-            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['completed', 'open', 'updatedAt', 'week', 'takenIn'])
-            && request.resource.data.completed >= resource.data.completed
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['completed', 'open', 'updatedAt', 'week', 'takenIn', 'undoRef'])
+            && (request.resource.data.completed >= resource.data.completed
+                // undo of one's own "finished" entry: the entry is deleted in the same write and "completed" goes down by exactly its quantity
+                || (request.resource.data.get('undoRef', '') != ''
+                    && exists(/databases/$(database)/documents/production/$(request.resource.data.undoRef)) && !existsAfter(/databases/$(database)/documents/production/$(request.resource.data.undoRef))
+                    && get(/databases/$(database)/documents/production/$(request.resource.data.undoRef)).data.demandId == resource.data.no
+                    && get(/databases/$(database)/documents/production/$(request.resource.data.undoRef)).data.uid == request.auth.uid
+                    && request.resource.data.completed == resource.data.completed - get(/databases/$(database)/documents/production/$(request.resource.data.undoRef)).data.qty))
             && request.resource.data.completed <= resource.data.required
             && request.resource.data.get('takenIn', 0) is int
             && request.resource.data.get('takenIn', 0) >= request.resource.data.completed
@@ -148,7 +154,12 @@ service cloud.firestore {
             && request.resource.data.qty is int && request.resource.data.qty >= 1 && request.resource.data.qty <= 50
             && request.resource.data.uid == request.auth.uid);
       allow update: if false;
-      allow delete: if isAdmin();   // undo a wrong Power Apps import
+      allow delete: if isAdmin()   // undo a wrong Power Apps import
+        // undo of one's own entry made by mistake: a line's "completed" must go down by the same quantity in the same write
+        || (can('production') && resource.data.uid == request.auth.uid
+            && (resource.data.get('demandId', '') == ''
+                || getAfter(/databases/$(database)/documents/demand/$(resource.data.demandId)).data.completed
+                   == get(/databases/$(database)/documents/demand/$(resource.data.demandId)).data.completed - resource.data.qty));
     }
 
     // ---------------------------------------------------------------- work hours: 0–16 h, comment required when not the standard day
@@ -178,7 +189,7 @@ service cloud.firestore {
       allow create: if isAdmin() || (canAny(['production', 'inventory']) && request.resource.data.uid == request.auth.uid
         && request.resource.data.qty is int && request.resource.data.qty >= 1 && request.resource.data.qty <= 50);
       allow update: if false;
-      allow delete: if isAdmin();   // undo a wrong Power Apps import
+      allow delete: if isAdmin() || (canAny(['production', 'inventory']) && resource.data.uid == request.auth.uid);   // Power Apps import undo / own entry by mistake
     }
 
     // ---------------------------------------------------------------- dirty zone: coolers taken into service (append-only)
@@ -186,7 +197,8 @@ service cloud.firestore {
       allow read: if canAny(['production', 'inventory', 'history', 'management', 'planning', 'tv']);
       allow create: if isAdmin() || (can('production') && request.resource.data.uid == request.auth.uid
         && request.resource.data.qty is int && request.resource.data.qty >= 1 && request.resource.data.qty <= 50);
-      allow update, delete: if false;
+      allow update: if false;
+      allow delete: if isAdmin() || (can('production') && resource.data.uid == request.auth.uid);   // own entry by mistake
     }
     // ---------------------------------------------------------------- serial number -> material list (from the Ādaži stock list)
     match /serials/{id} {

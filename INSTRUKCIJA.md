@@ -451,3 +451,9 @@ Dokumenti tiek drukāti pārlūkā – lai iegūtu PDF, drukāšanas logā izvē
 
 Administrators: **Cenrādis** (kods, nosaukums, mērvienība, cena bez PVN, veids; PVN likme) un **Rekvizīti** (uzņēmuma nosaukums, reģ. nr., PVN nr., adrese, banka, konts, kontakti, noteikumi pieņemšanas aktā). Dzēst remontu var tikai administrators.
 
+## 23. Kļūdaina ieraksta atcelšana, "+…", ārpus saraksta (v3.4.1)
+
+- **Atcelt kļūdainu ierakstu:** Servisa darba vietā sadaļā "Šodien reģistrēts" pie katra ieraksta ir poga **↶**. Tā izdzēš ierakstu (paņemts servisā / gatavs / norakstīts) un atņem to no pieprasījuma rindas un KPI. Katrs lietotājs var atcelt tikai **savus šodienas** ierakstus; administrators – jebkurus. Power Apps importu atceļ administrators ar "↶ Atcelt importu".
+- Poga **"+N"** pārdēvēta par **"+…"** (ievadīt vairākus uzreiz).
+- **Ārpus saraksta:** ievadot "+ Ārpus saraksta" (netīrajā vai tīrajā zonā), sistēma vispirms ieskaita pieprasījumu sarakstā visu, kas no šī modeļa un valsts tur vēl vajadzīgs, un tikai atlikumu – ārpus saraksta. Paziņojumā redz, cik ieskaitīts sarakstā un cik ārpus.
+
