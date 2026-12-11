@@ -135,7 +135,7 @@ service cloud.firestore {
 
     // ---------------------------------------------------------------- production: append-only, must match the demand update
     match /production/{id} {
-      allow read: if canAny(['production', 'history', 'management', 'demand']);
+      allow read: if canAny(['production', 'history', 'management', 'demand', 'tv']);   // tv: service stock view
       allow create: if isAdmin()
         || (can('production')
             && request.resource.data.qty is int
@@ -174,7 +174,7 @@ service cloud.firestore {
 
     // ---------------------------------------------------------------- faulty coolers written off in the service centre (append-only)
     match /scrap/{id} {
-      allow read: if canAny(['production', 'inventory', 'history', 'management']);
+      allow read: if canAny(['production', 'inventory', 'history', 'management', 'tv']);   // tv: service stock view
       allow create: if isAdmin() || (canAny(['production', 'inventory']) && request.resource.data.uid == request.auth.uid
         && request.resource.data.qty is int && request.resource.data.qty >= 1 && request.resource.data.qty <= 50);
       allow update: if false;
