@@ -426,3 +426,11 @@ Aizsardzība importā:
 
 Firestore noteikumi: tikai administrators var dzēst gatavo / norakstīto ierakstus un labot pabeigto skaitu rindās.
 
+## 21. Servisa krājums (v3.3)
+
+Izvēlne › **Servisa krājums** – cik cooleru pašlaik ir servisā: paņemti netīrajā zonā un vēl nav pabeigti vai norakstīti. Sagrupēts pa tipiem (BWC, BFC, HOD …) un modeļiem, ar LV / LT / EE un kopā; "Vecākais" – cik dienas vecākais cooleris ir servisā (sarkans – ilgāk par 3 dienām). Noklikšķinot uz modeļa, redz sērijas numurus, paņemšanas dienu, dienas servisā, pieprasījuma rindu un kas paņēma. Filtrs pa tipiem, periods (14 / 30 / 60 dienas), lejupielāde Excel.
+
+Kā rēķina: paņemts servisā (skenējot vai +1) pieskaita; gatavs (skenējot, +1 vai Power Apps) un norakstīts no darba atņem. Skenētos coolerus sasaista pēc sērijas numura; paņemtos ar +1 (bez numura) atņem pēc kārtas – vecāko vispirms – tā paša modeļa un valsts ietvaros.
+
+Lasījumi: atverot lapu, tiek nolasīti perioda notikumi (paņemti + gatavi + norakstīti); dati netiek atjaunoti automātiski – poga "↻ Atjaunot".
+

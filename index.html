@@ -334,6 +334,11 @@ dialog.cam::backdrop { background: #000; }
   .floor-card { padding: 10px 12px; }
   .floor-row { grid-template-columns: 40px 1fr 136px; }
 }
+
+/* ---- v3.3 service stock */
+.svc-type td { background: var(--soft); border-top: 2px solid var(--line); }
+.svc-row:hover td { background: #f8fafc; }
+.svc-root tfoot td { border-top: 2px solid var(--line); }
 </style>
 </head>
 <body>
@@ -876,6 +881,23 @@ const LV = {
   "No Power Apps imports.": "Power Apps importu nav.",
   "Only an administrator can undo an import.": "Importu var atcelt tikai administrators.",
   "{} scans are older than 14 days (from {}). They are left out – tick to import them too (they count in the KPI of their own days and only against request lines of that time).": "{} skenējumi ir vecāki par 14 dienām (no {}). Tie netiek importēti – atzīmējiet, lai importētu arī tos (tie tiek ieskaitīti savu dienu KPI un tikai tā laika pieprasījuma rindās).",
+  "Service stock": "Servisa krājums",
+  "How many coolers of each type are in the service right now (taken in, not finished yet).": "Cik katra tipa cooleru pašlaik ir servisā (paņemti, vēl nav pabeigti).",
+  "In service now": "Servisā tagad",
+  "More than 3 days": "Ilgāk par 3 dienām",
+  "Without serial number": "Bez sērijas numura",
+  "All types": "Visi tipi",
+  "last 14 days": "pēdējās 14 dienas",
+  "last 30 days": "pēdējās 30 dienas",
+  "last 60 days": "pēdējās 60 dienas",
+  "Oldest": "Vecākais",
+  "In service": "Servisā",
+  "{} d.": "{} d.",
+  "without serial × {}": "bez sērijas nr. × {}",
+  "No coolers in service.": "Servisā nav neviena coolera.",
+  "Coolers taken into service in the dirty zone and not yet finished or written off. Click a model to see the serial numbers. Data of the {} days before today, updated {}.": "Cooleri, kas paņemti servisā netīrajā zonā un vēl nav pabeigti vai norakstīti. Noklikšķiniet uz modeļa, lai redzētu sērijas numurus. Dati par {} dienām līdz šodienai, atjaunoti {}.",
+  "Service stock – coolers in service": "Servisa krājums – cooleri servisā",
+  "Days in service": "Dienas servisā",
   "Imported: {} finished, {} written off.": "Importēts: {} gatavi, {} norakstīti.",
   "Upload the Power Apps Excel (or paste the table). Every \"Refurbished\" scan is a cooler finished and handed to the warehouse – it is counted against the most urgent request line of its model and country (or outside the list); \"To Scrap\" is written off. The model comes from the serial list, the country from the serial. Scans that were already imported are skipped, so the same file can be uploaded again.": "Augšupielādējiet Power Apps Excel (vai ielīmējiet tabulu). Katrs \"Refurbished\" skenējums ir gatavs un noliktavai nodots cooleris – tas tiek ieskaitīts steidzamākajā sava modeļa un valsts pieprasījuma rindā (vai ārpus saraksta); \"To Scrap\" tiek norakstīts. Modeli nosaka sērijas numuru saraksts, valsti – sērijas numurs. Jau importētie skenējumi tiek izlaisti, tāpēc to pašu failu var augšupielādēt atkārtoti.",
   "Power Apps scan": "Power Apps skenējums", "Power Apps: To Scrap": "Power Apps: To Scrap",
@@ -894,7 +916,7 @@ const LV = {
 // ------------------------------------------------------------------------------------------
 const FIREBASE_CONFIG = { apiKey: "AIzaSyAZvMdud9u3Z_KfjQy20JeXZhUYwKAzHQQ", authDomain: "bcs-adazi.firebaseapp.com", projectId: "bcs-adazi", storageBucket: "bcs-adazi.firebasestorage.app", messagingSenderId: "439801242168", appId: "1:439801242168:web:9ae4bebd9ae106fb263ccd" };
 const FIREBASE_SDK = '10.12.2';
-const APP_VERSION = '3.2.0';
+const APP_VERSION = '3.3.0';
 const USER_DOMAIN = 'bcs.local'; // usernames without "@" become username@bcs.local in Firebase Auth
 
 // ------------------------------------------------------------------------------------------ constants
@@ -2945,6 +2967,7 @@ const ROUTES = [
   { id: 'dispatch', label: 'Dispatch', perm: 'dispatch', view: () => viewDispatch },
   { id: 'service-center', label: 'Service Center', perm: 'production', view: () => viewServiceCenter },
   { id: 'floor', label: 'Service floor', perm: 'production', view: () => viewFloor },
+  { id: 'service-stock', label: 'Service stock', perm: 'production', view: () => viewSvcStock },
   { id: 'work-hours', label: 'Work Hours', perm: 'work_hours', view: () => viewHours },
   { id: 'inventory', label: 'Inventory', perm: 'inventory', view: () => viewInventory },
   { id: 'transfers', label: 'Transfers', perm: 'transfers', view: () => viewTransfers },
@@ -3799,6 +3822,100 @@ async function paImportDlg() {
   dialog('Import Power Apps scans (clean zone)', h('div', {}, h('div', { class: 'small muted', style: 'margin-bottom:8px' },
     'Upload the Power Apps Excel (or paste the table). Every "Refurbished" scan is a cooler finished and handed to the warehouse – it is counted against the most urgent request line of its model and country (or outside the list); "To Scrap" is written off. The model comes from the serial list, the country from the serial. Scans that were already imported are skipped, so the same file can be uploaded again.'),
   h('div', { class: 'rowflex' }, file, h('button', { class: 'ghost', onclick: read }, 'Read')), h('div', { style: 'margin-top:8px' }, paste), err, area), (close) => [h('button', { class: 'ghost', onclick: close }, 'Close')]);
+}
+
+// ================================================================ SERVICE STOCK: coolers taken into service and not finished or written off yet
+// Built from the events: taken in (dirty zone) adds, finished / written off from work takes away. A scanned cooler is matched by
+// its serial number; one taken in with +1 (no serial) is taken away first-in-first-out within its model and country.
+function computeSvcStock(ti, pr, sc) {
+  const ev = [...ti.map(x => ({ k: 'in', x })), ...pr.map(x => ({ k: 'out', x })), ...sc.filter(x => x.stage === 'work').map(x => ({ k: 'out', x }))]
+    .sort((a, b) => String(a.x.ts).localeCompare(String(b.x.ts)) || (a.k === 'in' ? -1 : 1));
+  const groups = new Map(), bySn = new Map();
+  const grp = (m, c) => { const k = `${m}|${c}`; if (!groups.has(k)) groups.set(k, { m, c, sn: new Map(), anon: [] }); return groups.get(k); };
+  for (const { k, x } of ev) {
+    if (k === 'in') {
+      const G = grp(x.modelCode, x.country), it = { serial: x.serial || '', date: x.date, ts: x.ts, demandId: x.demandId || '', extra: !!x.extra, user: x.user || '', qty: x.qty || 1 };
+      if (x.serial) { G.sn.set(x.serial, it); bySn.set(x.serial, G); } else G.anon.push(it);
+      continue;
+    }
+    let q = x.qty || 1;
+    if (x.serial && bySn.has(x.serial)) { const G0 = bySn.get(x.serial); if (G0.sn.delete(x.serial)) q--; bySn.delete(x.serial); }
+    const G = groups.get(`${x.modelCode}|${x.country}`); if (!G || q <= 0) continue;
+    while (q > 0 && G.anon.length) { const a = G.anon[0], t = Math.min(q, a.qty); a.qty -= t; q -= t; if (!a.qty) G.anon.shift(); }
+    if (!x.serial) while (q > 0 && G.sn.size) { const first = G.sn.keys().next().value; G.sn.delete(first); bySn.delete(first); q--; }
+  }
+  const td = today(), age = (d) => Math.max(0, Math.round((Date.parse(td) - Date.parse(d)) / 864e5));
+  const items = [];
+  for (const G of groups.values()) {
+    for (const it of G.sn.values()) items.push({ ...it, qty: 1, m: G.m, c: G.c, days: age(it.date) });
+    for (const it of G.anon) items.push({ ...it, m: G.m, c: G.c, days: age(it.date) });
+  }
+  return items.sort((a, b) => a.date.localeCompare(b.date));
+}
+
+async function viewSvcStock(root) {
+  let days = Number(LS.get('bcs_svc_days')) || 30, typeF = LS.get('bcs_svc_type') || '', items = null, reads = 0, at = '';
+  const open = new Set(), body = h('div');
+  const demandOf = (id) => C.openDemand.find(d => d.no === id || d._id === id);
+  async function fetchData() {
+    fill(body, h('div', { class: 'card muted' }, T('Loading…')));
+    const from = addDays(today(), -days);
+    const [ti, pr, sc] = await Promise.all(['takein', 'production', 'scrap'].map(c => APP.store.query(c, { where: [['date', '>=', from]] })));
+    items = computeSvcStock(ti, pr, sc); reads = ti.length + pr.length + sc.length; at = nowTs();
+  }
+  function render() {
+    if (!items) return;
+    const models = new Map(); // model -> row
+    for (const it of items) {
+      const md = S.model(it.m) || { code: it.m, name: it.m, type: '?' };
+      if (!models.has(it.m)) models.set(it.m, { m: it.m, name: md.name, type: md.type || '?', LV: 0, LT: 0, EE: 0, total: 0, oldest: 0, items: [] });
+      const r = models.get(it.m), c = cc(it.c); r[c] = (r[c] || 0) + it.qty; r.total += it.qty; r.oldest = Math.max(r.oldest, it.days); r.items.push(it);
+    }
+    const types = [...new Set([...models.values()].map(r => r.type))].sort();
+    if (typeF && !types.includes(typeF)) typeF = '';
+    const rows = [...models.values()].filter(r => !typeF || r.type === typeF).sort((a, b) => a.type.localeCompare(b.type) || b.total - a.total);
+    const sum = (k) => rows.reduce((a, r) => a + (r[k] || 0), 0);
+    const shown = rows.flatMap(r => r.items), late = shown.filter(i => i.days > 3).reduce((a, i) => a + i.qty, 0), anon = shown.filter(i => !i.serial).reduce((a, i) => a + i.qty, 0);
+    const chip = (v, l) => h('button', { class: `sm ${typeF === v ? '' : 'ghost'}`, onclick: () => { typeF = v; try { LS.set('bcs_svc_type', v); } catch { /* ignore */ } render(); } }, l);
+    const out = [];
+    for (const ty of [...new Set(rows.map(r => r.type))]) {
+      const tr = rows.filter(r => r.type === ty);
+      out.push({ _type: true, type: ty, LV: tr.reduce((a, r) => a + r.LV, 0), LT: tr.reduce((a, r) => a + r.LT, 0), EE: tr.reduce((a, r) => a + r.EE, 0), total: tr.reduce((a, r) => a + r.total, 0), oldest: Math.max(...tr.map(r => r.oldest)) });
+      for (const r of tr) { out.push(r); if (open.has(r.m)) out.push({ _detail: true, r }); }
+    }
+    const ageCell = (d) => h('span', { class: d > 3 ? 'b b-bad' : d > 1 ? 'b b-warn' : 'b b-ok' }, T(`${d} d.`));
+    const detail = (r) => h('td', { colspan: 7, style: 'background:var(--soft);padding:8px 12px' }, table([
+      { label: 'Serial', render: i => i.serial || h('span', { class: 'muted' }, T(`without serial × ${i.qty}`)) }, { label: 'Country', render: i => cc(i.c) },
+      { label: 'Taken in', render: i => dmy(i.date) }, { label: 'In service', render: i => ageCell(i.days) },
+      { label: 'Line', render: i => { if (i.extra) return h('span', { class: 'b b-warn' }, 'Outside the list'); const d = demandOf(i.demandId); return d ? `${d.depot} · ${dmy(d.date)}` : (i.demandId || ''); }, hide: 'sm' },
+      { label: 'User', key: 'user', hide: 'md' }], r.items.slice().sort((a, b) => b.days - a.days)));
+    const tbl = h('table', { class: 'tbl' }, h('thead', {}, h('tr', {}, ...['Cooler model', 'LV', 'LT', 'EE', 'Total', 'Oldest', ''].map((x, i) => h('th', { class: i && i < 6 ? 'num' : '' }, x)))),
+      h('tbody', {}, ...out.map(r => r._detail ? h('tr', {}, detail(r.r))
+        : r._type ? h('tr', { class: 'svc-type' }, h('td', {}, h('b', {}, r.type)), ...['LV', 'LT', 'EE', 'total'].map(k => h('td', { class: 'num' }, h('b', {}, r[k] || ''))), h('td', { class: 'num' }, ageCell(r.oldest)), h('td'))
+          : h('tr', { class: 'svc-row', style: 'cursor:pointer', onclick: () => { if (open.has(r.m)) open.delete(r.m); else open.add(r.m); render(); } },
+            h('td', {}, h('div', {}, r.name), h('div', { class: 'small muted' }, r.m)), ...['LV', 'LT', 'EE'].map(k => h('td', { class: 'num' }, r[k] || '')),
+            h('td', { class: 'num' }, h('b', {}, r.total)), h('td', { class: 'num' }, ageCell(r.oldest)), h('td', { class: 'num' }, open.has(r.m) ? '▾' : '▸')))),
+      h('tfoot', {}, h('tr', {}, h('td', {}, h('b', {}, 'Total')), ...['LV', 'LT', 'EE', 'total'].map(k => h('td', { class: 'num' }, h('b', {}, sum(k)))), h('td'), h('td'))));
+    fill(body,
+      h('div', { class: 'card' }, h('div', { class: 'floor-stats' },
+        h('div', {}, h('span', {}, 'In service now'), h('b', {}, sum('total'))), h('div', {}, h('span', {}, 'LV'), h('b', {}, sum('LV'))), h('div', {}, h('span', {}, 'LT'), h('b', {}, sum('LT'))), h('div', {}, h('span', {}, 'EE'), h('b', {}, sum('EE'))),
+        h('div', {}, h('span', {}, 'More than 3 days'), h('b', { style: late ? 'color:var(--red)' : '' }, late)), h('div', {}, h('span', {}, 'Without serial number'), h('b', {}, anon)))),
+      h('div', { class: 'card' },
+        h('div', { class: 'rowflex', style: 'flex-wrap:wrap;gap:6px;margin-bottom:10px' }, chip('', T('All types')), ...types.map(t => chip(t, t)), h('span', { class: 'spacer' }),
+          sel('d', [['14', T('last 14 days')], ['30', T('last 30 days')], ['60', T('last 60 days')]], String(days), { onchange: (e) => { days = Number(e.target.value); try { LS.set('bcs_svc_days', String(days)); } catch { /* ignore */ } load(true); } }),
+          h('button', { class: 'ghost sm', onclick: () => load(true) }, '↻ Refresh'),
+          h('button', { class: 'ghost sm', onclick: () => exportReport('service_stock', [{ name: 'Service stock', title: 'Service stock – coolers in service', subtitle: `${T('Updated')} ${dmyt(at)}`,
+            rows: items.map(i => { const md = S.model(i.m) || {}; const d = demandOf(i.demandId); return { serial: i.serial || '', qty: i.qty, model: i.m, name: md.name || '', type: md.type || '', country: i.c, date: i.date, days: i.days, line: i.extra ? 'Outside the list' : d ? `${d.depot} ${d.date}` : i.demandId, user: i.user }; }),
+            columns: [{ header: 'Serial', key: 'serial', width: 14 }, { header: 'Qty', key: 'qty' }, { header: 'Model code', key: 'model' }, { header: 'Cooler model', key: 'name', width: 28 }, { header: 'Type', key: 'type' }, { header: 'Country', key: 'country' },
+              { header: 'Taken in', key: 'date', date: true }, { header: 'Days in service', key: 'days' }, { header: 'Line', key: 'line', width: 22 }, { header: 'User', key: 'user' }] }]) }, '⬇ Excel')),
+        rows.length ? h('div', { class: 'tbl-wrap' }, tbl) : h('div', { class: 'empty' }, 'No coolers in service.'),
+        h('div', { class: 'small muted', style: 'margin-top:8px' }, T(`Coolers taken into service in the dirty zone and not yet finished or written off. Click a model to see the serial numbers. Data of the ${days} days before today, updated ${dmyt(at)}.`))));
+  }
+  async function load(force) { if (!items || force) await fetchData(); render(); }
+  APP.refresh = async () => render();
+  root.classList.add('svc-root');
+  fill(root, page('Service stock', 'How many coolers of each type are in the service right now (taken in, not finished yet).'), body);
+  await load(true);
 }
 
 // Earlier Power Apps imports, with undo (admin).
