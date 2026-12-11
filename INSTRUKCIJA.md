@@ -436,3 +436,18 @@ Lasījumi: atverot lapu, tiek nolasīti perioda notikumi (paņemti + gatavi + no
 
 **TV (v3.3.1):** Servisa centra TV ir skats "Servisa krājums · Cooleri servisā tagad" (pārslēgšana apakšā: netīrā zona → tīrā zona → servisa krājums → pa modeļiem → rindas). Pa tipiem un modeļiem, LV / LT / EE, kopā un vecākais (zaļš ≤ 1 d., dzeltens 2–3 d., sarkans > 3 d.). Atjaunojas uzreiz pēc katra paņemšanas / gatavā / norakstīšanas notikuma (pēdējo 14 dienu dati; pirmā ielāde nolasa tos vienreiz, pēc tam – tikai jaunos notikumus).
 
+## 22. Klientu remonts – maksas remonta zona (v3.4)
+
+Izvēlne › **Klientu remonts** (tiesība "Klientu remonts (maksas remonta zona)"; administratoram – vienmēr). Klientu iekārtām, kas tiek remontētas par maksu.
+
+1. **"+ Pieņemt iekārtu"** – klients (uzņēmums vai persona, rekvizīti; iepriekšējos klientus piedāvā automātiski), iekārta (sērijas numurs – var skenēt ar 📷; modeli atrod sērijas numuru sarakstā, vai "cita iekārta"), komplektācija, ārējais stāvoklis, klienta pieteiktais bojājums, garantija. Saglabājot piedāvā izdrukāt **pieņemšanas–nodošanas aktu** klienta parakstam.
+2. **Defektācija** – konstatētie defekti, iemesls, nepieciešamie darbi, secinājums un **izmaksu tāme**: rindas no cenrāža vai brīvas rindas (daudzums, mērvienība, cena), PVN un kopsumma. Drukā **defektācijas aktu**.
+3. **Saskaņošana** – "Klients piekrīt" / "Klients atsakās" (kas, kā).
+4. **Remonts** – "Sākt remontu", "Remonts pabeigts – gatavs" (veiktie darbi).
+5. **Nodošana** – kas saņēma, datums; drukā **nodošanas aktu**.
+6. **Iekšējais rēķins** – "Sagatavot rēķinu" piešķir numuru (IR-2026-0001 …), drukā rēķinu ar atzīmi "Iekšējai lietošanai – nodot grāmatvedībai", pēc nosūtīšanas – "Atzīmēt kā nosūtītu grāmatvedībai".
+
+Dokumenti tiek drukāti pārlūkā – lai iegūtu PDF, drukāšanas logā izvēlieties "Saglabāt kā PDF". Cilnē **Rēķini** – visi rēķini, statuss (nosūtīts / nē) un lejupielāde Excel grāmatvedībai.
+
+Administrators: **Cenrādis** (kods, nosaukums, mērvienība, cena bez PVN, veids; PVN likme) un **Rekvizīti** (uzņēmuma nosaukums, reģ. nr., PVN nr., adrese, banka, konts, kontakti, noteikumi pieņemšanas aktā). Dzēst remontu var tikai administrators.
+

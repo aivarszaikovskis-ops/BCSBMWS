@@ -346,6 +346,15 @@ dialog.cam::backdrop { background: #000; }
 .tv-svc .tv-typerow .tv-model { font-size: 1.7vw; font-weight: 800; letter-spacing: .5px; }
 .tv-age { justify-self: center; padding: 6px 14px; border-radius: 10px; font-weight: 800; font-size: 1.1em; }
 .tv-age.ok { background: #16a34a; color: #fff; } .tv-age.warn { background: #f59e0b; color: #111; } .tv-age.bad { background: #dc2626; color: #fff; }
+
+/* ---- v3.4 customer repairs */
+dialog.rep-dlg { width: min(1100px, 96vw); }
+.rep-steps { display: flex; gap: 4px; flex-wrap: wrap; margin: 6px 0 12px; }
+.rep-step { flex: 1; min-width: 110px; text-align: center; padding: 7px 6px; border-radius: 8px; background: var(--soft); color: var(--muted); font-size: 12px; font-weight: 700; }
+.rep-step.done { background: #dcfce7; color: #166534; } .rep-step.on { background: var(--indigo); color: #fff; } .rep-step.bad.on { background: var(--red); }
+.rep-sec { margin-bottom: 10px; } .rep-sec h3 { font-size: 15px; }
+.rep-sec textarea { width: 100%; }
+@media (max-width: 600px) { .rep-step { min-width: 30%; font-size: 11px; } }
 </style>
 </head>
 <body>
@@ -909,6 +918,169 @@ const LV = {
   "Show the service stock": "Rādīt servisa krājumu",
   "TYPE · COOLER MODEL": "TIPS · COOLERA MODELIS",
   "OLDEST": "VECĀKAIS",
+  "Customer repairs (paid repair zone)": "Klientu remonts (maksas remonta zona)",
+  "Customer repairs": "Klientu remonts",
+  "Paid / customer repair zone: customer devices taken into service – defect report, costs, customer approval, repair, handover, and an internal invoice for accounting.": "Maksas / klientu remonta zona: klientu iekārtas servisā – defektācija, izmaksas, saskaņošana ar klientu, remonts, nodošana un iekšējais rēķins grāmatvedībai.",
+  "Received": "Pieņemts",
+  "Diagnosed": "Defektēts",
+  "Approved by customer": "Saskaņots ar klientu",
+  "In repair": "Remontā",
+  "Handed over": "Nodots klientam",
+  "Declined by customer": "Klients atteicās",
+  "Work": "Darbs",
+  "Spare part": "Rezerves daļa",
+  "In the service": "Servisā",
+  "Invoices": "Rēķini",
+  "Invoices not sent": "Nenosūtīti rēķini",
+  "+ Take in a device": "+ Pieņemt iekārtu",
+  "Price list": "Cenrādis",
+  "Company details": "Rekvizīti",
+  "Search: customer, serial, number…": "Meklēt: klients, sērijas nr., numurs…",
+  "Customer repairs – internal invoices": "Klientu remonts – iekšējie rēķini",
+  "Exported": "Eksportēts",
+  "Invoice": "Rēķins",
+  "Repair": "Remonts",
+  "Customer": "Klients",
+  "Reg. No.": "Reģ. Nr.",
+  "VAT No.": "PVN Nr.",
+  "Device": "Iekārta",
+  "Without VAT": "Bez PVN",
+  "VAT": "PVN",
+  "Sent to accounting": "Nosūtīts grāmatvedībai",
+  "No.": "Nr.",
+  "Days": "Dienas",
+  "Open": "Atvērt",
+  "No repairs.": "Remontu nav.",
+  "Take in a customer device": "Pieņemt klienta iekārtu",
+  "Customer (company or person) *": "Klients (uzņēmums vai persona) *",
+  "Reg. No. / personal code": "Reģ. Nr. / personas kods",
+  "Address": "Adrese",
+  "Contact person": "Kontaktpersona",
+  "Phone": "Tālrunis",
+  "E-mail": "E-pasts",
+  "Serial number": "Sērijas numurs",
+  "— choose —": "— izvēlieties —",
+  "— other device —": "— cita iekārta —",
+  "Device (other)": "Iekārta (cita)",
+  "brand, model": "ražotājs, modelis",
+  "scan or type": "skenējiet vai ierakstiet",
+  "From the serial list: {} ({})": "No sērijas numuru saraksta: {} ({})",
+  "Serial number of the device": "Iekārtas sērijas numurs",
+  "Accessories (what was handed in)": "Komplektācija (kas nodots)",
+  "e.g. bottle holder, drip tray, power cable": "piem., pudeles turētājs, pilienu paplāte, strāvas vads",
+  "Visual condition": "Ārējais stāvoklis",
+  "scratches, dents …": "skrāpējumi, iespiedumi …",
+  "Fault reported by the customer *": "Klienta pieteiktais bojājums *",
+  "Fault reported by the customer": "Klienta pieteiktais bojājums",
+  "Intake date": "Pieņemšanas datums",
+  "Note": "Piezīme",
+  "Warranty case": "Garantijas gadījums",
+  "Enter the customer.": "Ievadiet klientu.",
+  "Enter the fault reported by the customer.": "Ievadiet klienta pieteikto bojājumu.",
+  "Enter the serial number or choose the model.": "Ievadiet sērijas numuru vai izvēlieties modeli.",
+  "Device taken in: {}.": "Iekārta pieņemta: {}.",
+  "Repair not found.": "Remonts nav atrasts.",
+  "+ from the price list…": "+ no cenrāža…",
+  "Description": "Apraksts",
+  "Unit": "Mērv.",
+  "Price €": "Cena €",
+  "Sum €": "Summa €",
+  "+ Free line": "+ Brīva rinda",
+  "Intake act": "Pieņemšanas akts",
+  "Defect act": "Defektācijas akts",
+  "Handover act": "Nodošanas akts",
+  "Print the invoice": "Drukāt rēķinu",
+  "what was found": "kas tika konstatēts",
+  "who approved": "kas saskaņoja",
+  "how: phone, e-mail …": "kā: tālrunis, e-pasts …",
+  "work done, parts replaced": "veiktie darbi, nomainītās detaļas",
+  "name of the receiver": "saņēmēja vārds, uzvārds",
+  "note for accounting (optional)": "piezīme grāmatvedībai (nav obligāti)",
+  "Customer and device": "Klients un iekārta",
+  "Contact": "Kontakti",
+  "Accessories": "Komplektācija",
+  "1. Defect report (diagnostics)": "1. Defektācija",
+  "Defects found": "Konstatētie defekti",
+  "Cause of the fault": "Bojājuma iemesls",
+  "Work needed": "Nepieciešamie darbi",
+  "Conclusion": "Secinājums",
+  "Diagnosed by": "Defektēja",
+  "Cost estimate / costs (used in the defect act, handover act and invoice):": "Izmaksu tāme / izmaksas (tiek izmantotas defektācijas aktā, nodošanas aktā un rēķinā):",
+  "Save the defect report": "Saglabāt defektāciju",
+  "Defect report saved.": "Defektācija saglabāta.",
+  "2. Customer approval": "2. Saskaņošana ar klientu",
+  "{} on {}{}{}.": "{} {}{}{}.",
+  "Customer person": "Klienta pārstāvis",
+  "How": "Kā",
+  "Customer approves": "Klients piekrīt",
+  "Customer declines": "Klients atsakās",
+  "Approval saved.": "Saskaņojums saglabāts.",
+  "Saved: the customer declined.": "Saglabāts: klients atteicās.",
+  "3. Repair": "3. Remonts",
+  "Work done": "Veiktie darbi",
+  "Repaired by": "Remontēja",
+  "Start the repair": "Sākt remontu",
+  "Repair started.": "Remonts uzsākts.",
+  "Repair finished – ready": "Remonts pabeigts – gatavs",
+  "The device is ready.": "Iekārta ir gatava.",
+  "4. Handover to the customer": "4. Nodošana klientam",
+  "Handed over on {} to {}.": "Nodota {} – {}.",
+  "Received by (customer)": "Saņēma (klients)",
+  "Hand over": "Nodot",
+  "Handed over to the customer.": "Nodota klientam.",
+  "5. Internal invoice for accounting": "5. Iekšējais rēķins grāmatvedībai",
+  "Invoice {} of {} · {} · {}": "Rēķins {} no {} · {} · {}",
+  "Prepare the invoice when the costs are final. Print it (or save as PDF) and send it to accounting.": "Sagatavojiet rēķinu, kad izmaksas ir galīgas. Izdrukājiet (vai saglabājiet kā PDF) un nosūtiet grāmatvedībai.",
+  "Prepare the invoice": "Sagatavot rēķinu",
+  "Update the invoice": "Atjaunot rēķinu",
+  "Invoice prepared.": "Rēķins sagatavots.",
+  "Invoice updated.": "Rēķins atjaunots.",
+  "Mark as sent to accounting": "Atzīmēt kā nosūtītu grāmatvedībai",
+  "Mark as not sent": "Atzīmēt kā nenosūtītu",
+  "Marked as sent to accounting.": "Atzīmēts kā nosūtīts grāmatvedībai.",
+  "Marked as not sent.": "Atzīmēts kā nenosūtīts.",
+  "History and status": "Vēsture un statuss",
+  "Change the status": "Mainīt statusu",
+  "Status changed.": "Statuss mainīts.",
+  "Delete the repair": "Dzēst remontu",
+  "Delete {} permanently? This cannot be undone.": "Dzēst {} neatgriezeniski? To nevar atsaukt.",
+  "Deleted.": "Izdzēsts.",
+  "Customer repair": "Klientu remonts",
+  "Unsaved costs": "Nesaglabātas izmaksas",
+  "The cost lines were changed but not saved. Close anyway?": "Izmaksu rindas mainītas, bet nav saglabātas. Tomēr aizvērt?",
+  "Print the intake act for the customer to sign?": "Izdrukāt pieņemšanas aktu klienta parakstam?",
+  "Print": "Drukāt",
+  "Price € (without VAT)": "Cena € (bez PVN)",
+  "Kind": "Veids",
+  "+ Add a line": "+ Pievienot rindu",
+  "VAT rate, %": "PVN likme, %",
+  "Company name": "Uzņēmuma nosaukums",
+  "Bank": "Banka",
+  "Account (IBAN)": "Konts (IBAN)",
+  "Conditions printed on the intake act": "Noteikumi pieņemšanas aktā",
+  "Repair price list": "Remonta cenrādis",
+  "Company details for the documents": "Rekvizīti dokumentiem",
+  "Saved.": "Saglabāts.",
+  "No permission for customer repairs.": "Nav tiesību klientu remontam.",
+  "Unknown status.": "Nezināms statuss.",
+  "Add the cost lines before preparing the invoice.": "Pirms rēķina sagatavošanas pievienojiet izmaksu rindas.",
+  "Only an administrator can delete a repair.": "Remontu var dzēst tikai administrators.",
+  "Only an administrator can change the price list and company details.": "Cenrādi un rekvizītus var mainīt tikai administrators.",
+  "taken in": "pieņemts",
+  "defect report": "defektācija",
+  "approved by customer": "saskaņots ar klientu",
+  "declined by customer": "klients atteicās",
+  "repair started": "remonts uzsākts",
+  "repair finished": "remonts pabeigts",
+  "handed over": "nodots klientam",
+  "invoice prepared": "rēķins sagatavots",
+  "invoice updated": "rēķins atjaunots",
+  "invoice sent to accounting": "rēķins nosūtīts grāmatvedībai",
+  "invoice not sent": "rēķins nav nosūtīts",
+  "Declined": "Atteikts",
+  "sent to accounting": "nosūtīts grāmatvedībai",
+  "not sent to accounting yet": "vēl nav nosūtīts grāmatvedībai",
+  "Take in the device": "Pieņemt iekārtu",
   "Imported: {} finished, {} written off.": "Importēts: {} gatavi, {} norakstīti.",
   "Upload the Power Apps Excel (or paste the table). Every \"Refurbished\" scan is a cooler finished and handed to the warehouse – it is counted against the most urgent request line of its model and country (or outside the list); \"To Scrap\" is written off. The model comes from the serial list, the country from the serial. Scans that were already imported are skipped, so the same file can be uploaded again.": "Augšupielādējiet Power Apps Excel (vai ielīmējiet tabulu). Katrs \"Refurbished\" skenējums ir gatavs un noliktavai nodots cooleris – tas tiek ieskaitīts steidzamākajā sava modeļa un valsts pieprasījuma rindā (vai ārpus saraksta); \"To Scrap\" tiek norakstīts. Modeli nosaka sērijas numuru saraksts, valsti – sērijas numurs. Jau importētie skenējumi tiek izlaisti, tāpēc to pašu failu var augšupielādēt atkārtoti.",
   "Power Apps scan": "Power Apps skenējums", "Power Apps: To Scrap": "Power Apps: To Scrap",
@@ -927,7 +1099,7 @@ const LV = {
 // ------------------------------------------------------------------------------------------
 const FIREBASE_CONFIG = { apiKey: "AIzaSyAZvMdud9u3Z_KfjQy20JeXZhUYwKAzHQQ", authDomain: "bcs-adazi.firebaseapp.com", projectId: "bcs-adazi", storageBucket: "bcs-adazi.firebasestorage.app", messagingSenderId: "439801242168", appId: "1:439801242168:web:9ae4bebd9ae106fb263ccd" };
 const FIREBASE_SDK = '10.12.2';
-const APP_VERSION = '3.3.1';
+const APP_VERSION = '3.4.0';
 const USER_DOMAIN = 'bcs.local'; // usernames without "@" become username@bcs.local in Firebase Auth
 
 // ------------------------------------------------------------------------------------------ constants
@@ -962,6 +1134,7 @@ const PERMISSIONS = {
   request: 'Depot requests – enter',
   planning: 'Weekly meeting – approve and plan',
   dispatch: 'Dispatch – mark what was sent',
+  repair: 'Customer repairs (paid repair zone)',
 };
 const DEFAULT_OPERATOR = ['demand', 'production', 'work_hours', 'inventory', 'transfers', 'tv'];
 const ROLE_LABEL = { admin: 'Administrator / Manager', operator: 'Service Centre / Warehouse', tv: 'TV display', depot: 'Depot (requests only)' };
@@ -998,7 +1171,7 @@ const DEFAULT_EMPLOYEES = [
 ];
 const DEFAULT_BONUS_LEVELS = [[1, 0.20], [2, 0.30], [3, 0.35], [4, 0.40], [5, 0.45], [6, 0.55]];
 const COLLECTIONS = ['config', 'users', 'models', 'employees', 'demand', 'production', 'hours', 'stock', 'movements', 'transfers',
-  'weekly', 'plans', 'counters', 'audit', 'bonus', 'trucks', 'stocksnaps', 'scrap', 'takein', 'serials'];
+  'weekly', 'plans', 'counters', 'audit', 'bonus', 'trucks', 'stocksnaps', 'scrap', 'takein', 'serials', 'repairs', 'repairs_cfg'];
 
 // ------------------------------------------------------------------------------------------ date helpers (local dates YYYY-MM-DD)
 const pad = (n, l = 2) => String(n).padStart(l, '0');
@@ -2051,6 +2224,43 @@ function createServices(store, session) {
     C.serials = null;
     return { total: entries.length, added: entries.length - before, file: Object.keys(map).length };
   }
+  // ---------------------------------------------------------------- customer / paid repairs
+  async function saveRepair(b, o) {
+    const ctx = ctxOf(o);
+    if (!can('repair')) throw bad('No permission for customer repairs.', 'FORBIDDEN');
+    if (b.status && !REP_STATUS[b.status]) throw bad('Unknown status.');
+    return tx(async t => {
+      const ts = nowTs();
+      let r = b.no ? await t.get(`repairs/${b.no}`) : null;
+      if (b.no && !r) throw bad('Repair not found.', 'NOT_FOUND');
+      if (!r) { const no = await nextNo(t, 'repair', 'REM-', 5); r = { no, status: 'received', createdAt: ts, uid: ctx.uid, user: ctx.user, log: [], lines: [], vatRate: 21 }; }
+      const prev = r.status;
+      for (const k of ['customer', 'device', 'intake', 'defect', 'approval', 'work', 'handover', 'warranty', 'vatRate']) if (b[k] !== undefined) r[k] = b[k];
+      if (b.lines !== undefined) r.lines = (b.lines || []).filter(l => String(l.text || '').trim() || Number(l.price)).map(l => ({ code: l.code || '', text: String(l.text || '').trim(), qty: Number(l.qty) || 0, unit: l.unit || '', price: round2(l.price), kind: l.kind || 'other' }));
+      if (b.status) r.status = b.status;
+      if (b.invoice === 'new') {
+        if (!r.lines.length) throw bad('Add the cost lines before preparing the invoice.');
+        if (!(r.invoice && r.invoice.no)) { const y = today().slice(0, 4); r.invoice = { no: await nextNo(t, `repinv${y}`, `IR-${y}-`, 4), date: today(), sentAt: '' }; }
+        r.invoice.by = ctx.user; if (b.invoiceNote !== undefined) r.invoice.note = b.invoiceNote;
+      }
+      if (b.invoiceSent !== undefined && r.invoice) r.invoice.sentAt = b.invoiceSent ? ts : '';
+      r.totals = repTotals(r.lines, r.vatRate); r.updatedAt = ts;
+      r.log = [...(r.log || []), { at: ts, user: ctx.user, action: b.action || (prev !== r.status ? `status ${r.status}` : 'saved') }].slice(-100);
+      t.set(`repairs/${r.no}`, r);
+      audit(t, ctx, 'Customer repairs', b.action || 'save', r.no, { status: r.status, customer: (r.customer || {}).name || '' });
+      return r;
+    });
+  }
+  async function deleteRepair(no, o) {
+    const ctx = ctxOf(o);
+    if (APP.me.role !== 'admin') throw bad('Only an administrator can delete a repair.', 'FORBIDDEN');
+    return tx(async t => { if (!(await t.get(`repairs/${no}`))) throw bad('Repair not found.', 'NOT_FOUND'); t.delete(`repairs/${no}`); audit(t, ctx, 'Customer repairs', 'delete', no, {}); });
+  }
+  async function saveRepairCfg(cfg, o) {
+    const ctx = ctxOf(o);
+    if (APP.me.role !== 'admin') throw bad('Only an administrator can change the price list and company details.', 'FORBIDDEN');
+    return tx(async t => { t.set('repairs_cfg/main', { ...cfg, updatedAt: nowTs(), user: ctx.user }); audit(t, ctx, 'Customer repairs', 'settings', 'price list / company', {}); });
+  }
   // Undo a Power Apps import (admin): removes its finished / written-off records and takes them back from the request lines and the KPI.
   async function undoImport(recs, o) {
     const ctx = ctxOf(o);
@@ -2525,7 +2735,7 @@ function createServices(store, session) {
     });
   }
 
-  return { registerTakeIn, saveSerials, loadSerials, undoImport, registerScrap, registerExtra, deleteUser, stockCount, setWeekClosed, decideMany, saveStockSnapshot, importModels, saveRequests, decideLine, saveTruck, cancelTruck, assignLines, loadLines, saveDayFte, createDemand, changeDemandQty, updateDemand, registerProduction, createHours, updateHours, createMovement, createTransfer, setTransferStatus,
+  return { registerTakeIn, saveSerials, loadSerials, undoImport, saveRepair, deleteRepair, saveRepairCfg, registerScrap, registerExtra, deleteUser, stockCount, setWeekClosed, decideMany, saveStockSnapshot, importModels, saveRequests, decideLine, saveTruck, cancelTruck, assignLines, loadLines, saveDayFte, createDemand, changeDemandQty, updateDemand, registerProduction, createHours, updateHours, createMovement, createTransfer, setTransferStatus,
     savePlan, saveEmployee, saveModel, saveSettings, saveUser, setOwnFlags, setLevelRate, addLevel, setEmployeeLevel, setBonusApproval, bootstrapDatabase };
 }
 
@@ -2979,6 +3189,7 @@ const ROUTES = [
   { id: 'service-center', label: 'Service Center', perm: 'production', view: () => viewServiceCenter },
   { id: 'floor', label: 'Service floor', perm: 'production', view: () => viewFloor },
   { id: 'service-stock', label: 'Service stock', perm: 'production', view: () => viewSvcStock },
+  { id: 'repairs', label: 'Customer repairs', perm: 'repair', view: () => viewRepairs },
   { id: 'work-hours', label: 'Work Hours', perm: 'work_hours', view: () => viewHours },
   { id: 'inventory', label: 'Inventory', perm: 'inventory', view: () => viewInventory },
   { id: 'transfers', label: 'Transfers', perm: 'transfers', view: () => viewTransfers },
@@ -3927,6 +4138,305 @@ async function viewSvcStock(root) {
   root.classList.add('svc-root');
   fill(root, page('Service stock', 'How many coolers of each type are in the service right now (taken in, not finished yet).'), body);
   await load(true);
+}
+
+// ================================================================ CUSTOMER / PAID REPAIRS (Maksas / Klientu remonta zona)
+// One record per customer device: intake → defect report → customer approval → repair → ready → handed over, with cost lines
+// (price list or free lines, VAT) and printable documents: intake / handover act, defect act and an internal invoice for accounting.
+const REP_STATUS = { received: 'Received', diagnosed: 'Diagnosed', approved: 'Approved by customer', repair: 'In repair', ready: 'Ready', handed: 'Handed over', declined: 'Declined by customer' };
+const REP_FLOW = ['received', 'diagnosed', 'approved', 'repair', 'ready', 'handed'];
+const REP_BADGE = { received: 'b-mute', diagnosed: 'b-warn', approved: 'b-warn', repair: 'b-warn', ready: 'b-ok', handed: 'b-ok', declined: 'b-bad' };
+const REP_KIND = { work: 'Work', part: 'Spare part', other: 'Other' };
+const round2 = (n) => Math.round((Number(n) || 0) * 100) / 100;
+function repTotals(lines, vat) {
+  const net = round2((lines || []).reduce((a, l) => a + (Number(l.qty) || 0) * (Number(l.price) || 0), 0));
+  const v = vat === '' || vat == null || !Number.isFinite(Number(vat)) ? 21 : Number(vat), tax = round2(net * v / 100);
+  return { net, vat: v, tax, gross: round2(net + tax) };
+}
+const eurR = (n) => `${(Number(n) || 0).toLocaleString('lv-LV', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €`;
+const REP_DEFAULT_CFG = {
+  company: { name: 'SIA "Culligan Baltics"', regNo: '', vatNo: '', address: '', bank: '', iban: '', phone: '', email: '' },
+  vatRate: 21,
+  terms: 'Klients piekrīt, ka iekārta tiek pārbaudīta (defektēta). Par remonta izmaksām klients tiek informēts un remonts tiek uzsākts tikai pēc klienta piekrišanas. Ja klients no remonta atsakās, var tikt piemērota maksa par diagnostiku saskaņā ar cenrādi.',
+  prices: [
+    { code: 'DIAG', text: 'Diagnostika (defektācija)', unit: 'gab.', price: 20, kind: 'work' },
+    { code: 'DARBS', text: 'Remonta darbs', unit: 'st.', price: 35, kind: 'work' },
+    { code: 'SAN', text: 'Sanitārā apstrāde (dezinfekcija)', unit: 'gab.', price: 25, kind: 'work' },
+  ],
+};
+const repCfg = () => { const c = C.repairCfg || {}; return { ...REP_DEFAULT_CFG, ...c, company: { ...REP_DEFAULT_CFG.company, ...(c.company || {}) }, prices: c.prices || REP_DEFAULT_CFG.prices }; };
+
+// ---------------------------------------------------------------- printable documents (A4, Latvian – for the customer and accounting)
+const escH = (v) => String(v == null ? '' : v).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+const nl2br = (v) => escH(v).replace(/\n/g, '<br>');
+function printHtml(title, inner) {
+  const css = `@page{size:A4;margin:14mm}*{box-sizing:border-box}body{font-family:Arial,Helvetica,sans-serif;font-size:11.5px;color:#111;margin:0}
+    h1{font-size:17px;margin:0 0 2px}h2{font-size:12.5px;margin:14px 0 5px;border-bottom:1px solid #999;padding-bottom:2px}
+    .top{display:flex;justify-content:space-between;gap:20px;margin-bottom:12px}.co{font-size:10.5px;line-height:1.45}.co b{font-size:12.5px}
+    .doc{text-align:right}.doc .no{font-size:13px;font-weight:bold}.muted{color:#555}
+    table{width:100%;border-collapse:collapse;margin:4px 0}td,th{border:1px solid #999;padding:4px 6px;vertical-align:top;text-align:left}
+    th{background:#eee;font-size:10.5px}td.k{width:32%;background:#f6f6f6;font-weight:bold}.num{text-align:right;white-space:nowrap}
+    .tot td{border:none;padding:2px 6px}.tot .g td{font-weight:bold;font-size:13px;border-top:1.5px solid #111}
+    .box{border:1px solid #999;padding:6px 8px;min-height:34px;margin:4px 0}.note{font-size:10.5px;margin-top:8px}
+    .sign{display:flex;gap:40px;margin-top:34px}.sign div{flex:1}.line{border-bottom:1px solid #111;height:30px;margin-bottom:3px}
+    .stamp{margin-top:6px;padding:5px 8px;border:1.5px dashed #b45309;color:#b45309;font-weight:bold;display:inline-block}`;
+  const fr = document.createElement('iframe');
+  fr.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0;visibility:hidden';
+  document.body.append(fr);
+  const d = fr.contentDocument;
+  d.open(); d.write(`<!DOCTYPE html><html lang="lv"><head><meta charset="utf-8"><title>${escH(title)}</title><style>${css}</style></head><body>${inner}</body></html>`); d.close();
+  setTimeout(() => { try { fr.contentWindow.focus(); fr.contentWindow.print(); } catch { /* ignore */ } setTimeout(() => fr.remove(), 60000); }, 300);
+}
+function docHead(title, no, date, sub) {
+  const c = repCfg().company, row = (l, v) => (v ? `<div>${escH(l)} ${escH(v)}</div>` : '');
+  return `<div class="top"><div class="co"><b>${escH(c.name)}</b>${row('Reģ. Nr.', c.regNo)}${row('PVN Nr.', c.vatNo)}${row('', c.address)}${row('Banka:', c.bank)}${row('Konts:', c.iban)}${row('Tālr.', c.phone)}${row('E-pasts:', c.email)}</div>
+    <div class="doc"><h1>${escH(title)}</h1><div class="no">Nr. ${escH(no)}</div><div>Datums: ${escH(dmy(date))}</div>${sub ? `<div class="muted">${escH(sub)}</div>` : ''}</div></div>`;
+}
+const kv = (rows) => `<table>${rows.filter(r => r[1] !== undefined).map(([k, v]) => `<tr><td class="k">${escH(k)}</td><td>${v === '' || v == null ? '&nbsp;' : nl2br(v)}</td></tr>`).join('')}</table>`;
+const custTable = (cu) => kv([['Klients', cu.name], ['Reģ. Nr. / personas kods', cu.regNo || ''], ['PVN Nr.', cu.vatNo || ''], ['Adrese', cu.address || ''], ['Kontaktpersona', cu.contact || ''], ['Tālrunis / e-pasts', [cu.phone, cu.email].filter(Boolean).join(' · ')]]);
+const devTable = (dv, extra = []) => kv([['Iekārta', [dv.model, dv.modelCode ? `(${dv.modelCode})` : ''].filter(Boolean).join(' ')], ['Sērijas numurs', dv.serial || ''], ...extra]);
+function linesTable(r, title = 'Izmaksas') {
+  const ls = r.lines || [], t = repTotals(ls, r.vatRate);
+  if (!ls.length) return `<h2>${escH(title)}</h2><div class="box muted">Izmaksas nav norādītas.</div>`;
+  return `<h2>${escH(title)}</h2><table><tr><th style="width:5%">#</th><th>Nosaukums</th><th class="num" style="width:9%">Daudz.</th><th style="width:8%">Mērv.</th><th class="num" style="width:13%">Cena, €</th><th class="num" style="width:14%">Summa, €</th></tr>
+    ${ls.map((l, i) => `<tr><td>${i + 1}</td><td>${escH(l.text)}</td><td class="num">${escH(l.qty)}</td><td>${escH(l.unit || '')}</td><td class="num">${eurR(l.price).replace(' €', '')}</td><td class="num">${eurR((Number(l.qty) || 0) * (Number(l.price) || 0)).replace(' €', '')}</td></tr>`).join('')}</table>
+    <table class="tot" style="width:45%;margin-left:55%"><tr><td>Summa bez PVN</td><td class="num">${eurR(t.net)}</td></tr><tr><td>PVN ${escH(t.vat)}%</td><td class="num">${eurR(t.tax)}</td></tr><tr class="g"><td>Kopā</td><td class="num">${eurR(t.gross)}</td></tr></table>`;
+}
+const signs = (l, lName, r, rName) => `<div class="sign"><div><div>${escH(l)}:</div><div class="line"></div><div class="muted">${escH(lName || 'vārds, uzvārds, paraksts')}</div></div><div><div>${escH(r)}:</div><div class="line"></div><div class="muted">${escH(rName || 'vārds, uzvārds, paraksts')}</div></div></div>`;
+function printRepairDoc(kind, r) {
+  const cu = r.customer || {}, dv = r.device || {}, it = r.intake || {}, df = r.defect || {}, wk = r.work || {}, ho = r.handover || {}, cfg = repCfg(), co = cfg.company.name;
+  if (kind === 'intake') return printHtml(`Pieņemšanas akts ${r.no}`, docHead('PIEŅEMŠANAS–NODOŠANAS AKTS', r.no, it.date || r.createdAt.slice(0, 10), 'iekārtas pieņemšana remontā / pārbaudē')
+    + `<h2>Klients</h2>${custTable(cu)}<h2>Iekārta</h2>${devTable(dv, [['Komplektācija', dv.accessories || ''], ['Ārējais stāvoklis', dv.condition || ''], ['Garantijas gadījums', r.warranty ? 'Jā' : 'Nē']])}
+    <h2>Klienta pieteiktais bojājums</h2><div class="box">${nl2br(dv.complaint)}</div>${it.note ? `<h2>Piezīmes</h2><div class="box">${nl2br(it.note)}</div>` : ''}
+    <div class="note">${nl2br(cfg.terms)}</div>${signs('Iekārtu nodeva (klients)', '', `Iekārtu pieņēma (${co})`, it.by || r.user)}`);
+  if (kind === 'defect') return printHtml(`Defektācijas akts ${r.no}`, docHead('DEFEKTĀCIJAS AKTS', r.no, df.date || today(), `pieņemta ${dmy(it.date || r.createdAt.slice(0, 10))}`)
+    + `<h2>Klients</h2>${custTable(cu)}<h2>Iekārta</h2>${devTable(dv, [['Garantijas gadījums', r.warranty ? 'Jā' : 'Nē']])}
+    <h2>Klienta pieteiktais bojājums</h2><div class="box">${nl2br(dv.complaint)}</div>
+    <h2>Konstatētie defekti</h2><div class="box">${nl2br(df.findings)}</div><h2>Bojājuma iemesls</h2><div class="box">${nl2br(df.cause)}</div>
+    <h2>Nepieciešamie darbi</h2><div class="box">${nl2br(df.work)}</div>${linesTable(r, 'Remonta izmaksu tāme')}
+    ${df.conclusion ? `<h2>Secinājums</h2><div class="box">${nl2br(df.conclusion)}</div>` : ''}
+    ${signs(`Defektēja (${co})`, df.by || '', 'Ar defektācijas aktu iepazinos un izmaksām piekrītu (klients)', '')}`);
+  if (kind === 'handover') return printHtml(`Nodošanas akts ${r.no}`, docHead('PIEŅEMŠANAS–NODOŠANAS AKTS', r.no, ho.date || today(), 'iekārtas nodošana klientam pēc remonta')
+    + `<h2>Klients</h2>${custTable(cu)}<h2>Iekārta</h2>${devTable(dv, [['Komplektācija', dv.accessories || '']])}
+    <h2>${r.status === 'declined' ? 'Klients no remonta atteicās' : 'Veiktie darbi'}</h2><div class="box">${nl2br(wk.done || (r.status === 'declined' ? 'Iekārta tiek atgriezta bez remonta.' : ''))}</div>
+    ${linesTable(r)}<div class="note">Iekārta nodota${r.status === 'declined' ? '' : ' darba kārtībā'}. Klientam pretenziju par iekārtas komplektāciju un ārējo stāvokli nav.</div>
+    ${signs(`Iekārtu nodeva (${co})`, ho.by || '', 'Iekārtu pieņēma (klients)', ho.receiver || '')}`);
+  if (kind === 'invoice') {
+    const inv = r.invoice || {};
+    return printHtml(`Rēķins ${inv.no}`, docHead('RĒĶINS', inv.no || '—', inv.date || today(), 'iekšējai lietošanai')
+      + `<div class="stamp">IEKŠĒJAI LIETOŠANAI – nodot grāmatvedībai rēķina izrakstīšanai</div>
+      <h2>Saņēmējs (maksātājs)</h2>${custTable(cu)}
+      <h2>Pamatojums</h2>${kv([['Remonts', r.no], ['Iekārta', `${dv.model || ''}${dv.serial ? `, s/n ${dv.serial}` : ''}`], ['Pieņemta remontā', dmy(it.date || r.createdAt.slice(0, 10))], ['Nodota klientam', ho.date ? dmy(ho.date) : '—'], ['Garantijas gadījums', r.warranty ? 'Jā' : 'Nē']])}
+      ${linesTable(r, 'Rēķina rindas')}${inv.note ? `<div class="note">${nl2br(inv.note)}</div>` : ''}
+      ${signs(`Sagatavoja (${co})`, inv.by || '', 'Saņēma grāmatvedība', '')}`);
+  }
+}
+
+// ---------------------------------------------------------------- screens
+function repCustomers() {
+  const m = new Map(); for (const r of C.repairs || []) if (r.customer && r.customer.name) m.set(r.customer.name.trim().toLowerCase(), r.customer);
+  return [...m.values()].sort((a, b) => a.name.localeCompare(b.name));
+}
+function repIntakeDlg() {
+  const err = errBox(), custs = repCustomers(), dl = h('datalist', { id: 'rep-cust' }, custs.map(c => h('option', { value: c.name })));
+  const f = {};
+  const inp = (k, attrs = {}) => (f[k] = h('input', { name: k, autocomplete: 'off', ...attrs }));
+  const ta = (k, attrs = {}) => (f[k] = h('textarea', { name: k, rows: 2, ...attrs }));
+  const models = S.models(false);
+  f.modelCode = sel('modelCode', [['', '— choose —'], ...models.map(m => [m.code, `${m.name} (${m.code})`]), ['other', '— other device —']], '');
+  const otherBox = h('div', { class: 'hidden' }, field('Device (other)', inp('modelText', { placeholder: 'brand, model' })));
+  f.modelCode.onchange = () => otherBox.classList.toggle('hidden', f.modelCode.value !== 'other');
+  const fillCust = () => { const c = custs.find(x => x.name.toLowerCase() === f.name.value.trim().toLowerCase()); if (c) for (const k of ['regNo', 'vatNo', 'address', 'contact', 'phone', 'email']) if (!f[k].value) f[k].value = c[k] || ''; };
+  const snIn = inp('serial', { placeholder: 'scan or type', autocapitalize: 'characters', spellcheck: 'false' });
+  const snHint = h('div', { class: 'small muted' });
+  const onSn = () => { const sn = serialFromCode(snIn.value); if (!sn) return fill(snHint); const md = modelOfSerial(sn); if (md && !f.modelCode.value) { f.modelCode.value = md; f.modelCode.onchange(); }
+    fill(snHint, md ? T(`From the serial list: ${S.model(md).name} (${md})`) : ''); };
+  snIn.addEventListener('change', onSn); snIn.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); onSn(); } });
+  APP.svc.loadSerials().catch(() => null);
+  const camBtn = h('button', { type: 'button', class: 'ghost', onclick: () => cameraScan(async (sn) => { snIn.value = sn; onSn();
+    setTimeout(() => { const d = document.querySelector('dialog.cam'); if (d) [...d.querySelectorAll('.cam-btn')].pop().click(); }, 500); return { ok: true, text: '' }; }, T('Serial number of the device')) }, '📷');
+  inp('name', { list: 'rep-cust', required: '' }).addEventListener('change', fillCust);
+  const warranty = h('input', { type: 'checkbox', style: 'min-height:auto' });
+  const body = h('div', {}, dl,
+    h('h3', {}, 'Customer'),
+    h('div', { class: 'form' }, field('Customer (company or person) *', f.name), field('Reg. No. / personal code', inp('regNo')), field('VAT No.', inp('vatNo')), field('Address', inp('address'), 'wide'),
+      field('Contact person', inp('contact')), field('Phone', inp('phone', { type: 'tel' })), field('E-mail', inp('email', { type: 'email' }))),
+    h('h3', {}, 'Device'),
+    h('div', { class: 'form' }, field('Serial number', h('div', { class: 'rowflex', style: 'flex-wrap:nowrap;gap:6px' }, snIn, camBtn)), field('Model', f.modelCode), otherBox, h('div', { class: 'wide' }, snHint),
+      field('Accessories (what was handed in)', inp('accessories', { placeholder: 'e.g. bottle holder, drip tray, power cable' }), 'wide'),
+      field('Visual condition', inp('condition', { placeholder: 'scratches, dents …' }), 'wide'),
+      field('Fault reported by the customer *', ta('complaint', { rows: 3 }), 'wide'),
+      field('Intake date', inp('date', { type: 'date', value: today() })), field('Note', inp('note')),
+      h('label', { class: 'f wide', style: 'flex-direction:row;gap:8px;align-items:center' }, warranty, 'Warranty case')),
+    err);
+  dialog('Take in a customer device', body, (close) => [h('button', { class: 'ghost', onclick: close }, 'Cancel'), h('button', { onclick: async (e) => {
+    try {
+      const v = (k) => (f[k] ? String(f[k].value || '').trim() : '');
+      if (!v('name')) throw bad('Enter the customer.'); if (!v('complaint')) throw bad('Enter the fault reported by the customer.');
+      if (!v('modelCode') && !v('serial')) throw bad('Enter the serial number or choose the model.');
+      const md = v('modelCode') && v('modelCode') !== 'other' ? S.model(v('modelCode')) : null;
+      const rec = await run(e.currentTarget, () => APP.svc.saveRepair({ action: 'taken in', status: 'received', warranty: warranty.checked,
+        customer: { name: v('name'), regNo: v('regNo'), vatNo: v('vatNo'), address: v('address'), contact: v('contact'), phone: v('phone'), email: v('email') },
+        device: { serial: serialFromCode(v('serial')) || v('serial'), modelCode: md ? md.code : '', model: md ? md.name : v('modelText'), type: md ? md.type : '', accessories: v('accessories'), condition: v('condition'), complaint: v('complaint') },
+        intake: { date: v('date') || today(), by: APP.me.displayName || '', note: v('note') }, lines: [], vatRate: repCfg().vatRate }));
+      close(); toast(T(`Device taken in: ${rec.no}.`)); C.repairs = [...(C.repairs || []).filter(x => x.no !== rec.no), rec];
+      setTimeout(() => repairDlg(rec.no, true), 300);
+    } catch (x) { showErr(err, x); }
+  } }, 'Take in the device')]);
+}
+
+function repLinesEditor(lines, vat, onChange) {
+  const box = h('div');
+  const draw = () => {
+    const t = repTotals(lines, vat), cfg = repCfg();
+    const add = sel('add', [['', T('+ from the price list…')], ...cfg.prices.map((p, i) => [String(i), `${p.text} – ${eurR(p.price)}/${p.unit}`])], '', { onchange: (e) => { const p = cfg.prices[Number(e.target.value)]; if (p) { lines.push({ code: p.code || '', text: p.text, qty: 1, unit: p.unit || 'gab.', price: Number(p.price) || 0, kind: p.kind || 'work' }); onChange(); draw(); } } });
+    const head = h('thead', {}, h('tr', {}, ...['Description', 'Qty', 'Unit', 'Price €', 'Sum €', ''].map((x, i) => h('th', { class: i && i < 5 ? 'num' : '' }, x))));
+    const rowsEl = lines.map((l, i) => h('tr', {},
+      h('td', {}, h('input', { value: l.text, style: 'width:100%;min-width:200px', oninput: (e) => { l.text = e.target.value; onChange(); } })),
+      h('td', { class: 'num' }, h('input', { type: 'number', step: '0.01', min: '0', value: l.qty, style: 'width:70px', oninput: (e) => { l.qty = Number(e.target.value) || 0; onChange(); upd(); } })),
+      h('td', {}, h('input', { value: l.unit || '', style: 'width:60px', oninput: (e) => { l.unit = e.target.value; onChange(); } })),
+      h('td', { class: 'num' }, h('input', { type: 'number', step: '0.01', min: '0', value: l.price, style: 'width:90px', oninput: (e) => { l.price = Number(e.target.value) || 0; onChange(); upd(); } })),
+      h('td', { class: 'num', 'data-sum': i }, eurR(l.qty * l.price)),
+      h('td', {}, h('button', { class: 'sm ghost', type: 'button', onclick: () => { lines.splice(i, 1); onChange(); draw(); } }, '✕'))));
+    const foot = h('tfoot', {},
+      h('tr', {}, h('td', { colspan: 4, class: 'num' }, T('Without VAT')), h('td', { class: 'num', 'data-t': 'net' }, eurR(t.net)), h('td')),
+      h('tr', {}, h('td', { colspan: 4, class: 'num' }, `${T('VAT')} ${t.vat}%`), h('td', { class: 'num', 'data-t': 'tax' }, eurR(t.tax)), h('td')),
+      h('tr', {}, h('td', { colspan: 4, class: 'num' }, h('b', {}, T('Total'))), h('td', { class: 'num', 'data-t': 'gross' }, h('b', {}, eurR(t.gross))), h('td')));
+    const freeBtn = h('button', { type: 'button', class: 'ghost sm', onclick: () => { lines.push({ code: '', text: '', qty: 1, unit: 'gab.', price: 0, kind: 'other' }); onChange(); draw(); } }, '+ Free line');
+    fill(box, h('div', { class: 'tbl-wrap' }, h('table', {}, head, h('tbody', {}, ...rowsEl), foot)), h('div', { class: 'rowflex', style: 'gap:8px;margin-top:6px' }, add, freeBtn));
+  };
+  const upd = () => { const t = repTotals(lines, vat); lines.forEach((l, i) => { const c = box.querySelector(`[data-sum="${i}"]`); if (c) c.textContent = eurR(l.qty * l.price); });
+    for (const k of ['net', 'tax', 'gross']) { const c = box.querySelector(`[data-t="${k}"]`); if (c) c.textContent = eurR(t[k]); } };
+  draw(); return box;
+}
+
+function repairDlg(no, offerPrint) {
+  let r = (C.repairs || []).find(x => x.no === no); if (!r) return toast(T('Repair not found.'), 'err');
+  r = clone(r);
+  const err = errBox(), body = h('div'), admin = APP.me.role === 'admin';
+  let dirty = false; const lines = (r.lines || []).map(l => ({ ...l }));
+  const save = async (btn, patch, msg) => { try { const nr = await run(btn, () => APP.svc.saveRepair({ no: r.no, lines, ...patch })); dirty = false; err.classList.add('hidden'); toast(T(msg || 'Saved.')); if (nr) r = clone(nr); draw(); } catch (x) { showErr(err, x); } };
+  const txt = (val, rows = 3, ph = '') => h('textarea', { rows, placeholder: ph }, val || '');
+  const pbtn = (kind, label) => h('button', { class: 'ghost sm', type: 'button', onclick: () => printRepairDoc(kind, { ...r, lines }) }, `🖨 ${T(label)}`);
+  function draw() {
+    const st = r.status, idx = REP_FLOW.indexOf(st), cu = r.customer || {}, dv = r.device || {}, df = r.defect || {}, wk = r.work || {}, ho = r.handover || {}, ap = r.approval || {}, inv = r.invoice || {};
+    const steps = h('div', { class: 'rep-steps' }, ...REP_FLOW.map((s, i) => h('div', { class: `rep-step ${st === s ? 'on' : i < idx ? 'done' : ''}` }, T(REP_STATUS[s]))), st === 'declined' ? h('div', { class: 'rep-step bad on' }, T(REP_STATUS.declined)) : null);
+    const dF = txt(df.findings, 3, T('what was found')), dC = txt(df.cause, 2), dW = txt(df.work, 2), dCo = txt(df.conclusion, 2), dBy = h('input', { value: df.by || APP.me.displayName || '' });
+    const aP = h('input', { value: ap.person || cu.contact || '', placeholder: T('who approved') }), aN = h('input', { value: ap.note || '', placeholder: T('how: phone, e-mail …') });
+    const wD = txt(wk.done, 3, T('work done, parts replaced')), wBy = h('input', { value: wk.by || APP.me.displayName || '' });
+    const hR = h('input', { value: ho.receiver || cu.contact || '', placeholder: T('name of the receiver') }), hD = h('input', { type: 'date', value: ho.date || today() });
+    const iN = h('input', { value: inv.note || '', placeholder: T('note for accounting (optional)') });
+    const statusSel = sel('st', Object.entries(REP_STATUS).map(([k, l]) => [k, T(l)]), st);
+    const sec = (title, ...c) => h('div', { class: 'card rep-sec' }, h('h3', { style: 'margin-top:0' }, title), ...c);
+    fill(body,
+      h('div', { class: 'rowflex', style: 'flex-wrap:wrap;gap:8px;margin-bottom:8px' }, h('span', { class: `b ${REP_BADGE[st]}` }, T(REP_STATUS[st])), h('b', {}, cu.name), h('span', { class: 'muted' }, `${dv.model || ''}${dv.serial ? ` · ${dv.serial}` : ''}`), h('span', { class: 'spacer' }),
+        pbtn('intake', 'Intake act'), df.findings ? pbtn('defect', 'Defect act') : null, ['ready', 'handed', 'declined'].includes(st) ? pbtn('handover', 'Handover act') : null, inv.no ? pbtn('invoice', 'Invoice') : null),
+      steps, err,
+      h('details', { class: 'card rep-sec' }, h('summary', {}, h('b', {}, T('Customer and device')), ` – ${cu.name}, ${dv.model || ''} ${dv.serial || ''}`),
+        h('div', { class: 'small', style: 'margin-top:8px;line-height:1.6' },
+          h('div', {}, `${T('Customer')}: ${[cu.name, cu.regNo, cu.vatNo, cu.address].filter(Boolean).join(' · ')}`), h('div', {}, `${T('Contact')}: ${[cu.contact, cu.phone, cu.email].filter(Boolean).join(' · ') || '—'}`),
+          h('div', {}, `${T('Device')}: ${dv.model || '—'} ${dv.modelCode ? `(${dv.modelCode})` : ''} · s/n ${dv.serial || '—'}`), h('div', {}, `${T('Accessories')}: ${dv.accessories || '—'} · ${T('Visual condition')}: ${dv.condition || '—'}`),
+          h('div', {}, `${T('Fault reported by the customer')}: ${dv.complaint || '—'}`), h('div', {}, `${T('Taken in')}: ${dmy((r.intake || {}).date)} · ${(r.intake || {}).by || r.user}${r.warranty ? ` · ${T('Warranty case')}` : ''}`))),
+      sec(T('1. Defect report (diagnostics)'), h('div', { class: 'form' }, field('Defects found', dF, 'wide'), field('Cause of the fault', dC, 'wide'), field('Work needed', dW, 'wide'), field('Conclusion', dCo, 'wide'), field('Diagnosed by', dBy)),
+        h('div', { class: 'small muted', style: 'margin:8px 0 4px' }, 'Cost estimate / costs (used in the defect act, handover act and invoice):'),
+        repLinesEditor(lines, r.vatRate, () => { dirty = true; }),
+        h('div', { class: 'rowflex', style: 'margin-top:10px' }, h('button', { onclick: (e) => save(e.currentTarget, { action: 'defect report', defect: { findings: dF.value, cause: dC.value, work: dW.value, conclusion: dCo.value, by: dBy.value, date: df.date || today() }, status: st === 'received' ? 'diagnosed' : st }, 'Defect report saved.') }, 'Save the defect report'))),
+      sec(T('2. Customer approval'), ap.date ? h('div', { class: ap.declined ? 'msg warn' : 'msg ok' }, `${T(ap.declined ? 'Declined' : 'Approved')} ${dmy(ap.date)}${ap.person ? ` · ${ap.person}` : ''}${ap.note ? ` (${ap.note})` : ''}`) : null,
+        h('div', { class: 'form' }, field('Customer person', aP), field('How', aN)),
+        h('div', { class: 'rowflex', style: 'margin-top:8px;gap:8px' },
+          h('button', { onclick: (e) => save(e.currentTarget, { action: 'approved by customer', approval: { date: today(), person: aP.value, note: aN.value, by: APP.me.displayName }, status: ['received', 'diagnosed', 'declined'].includes(st) ? 'approved' : st }, 'Approval saved.') }, 'Customer approves'),
+          h('button', { class: 'ghost', onclick: (e) => save(e.currentTarget, { action: 'declined by customer', approval: { date: today(), person: aP.value, note: aN.value, by: APP.me.displayName, declined: true }, status: 'declined' }, 'Saved: the customer declined.') }, 'Customer declines'))),
+      sec(T('3. Repair'), h('div', { class: 'form' }, field('Work done', wD, 'wide'), field('Repaired by', wBy)),
+        h('div', { class: 'rowflex', style: 'margin-top:8px;gap:8px' },
+          ['received', 'diagnosed', 'approved'].includes(st) ? h('button', { class: 'ghost', onclick: (e) => save(e.currentTarget, { action: 'repair started', work: { ...wk, done: wD.value, by: wBy.value, started: today() }, status: 'repair' }, 'Repair started.') }, 'Start the repair') : null,
+          h('button', { onclick: (e) => save(e.currentTarget, { action: 'repair finished', work: { ...wk, done: wD.value, by: wBy.value, finished: today() }, status: ['handed'].includes(st) ? st : 'ready' }, 'The device is ready.') }, 'Repair finished – ready'))),
+      sec(T('4. Handover to the customer'), ho.date && st === 'handed' ? h('div', { class: 'msg ok' }, T(`Handed over on ${dmy(ho.date)} to ${ho.receiver || '—'}.`)) : null,
+        h('div', { class: 'form' }, field('Received by (customer)', hR), field('Date', hD)),
+        h('div', { class: 'rowflex', style: 'margin-top:8px' }, h('button', { onclick: (e) => save(e.currentTarget, { action: 'handed over', handover: { receiver: hR.value, date: hD.value || today(), by: APP.me.displayName }, status: 'handed' }, 'Handed over to the customer.') }, 'Hand over'))),
+      sec(T('5. Internal invoice for accounting'),
+        inv.no ? h('div', { class: inv.sentAt ? 'msg ok' : 'msg warn' }, `${T('Invoice')} ${inv.no} · ${dmy(inv.date)} · ${eurR(repTotals(lines, r.vatRate).gross)} · ${inv.sentAt ? `${T('sent to accounting')} ${dmyt(inv.sentAt)}` : T('not sent to accounting yet')}`) : h('div', { class: 'small muted' }, 'Prepare the invoice when the costs are final. Print it (or save as PDF) and send it to accounting.'),
+        h('div', { class: 'form', style: 'margin-top:6px' }, field('Note', iN, 'wide')),
+        h('div', { class: 'rowflex', style: 'margin-top:8px;gap:8px' },
+          h('button', { disabled: lines.length ? null : 'disabled', onclick: (e) => save(e.currentTarget, { action: inv.no ? 'invoice updated' : 'invoice prepared', invoice: 'new', invoiceNote: iN.value }, inv.no ? 'Invoice updated.' : 'Invoice prepared.') }, inv.no ? 'Update the invoice' : 'Prepare the invoice'),
+          inv.no ? pbtn('invoice', 'Print the invoice') : null,
+          inv.no ? h('button', { class: 'ghost', onclick: (e) => save(e.currentTarget, { action: inv.sentAt ? 'invoice not sent' : 'invoice sent to accounting', invoiceSent: !inv.sentAt }, inv.sentAt ? 'Marked as not sent.' : 'Marked as sent to accounting.') }, inv.sentAt ? 'Mark as not sent' : 'Mark as sent to accounting') : null)),
+      h('details', { class: 'card rep-sec' }, h('summary', {}, h('b', {}, T('History and status'))),
+        h('div', { class: 'small', style: 'margin:8px 0' }, ...(r.log || []).slice().reverse().map(l => h('div', {}, `${dmyt(l.at)} · ${l.user} · ${T(l.action)}`))),
+        h('div', { class: 'rowflex', style: 'gap:8px' }, statusSel, h('button', { class: 'ghost sm', onclick: (e) => save(e.currentTarget, { action: `status changed to ${statusSel.value}`, status: statusSel.value }, 'Status changed.') }, 'Change the status'),
+          admin ? h('button', { class: 'sm danger', onclick: async () => { if (!await confirmBox('Delete the repair', T(`Delete ${r.no} permanently? This cannot be undone.`), 'Delete')) return; try { await APP.svc.deleteRepair(r.no); toast(T('Deleted.')); d.close(); } catch (x) { showErr(err, x); } } }, 'Delete') : null)));
+  }
+  draw();
+  const d = dialog(`${r.no} · ${T('Customer repair')}`, body, (close) => [h('button', { class: 'ghost', onclick: async () => { if (dirty && !await confirmBox('Unsaved costs', T('The cost lines were changed but not saved. Close anyway?'), 'Close')) return; close(); } }, 'Close')]);
+  d.classList.add('rep-dlg');
+  if (offerPrint) setTimeout(async () => { if (await confirmBox('Intake act', T('Print the intake act for the customer to sign?'), 'Print')) printRepairDoc('intake', r); }, 300);
+}
+
+function repCfgDlg(part) {
+  const cfg = clone(repCfg()), err = errBox();
+  let content;
+  if (part === 'prices') {
+    const box = h('div');
+    const draw = () => fill(box, h('div', { class: 'tbl-wrap' }, h('table', {}, h('thead', {}, h('tr', {}, ...['Code', 'Name', 'Unit', 'Price € (without VAT)', 'Kind', ''].map(x => h('th', {}, x)))),
+      h('tbody', {}, ...cfg.prices.map((p, i) => h('tr', {}, h('td', {}, h('input', { value: p.code || '', style: 'width:80px', oninput: e => { p.code = e.target.value; } })),
+        h('td', {}, h('input', { value: p.text || '', style: 'min-width:220px', oninput: e => { p.text = e.target.value; } })), h('td', {}, h('input', { value: p.unit || '', style: 'width:60px', oninput: e => { p.unit = e.target.value; } })),
+        h('td', {}, h('input', { type: 'number', step: '0.01', value: p.price, style: 'width:100px', oninput: e => { p.price = Number(e.target.value) || 0; } })),
+        h('td', {}, sel('k', Object.entries(REP_KIND).map(([k, l]) => [k, T(l)]), p.kind || 'work', { onchange: e => { p.kind = e.target.value; } })),
+        h('td', {}, h('button', { class: 'sm ghost', onclick: () => { cfg.prices.splice(i, 1); draw(); } }, '✕'))))))),
+      h('button', { class: 'ghost sm', style: 'margin-top:6px', onclick: () => { cfg.prices.push({ code: '', text: '', unit: 'gab.', price: 0, kind: 'part' }); draw(); } }, '+ Add a line'));
+    const vat = h('input', { type: 'number', step: '0.1', value: cfg.vatRate, style: 'width:90px', oninput: e => { cfg.vatRate = Number(e.target.value); } });
+    draw(); content = h('div', {}, box, h('div', { class: 'form', style: 'margin-top:10px' }, field('VAT rate, %', vat)));
+  } else {
+    const c = cfg.company, inp = (k, l, w) => field(l, h('input', { value: c[k] || '', oninput: e => { c[k] = e.target.value; } }), w);
+    const terms = h('textarea', { rows: 4, oninput: e => { cfg.terms = e.target.value; } }, cfg.terms || '');
+    content = h('div', { class: 'form' }, inp('name', 'Company name', 'wide'), inp('regNo', 'Reg. No.'), inp('vatNo', 'VAT No.'), inp('address', 'Address', 'wide'), inp('bank', 'Bank'), inp('iban', 'Account (IBAN)'), inp('phone', 'Phone'), inp('email', 'E-mail'),
+      field('Conditions printed on the intake act', terms, 'wide'));
+  }
+  dialog(part === 'prices' ? 'Repair price list' : 'Company details for the documents', h('div', {}, content, err), (close) => [h('button', { class: 'ghost', onclick: close }, 'Cancel'),
+    h('button', { onclick: async (e) => { try { await run(e.currentTarget, () => APP.svc.saveRepairCfg({ company: cfg.company, vatRate: cfg.vatRate, terms: cfg.terms, prices: cfg.prices.filter(p => p.text) })); toast(T('Saved.')); close(); } catch (x) { showErr(err, x); } } }, 'Save')]);
+}
+
+async function viewRepairs(root) {
+  let tab = SS.get('bcs_rep_tab') || 'active', q = '';
+  const body = h('div'), tabs = h('div', { class: 'tabs' }), admin = APP.me.role === 'admin';
+  C.repairs = C.repairs || [];
+  async function load() {
+    const TABS = [['active', 'In the service'], ['done', 'Handed over'], ['invoices', 'Invoices'], ['all', 'All']];
+    fill(tabs, ...TABS.map(([k, l]) => h('button', { class: tab === k ? 'on' : '', onclick: () => { tab = k; SS.set('bcs_rep_tab', k); load(); } }, l)));
+    if (dialogOpen()) return;
+    const all = C.repairs.slice().sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
+    const count = (s) => all.filter(r => r.status === s).length;
+    const ql = q.trim().toLowerCase();
+    let rows = tab === 'active' ? all.filter(r => !['handed'].includes(r.status) && !(r.status === 'declined' && (r.handover || {}).date))
+      : tab === 'done' ? all.filter(r => r.status === 'handed' || (r.status === 'declined' && (r.handover || {}).date))
+        : tab === 'invoices' ? all.filter(r => r.invoice && r.invoice.no) : all;
+    if (ql) rows = rows.filter(r => JSON.stringify([r.no, r.customer, r.device, (r.invoice || {}).no]).toLowerCase().includes(ql));
+    const ageD = (r) => Math.max(0, Math.round((Date.parse(today()) - Date.parse((r.intake || {}).date || r.createdAt.slice(0, 10))) / 864e5));
+    const search = h('input', { type: 'search', placeholder: T('Search: customer, serial, number…'), value: q, style: 'min-width:240px', oninput: (e) => { q = e.target.value; clearTimeout(search._t); search._t = setTimeout(() => { load().then(() => { const s = document.querySelector('.rep-search'); if (s) { s.focus(); s.setSelectionRange(s.value.length, s.value.length); } }); }, 250); } });
+    search.classList.add('rep-search');
+    const notSent = all.filter(r => r.invoice && r.invoice.no && !r.invoice.sentAt);
+    fill(body,
+      h('div', { class: 'card' }, h('div', { class: 'floor-stats' },
+        ...['received', 'diagnosed', 'approved', 'repair', 'ready'].map(s => h('div', {}, h('span', {}, T(REP_STATUS[s])), h('b', {}, count(s)))),
+        h('div', {}, h('span', {}, 'Invoices not sent'), h('b', { style: notSent.length ? 'color:var(--red)' : '' }, notSent.length)),
+        h('div', { class: 'floor-actions' }, h('button', { onclick: () => repIntakeDlg() }, '+ Take in a device'),
+          admin ? h('button', { class: 'ghost', onclick: () => repCfgDlg('prices') }, 'Price list') : null, admin ? h('button', { class: 'ghost', onclick: () => repCfgDlg('company') }, 'Company details') : null))),
+      h('div', { class: 'card' }, h('div', { class: 'rowflex', style: 'margin-bottom:10px;gap:8px;flex-wrap:wrap' }, search, h('span', { class: 'spacer' }),
+        tab === 'invoices' ? h('button', { class: 'ghost sm', onclick: () => exportReport('repair_invoices', [{ name: 'Invoices', title: 'Customer repairs – internal invoices', subtitle: `${T('Exported')} ${nowTs()}`,
+          rows: rows.map(r => { const t = repTotals(r.lines, r.vatRate); return { inv: r.invoice.no, date: r.invoice.date, rep: r.no, cust: (r.customer || {}).name, reg: (r.customer || {}).regNo, vatNo: (r.customer || {}).vatNo, dev: `${(r.device || {}).model || ''} ${(r.device || {}).serial || ''}`, net: t.net, tax: t.tax, gross: t.gross, sent: r.invoice.sentAt ? r.invoice.sentAt.slice(0, 10) : '' }; }),
+          columns: [{ header: 'Invoice', key: 'inv' }, { header: 'Date', key: 'date', date: true }, { header: 'Repair', key: 'rep' }, { header: 'Customer', key: 'cust', width: 26 }, { header: 'Reg. No.', key: 'reg' }, { header: 'VAT No.', key: 'vatNo' }, { header: 'Device', key: 'dev', width: 26 },
+            { header: 'Without VAT', key: 'net' }, { header: 'VAT', key: 'tax' }, { header: 'Total', key: 'gross' }, { header: 'Sent to accounting', key: 'sent', date: true }] }]) }, '⬇ Excel') : null),
+        table([{ label: 'No.', render: r => h('b', {}, r.no) }, { label: 'Customer', render: r => (r.customer || {}).name || '' },
+          { label: 'Device', render: r => h('div', {}, h('div', {}, (r.device || {}).model || '—'), h('div', { class: 'small muted' }, (r.device || {}).serial || '')) },
+          { label: 'Status', render: r => h('span', { class: `b ${REP_BADGE[r.status]}` }, T(REP_STATUS[r.status])) },
+          { label: 'Taken in', render: r => dmy((r.intake || {}).date || r.createdAt.slice(0, 10)), hide: 'sm' }, { label: 'Days', render: r => (['handed'].includes(r.status) ? '' : ageD(r)), num: 1, hide: 'sm' },
+          { label: 'Total', render: r => (r.lines && r.lines.length ? eurR(repTotals(r.lines, r.vatRate).gross) : ''), num: 1 },
+          { label: 'Invoice', render: r => (r.invoice && r.invoice.no ? h('span', { class: `b ${r.invoice.sentAt ? 'b-ok' : 'b-warn'}` }, `${r.invoice.no}${r.invoice.sentAt ? ' ✓' : ''}`) : ''), hide: 'sm' },
+          { label: '', render: r => h('button', { class: 'sm', onclick: () => repairDlg(r.no) }, 'Open') }], rows, { empty: 'No repairs.' })));
+  }
+  APP.refresh = load;
+  fill(root, page('Customer repairs', 'Paid / customer repair zone: customer devices taken into service – defect report, costs, customer approval, repair, handover, and an internal invoice for accounting.'), tabs, body);
+  await Promise.all([viewListen({ coll: 'repairs' }, v => { C.repairs = v; }), viewListen({ doc: 'repairs_cfg/main' }, v => { C.repairCfg = v; })]);
+  await load();
 }
 
 // Earlier Power Apps imports, with undo (admin).

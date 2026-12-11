@@ -216,6 +216,17 @@ service cloud.firestore {
     }
 
     // ---------------------------------------------------------------- running numbers (DEM-, PRD-, TRF-, TRK-): only increase
+    // ---------------------------------------------------------------- customer / paid repairs (permission "repair")
+    match /repairs/{id} {
+      allow read: if can('repair');
+      allow create, update: if can('repair');
+      allow delete: if isAdmin();
+    }
+    match /repairs_cfg/{id} {
+      allow read: if can('repair');
+      allow write: if isAdmin();
+    }
+
     match /counters/{id} {
       allow read: if notTv();
       allow create: if isAdmin() || (notTv() && request.resource.data.n is int && request.resource.data.n >= 1 && request.resource.data.n <= 200);
