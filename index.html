@@ -339,6 +339,13 @@ dialog.cam::backdrop { background: #000; }
 .svc-type td { background: var(--soft); border-top: 2px solid var(--line); }
 .svc-row:hover td { background: #f8fafc; }
 .svc-root tfoot td { border-top: 2px solid var(--line); }
+
+/* ---- v3.3.1 TV service stock */
+.tv-svc .tv-cols, .tv-svc .tv-row { grid-template-columns: 1fr repeat(3, 12%) 11% 12%; }
+.tv-svc .tv-typerow { background: var(--soft); }
+.tv-svc .tv-typerow .tv-model { font-size: 1.7vw; font-weight: 800; letter-spacing: .5px; }
+.tv-age { justify-self: center; padding: 6px 14px; border-radius: 10px; font-weight: 800; font-size: 1.1em; }
+.tv-age.ok { background: #16a34a; color: #fff; } .tv-age.warn { background: #f59e0b; color: #111; } .tv-age.bad { background: #dc2626; color: #fff; }
 </style>
 </head>
 <body>
@@ -898,6 +905,10 @@ const LV = {
   "Coolers taken into service in the dirty zone and not yet finished or written off. Click a model to see the serial numbers. Data of the {} days before today, updated {}.": "Cooleri, kas paņemti servisā netīrajā zonā un vēl nav pabeigti vai norakstīti. Noklikšķiniet uz modeļa, lai redzētu sērijas numurus. Dati par {} dienām līdz šodienai, atjaunoti {}.",
   "Service stock – coolers in service": "Servisa krājums – cooleri servisā",
   "Days in service": "Dienas servisā",
+  "Service stock · Coolers in service now": "Servisa krājums · Cooleri servisā tagad",
+  "Show the service stock": "Rādīt servisa krājumu",
+  "TYPE · COOLER MODEL": "TIPS · COOLERA MODELIS",
+  "OLDEST": "VECĀKAIS",
   "Imported: {} finished, {} written off.": "Importēts: {} gatavi, {} norakstīti.",
   "Upload the Power Apps Excel (or paste the table). Every \"Refurbished\" scan is a cooler finished and handed to the warehouse – it is counted against the most urgent request line of its model and country (or outside the list); \"To Scrap\" is written off. The model comes from the serial list, the country from the serial. Scans that were already imported are skipped, so the same file can be uploaded again.": "Augšupielādējiet Power Apps Excel (vai ielīmējiet tabulu). Katrs \"Refurbished\" skenējums ir gatavs un noliktavai nodots cooleris – tas tiek ieskaitīts steidzamākajā sava modeļa un valsts pieprasījuma rindā (vai ārpus saraksta); \"To Scrap\" tiek norakstīts. Modeli nosaka sērijas numuru saraksts, valsti – sērijas numurs. Jau importētie skenējumi tiek izlaisti, tāpēc to pašu failu var augšupielādēt atkārtoti.",
   "Power Apps scan": "Power Apps skenējums", "Power Apps: To Scrap": "Power Apps: To Scrap",
@@ -916,7 +927,7 @@ const LV = {
 // ------------------------------------------------------------------------------------------
 const FIREBASE_CONFIG = { apiKey: "AIzaSyAZvMdud9u3Z_KfjQy20JeXZhUYwKAzHQQ", authDomain: "bcs-adazi.firebaseapp.com", projectId: "bcs-adazi", storageBucket: "bcs-adazi.firebasestorage.app", messagingSenderId: "439801242168", appId: "1:439801242168:web:9ae4bebd9ae106fb263ccd" };
 const FIREBASE_SDK = '10.12.2';
-const APP_VERSION = '3.3.0';
+const APP_VERSION = '3.3.1';
 const USER_DOMAIN = 'bcs.local'; // usernames without "@" become username@bcs.local in Firebase Auth
 
 // ------------------------------------------------------------------------------------------ constants
@@ -5312,10 +5323,18 @@ async function viewBonus(root) {
 async function viewTV() {
   document.body.classList.add('tv');
   const wrap = h('div', { class: 'tv-wrap' }); fill($root, wrap);
-  const MODES = ['take', 'days', 'model', 'lines'];
+  const MODES = ['take', 'days', 'stock', 'model', 'lines'];
   let mode = MODES.includes(LS.get('bcs_tv_mode3')) ? LS.get('bcs_tv_mode3') : 'take';
-  const MODE_TITLE = { take: 'Dirty zone · Take into service', days: 'Clean zone · Finish and hand over', model: 'Service Centre · Need by model and country', lines: 'Service Centre · Refurbishment queue' };
-  const MODE_LINK = { take: 'Show the clean zone', days: 'Show by model and country', model: 'Show individual lines', lines: 'Show the dirty zone' };
+  const MODE_TITLE = { take: 'Dirty zone · Take into service', days: 'Clean zone · Finish and hand over', stock: 'Service stock · Coolers in service now', model: 'Service Centre · Need by model and country', lines: 'Service Centre · Refurbishment queue' };
+  const MODE_LINK = { take: 'Show the clean zone', days: 'Show the service stock', stock: 'Show by model and country', model: 'Show individual lines', lines: 'Show the dirty zone' };
+  // service stock: live listeners on the last 14 days of events – read once, then only each new event
+  let svc = null, svcOn = false;
+  async function startSvc() {
+    if (svcOn) return; svcOn = true;
+    const from = addDays(today(), -14), raw = { ti: [], pr: [], sc: [] }, upd = () => { svc = computeSvcStock(raw.ti, raw.pr, raw.sc); };
+    await Promise.all([['takein', 'ti'], ['production', 'pr'], ['scrap', 'sc']].map(([c, k]) => viewListen({ coll: c, q: { where: [['date', '>=', from]] } }, v => { raw[k] = v; upd(); })));
+    upd();
+  }
   async function load() {
     const d = serviceQueue(), t = d.totals, nb = needByModel(d.lines);
     const modeLink = h('a', { href: '#', class: 'tv-mode', onclick: (e) => { e.preventDefault(); mode = MODES[(MODES.indexOf(mode) + 1) % MODES.length]; try { LS.set('bcs_tv_mode3', mode); } catch { /* ignore */ } load(); } }, MODE_LINK[mode]);
@@ -5353,6 +5372,32 @@ async function viewTV() {
             ...used.map(k => { const c = o.cells[k]; return c ? h('div', { class: `tv-dcell ${k === 'late' ? 'late' : ''} ${k === t0 ? 'today' : ''}` }, h('b', {}, c.q), h('span', {}, c.byC.map(([cn, q]) => `${cc(cn)} ${q}`).join(' · '))) : h('div', { class: 'tv-dcell none' }, '–'); }),
             h('div', { class: 'tv-total' }, o.m.total))) : h('div', { class: 'empty', style: 'font-size:28px' }, 'All demand completed.'),
           rowsD.length ? h('div', { class: 'tv-row tv-sum' }, h('div', { class: 'tv-country' }, 'TOTAL'), ...used.map(k => h('div', { class: `tv-dcell ${k === 'late' ? 'late' : ''}` }, h('b', {}, colTot(k) || '–'))), h('div', { class: 'tv-total' }, nbz.total)) : null),
+        foot);
+      return;
+    }
+    if (mode === 'stock') {
+      await startSvc();
+      const items = svc || [], cs = ['Latvia', 'Lithuania', 'Estonia'], models = new Map();
+      for (const it of items) {
+        const md = S.model(it.m) || { code: it.m, name: it.m, type: '?' };
+        if (!models.has(it.m)) models.set(it.m, { code: it.m, name: md.name, type: md.type || '?', c: {}, total: 0, oldest: 0 });
+        const r = models.get(it.m); r.c[it.c] = (r.c[it.c] || 0) + it.qty; r.total += it.qty; r.oldest = Math.max(r.oldest, it.days);
+      }
+      const rows = [...models.values()].sort((a, b) => a.type.localeCompare(b.type) || b.total - a.total), types = [...new Set(rows.map(r => r.type))];
+      const tot = (c) => items.filter(i => !c || i.c === c).reduce((a, i) => a + i.qty, 0), late3 = items.filter(i => i.days > 3).reduce((a, i) => a + i.qty, 0);
+      const ageB = (d) => h('div', { class: `tv-age ${d > 3 ? 'bad' : d > 1 ? 'warn' : 'ok'}` }, T(`${d} d.`));
+      const headS = h('div', { class: 'tv-head' }, logoImg(), h('h1', {}, MODE_TITLE[mode]),
+        h('div', { class: 'tv-stats' }, h('span', {}, 'In service', h('b', {}, tot())), ...cs.map(c => h('span', {}, cc(c), h('b', {}, tot(c)))), h('span', {}, 'More than 3 days', h('b', {}, late3))));
+      fill(wrap, headS,
+        h('div', { class: 'tv-svc' },
+          h('div', { class: 'tv-cols' }, h('div', {}, 'TYPE · COOLER MODEL'), ...cs.map(c => h('div', { class: 'center' }, cc(c))), h('div', { class: 'center' }, 'TOTAL'), h('div', { class: 'center' }, 'OLDEST')),
+          rows.length ? types.flatMap(ty => { const tr = rows.filter(r => r.type === ty);
+            return [h('div', { class: 'tv-row tv-typerow' }, h('div', { class: 'tv-model' }, ty), ...cs.map(c => h('div', { class: 'tv-cnum' }, h('b', {}, tr.reduce((a, r) => a + (r.c[c] || 0), 0) || '–'))),
+              h('div', { class: 'tv-total' }, tr.reduce((a, r) => a + r.total, 0)), ageB(Math.max(...tr.map(r => r.oldest)))),
+            ...tr.map(r => h('div', { class: 'tv-row' }, h('div', {}, h('div', { class: 'tv-model' }, r.name), h('div', { class: 'tv-code' }, `${r.code} · ${r.type}`)),
+              ...cs.map(c => h('div', { class: `tv-cnum ${r.c[c] ? '' : 'none'}` }, h('b', {}, r.c[c] || '–'))), h('div', { class: 'tv-total' }, r.total), ageB(r.oldest)))]; })
+            : h('div', { class: 'empty', style: 'font-size:28px' }, 'No coolers in service.'),
+          rows.length ? h('div', { class: 'tv-row tv-sum' }, h('div', { class: 'tv-country' }, 'TOTAL'), ...cs.map(c => h('div', { class: 'tv-cnum' }, h('b', {}, tot(c)))), h('div', { class: 'tv-total' }, tot()), h('div', {})) : null),
         foot);
       return;
     }

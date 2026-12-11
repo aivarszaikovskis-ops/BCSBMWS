@@ -434,3 +434,5 @@ Kā rēķina: paņemts servisā (skenējot vai +1) pieskaita; gatavs (skenējot,
 
 Lasījumi: atverot lapu, tiek nolasīti perioda notikumi (paņemti + gatavi + norakstīti); dati netiek atjaunoti automātiski – poga "↻ Atjaunot".
 
+**TV (v3.3.1):** Servisa centra TV ir skats "Servisa krājums · Cooleri servisā tagad" (pārslēgšana apakšā: netīrā zona → tīrā zona → servisa krājums → pa modeļiem → rindas). Pa tipiem un modeļiem, LV / LT / EE, kopā un vecākais (zaļš ≤ 1 d., dzeltens 2–3 d., sarkans > 3 d.). Atjaunojas uzreiz pēc katra paņemšanas / gatavā / norakstīšanas notikuma (pēdējo 14 dienu dati; pirmā ielāde nolasa tos vienreiz, pēc tam – tikai jaunos notikumus).
+
